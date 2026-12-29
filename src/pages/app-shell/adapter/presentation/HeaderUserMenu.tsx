@@ -1,0 +1,55 @@
+import { useState } from "react";
+export default function HeaderUserMenu({
+	userName,
+	onAccount,
+	onLogout,
+}: {
+	userName: string;
+	onAccount: () => void;
+	onLogout: () => void;
+}) {
+	const [open, setOpen] = useState(false);
+	return (
+		<div className="account-menu" style={{ marginLeft: "auto" }}>
+			<span>{userName}</span>
+			<button
+				className="account-trigger"
+				style={{ backgroundColor: "#1b2a41", color: "#fff" }}
+				type="button"
+				aria-label="ユーザー"
+				onKeyDown={(event) => {
+					if (event.key === "Escape") setOpen(false);
+				}}
+				onClick={() => setOpen(!open)}
+			>
+				▼
+			</button>
+			{open && (
+				<div role="menu" className="ui-menu">
+					<a
+						className="ui-menu-item"
+						href="/account"
+						role="menuitem"
+						onClick={() => {
+							setOpen(false);
+							onAccount();
+						}}
+					>
+						自分のアカウント
+					</a>
+					<a
+						className="ui-menu-item"
+						href="/login"
+						role="menuitem"
+						onClick={() => {
+							setOpen(false);
+							onLogout();
+						}}
+					>
+						ログアウト
+					</a>
+				</div>
+			)}
+		</div>
+	);
+}

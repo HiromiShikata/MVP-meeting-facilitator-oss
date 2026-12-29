@@ -68,6 +68,89 @@ export function createUserRoutes(
 					false,
 			})),
 		}));
+	const userOrganizationIds = (
+		user: UserWithOrganizationIds & { organizationId?: string | null },
+	) =>
+		[user.organizationId, ...(user.organizationIds ?? [])].filter(
+			(id): id is string => Boolean(id),
+		);
+	const managedOrganizationIds = (current: AuthenticatedCurrent) =>
+		auth.permittedOrganizationIds(current, "inviteAndManageUsers");
+	const userIsManaged = async (
+		current: AuthenticatedCurrent,
+		user: UserWithOrganizationIds & { organizationId?: string | null },
+	) => {
+		const managed = await managedOrganizationIds(current);
+		return (
+			managed === null ||
+			userOrganizationIds(user).some((id) => managed.includes(id))
+		);
+	};
+	const userHasTenantWideManagement = async (
+		userId: string,
+		tenantId: string,
+	) => {
+		const roles = await deps.roles.listByTenant(tenantId);
+		const organizations = await deps.organizations.listByTenant(tenantId);
+		const rootOrganizationIds = new Set(
+			organizations
+				.filter((organization) => organization.parentId === null)
+				.map((organization) => organization.id),
+		);
+		return (await deps.grants.listByUser(userId)).some((grant) =>
+			roles.some(
+				(role) =>
+					role.id === grant.roleId &&
+					(role.permissions.includes("inviteAndManageUsers") ||
+						role.permissions.includes("manageOrganizationsAndUsers")) &&
+					grant.includeChildren &&
+					grant.viewableOrganizationIds?.some((organizationId) =>
+						rootOrganizationIds.has(organizationId),
+					),
+			),
+		);
+	};
+	const grantOrganizationIds = (grant: { viewableOrganizationIds: string[] }) =>
+		grant.viewableOrganizationIds;
+	const grantsRespectScope = (
+		existing: {
+			roleId: string;
+			viewableOrganizationIds: string[];
+			includeChildren: boolean;
+		}[],
+		next: {
+			roleId: string;
+			viewableOrganizationIds: string[];
+			includeChildren: boolean;
+		}[],
+		managed: string[] | null,
+	) => {
+		if (managed === null) return true;
+		if (
+			next.some((grant) =>
+				grantOrganizationIds(grant).some((id) => !managed.includes(id)),
+			)
+		)
+			return false;
+		return existing
+			.filter(
+				(grant) =>
+					grantOrganizationIds(grant).some((id) => !managed.includes(id)) ||
+					grantOrganizationIds(grant).length === 0,
+			)
+			.every((grant) =>
+				next.some(
+					(candidate) =>
+						candidate.roleId === grant.roleId &&
+						candidate.includeChildren === grant.includeChildren &&
+						candidate.viewableOrganizationIds.length ===
+							grant.viewableOrganizationIds.length &&
+						candidate.viewableOrganizationIds.every((id) =>
+							grant.viewableOrganizationIds.includes(id),
+						),
+				),
+			);
+	};
 	const detail = async (userId: string, tenantId: string) => {
 		const user = await deps.users.findById(userId);
 		if (!user || user.tenantId !== tenantId) return null;
@@ -130,24 +213,35 @@ export function createUserRoutes(
 		const organizations = await deps.organizations.listByTenant(
 			current.tenant.id,
 		);
-		const filtered = all.filter(
-			(user) =>
-				(!query.q ||
-					user.name.includes(query.q) ||
-					user.email.includes(query.q)) &&
-				((!query.organization && !query.organizationId) ||
-					organizations.find(
-						(organization) => organization.id === user.organizationId,
-					)?.name === query.organization ||
-					user.organizationId === query.organizationId),
-		);
+		const managed = await managedOrganizationIds(current);
+		const filtered = (
+			await Promise.all(
+				all.map(async (user) => ({
+					user,
+					visible:
+						managed === null ||
+						(userOrganizationIds(user).some((id) => managed.includes(id)) &&
+							!(await userHasTenantWideManagement(user.id, current.tenant.id))),
+				})),
+			)
+		)
+			.filter(({ visible }) => visible)
+			.map(({ user }) => user)
+			.filter(
+				(user) =>
+					(!query.q ||
+						user.name.includes(query.q) ||
+						user.email.includes(query.q)) &&
+					((!query.organization && !query.organizationId) ||
+						organizations.find(
+							(organization) => organization.id === user.organizationId,
+						)?.name === query.organization ||
+						user.organizationId === query.organizationId),
+			);
 		if (
 			query.organizationId &&
-			!(await auth.permittedForOrganization(
-				current,
-				"inviteAndManageUsers",
-				query.organizationId,
-			))
+			managed !== null &&
+			!managed.includes(query.organizationId)
 		)
 			return context.json({ total: 0, users: [] });
 		const limit = Math.max(0, Number(query.limit ?? 50) || 50);
@@ -173,7 +267,14 @@ export function createUserRoutes(
 		const current = await currentUser(context);
 		if (!current) return errorResponse(context, "invalidCredentials", 401);
 		if (!(await canManage(current))) return errorResponse(context, "forbidden");
-		const user = await detail(context.req.param("id"), current.tenant.id);
+		const target = await deps.users.findById(context.req.param("id"));
+		if (
+			!target ||
+			target.tenantId !== current.tenant.id ||
+			!(await userIsManaged(current, target))
+		)
+			return errorResponse(context, "notFound", 404);
+		const user = await detail(target.id, current.tenant.id);
 		if (!user) return errorResponse(context, "notFound", 404);
 		return context.json({ user });
 	});
@@ -209,9 +310,26 @@ export function createUserRoutes(
 		const organizations = await deps.organizations.listByTenant(
 			current.tenant.id,
 		);
+		const managed = await managedOrganizationIds(current);
+		if (managed !== null && organizationIds.some((id) => !managed.includes(id)))
+			return errorResponse(context, "forbidden");
 		if (
 			organizationIds.some(
 				(id) => !organizations.some((organization) => organization.id === id),
+			) ||
+			grants.some(
+				(grant) =>
+					Array.isArray((grant as Record<string, unknown>).organizations) &&
+					(
+						(grant as Record<string, unknown>).organizations as Record<
+							string,
+							unknown
+						>[]
+					).some(
+						(organization) =>
+							managed !== null &&
+							!managed.includes(String(organization.organizationId)),
+					),
 			) ||
 			grants.some(
 				(grant) =>
@@ -294,6 +412,8 @@ export function createUserRoutes(
 		const user = await deps.users.findById(context.req.param("id"));
 		if (!user || user.tenantId !== current.tenant.id)
 			return errorResponse(context, "notFound", 404);
+		if (!(await userIsManaged(current, user)))
+			return errorResponse(context, "notFound", 404);
 		const body = await readJson(context);
 		if (body.status !== "active" && body.status !== "suspended")
 			return errorResponse(context, "invalidStatus", 422);
@@ -320,9 +440,13 @@ export function createUserRoutes(
 		const user = await deps.users.findById(context.req.param("id"));
 		if (!user || user.tenantId !== current.tenant.id)
 			return errorResponse(context, "notFound", 404);
+		const managed = await managedOrganizationIds(current);
+		if (!(await userIsManaged(current, user)))
+			return errorResponse(context, "notFound", 404);
 		const body = await readJson(context);
-		if (typeof body.name === "string") user.name = body.name;
 		if (typeof body.organizationId === "string") {
+			if (managed !== null && !managed.includes(body.organizationId))
+				return errorResponse(context, "forbidden");
 			const organizations = await deps.organizations.listByTenant(
 				current.tenant.id,
 			);
@@ -364,6 +488,14 @@ export function createUserRoutes(
 				requested.map((grant) => grant.roleId),
 			);
 			if (refusal) return grantRefusalResponse(context, refusal);
+			if (
+				!grantsRespectScope(
+					await deps.grants.listByUser(user.id),
+					requested,
+					managed,
+				)
+			)
+				return errorResponse(context, "forbidden");
 			const replacementResult = await UserRoleGrantReplace(
 				{ users: deps.users, roles: deps.roles, grants: deps.grants },
 				{ tenantId: current.tenant.id, userId: user.id, grants: requested },
@@ -371,6 +503,7 @@ export function createUserRoutes(
 			if (!replacementResult.ok)
 				return errorResponse(context, replacementResult.reason, 422);
 		}
+		if (typeof body.name === "string") user.name = body.name;
 		await deps.users.save(user);
 		return context.json({ ok: true });
 	});
@@ -387,8 +520,28 @@ export function createUserRoutes(
 			return errorResponse(context, "forbidden");
 		const csvRoles = await deps.roles.listByTenant(current.tenant.id);
 		const csvParsed = parseUserCsv(text);
+		const managed = await managedOrganizationIds(current);
+		const csvOrganizations = await deps.organizations.listByTenant(
+			current.tenant.id,
+		);
 		if (csvParsed.ok)
 			for (const row of csvParsed.rows) {
+				const csvOrganizationIds = [
+					csvOrganizations.find(
+						(organization) => organization.name === row.organizationName,
+					)?.id,
+					...row.viewableOrganizationNames.map(
+						(name) =>
+							csvOrganizations.find(
+								(organization) => organization.name === name,
+							)?.id,
+					),
+				].filter((id): id is string => Boolean(id));
+				if (
+					managed !== null &&
+					csvOrganizationIds.some((id) => !managed.includes(id))
+				)
+					return errorResponse(context, "forbidden");
 				const role = csvRoles.find((item) => item.name === row.roleName);
 				if (!role) {
 					if (isFixedRoleReference(row.roleName))
@@ -492,6 +645,9 @@ export function createUserRoutes(
 		const user = await deps.users.findById(context.req.param("id"));
 		if (!user || user.tenantId !== current.tenant.id)
 			return errorResponse(context, "notFound", 404);
+		const managed = await managedOrganizationIds(current);
+		if (!(await userIsManaged(current, user)))
+			return errorResponse(context, "notFound", 404);
 		const body = await readJson(context);
 		const grants = Array.isArray(body.grants)
 			? body.grants.map((grant) => {
@@ -524,6 +680,14 @@ export function createUserRoutes(
 			grants.map((grant) => grant.roleId),
 		);
 		if (refusal) return grantRefusalResponse(context, refusal);
+		if (
+			!grantsRespectScope(
+				await deps.grants.listByUser(user.id),
+				grants,
+				managed,
+			)
+		)
+			return errorResponse(context, "forbidden");
 		const result = await UserRoleGrantReplace(
 			{ users: deps.users, roles: deps.roles, grants: deps.grants },
 			{ tenantId: current.tenant.id, userId: user.id, grants },

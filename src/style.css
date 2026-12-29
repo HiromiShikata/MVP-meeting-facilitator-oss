@@ -234,6 +234,8 @@ label {
 }
 .header-bar strong {
 	font-size: 20px;
+	flex: 0 0 auto;
+	white-space: nowrap;
 	text-overflow: clip;
 }
 .header-bar .account-trigger {
@@ -247,15 +249,17 @@ label {
 }
 .header-bar > span {
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	overflow: visible;
+	text-overflow: clip;
 	white-space: nowrap;
 }
 .header-bar .account-menu {
 	margin-left: auto;
 }
 .tenant-name {
-	flex: 0 1 260px;
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: visible;
 	text-overflow: clip;
 }
 .app-shell aside {
@@ -635,13 +639,22 @@ label {
 .voice-preview-error {
 	white-space: nowrap;
 	overflow-wrap: normal;
+	min-width: 0;
 	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .meeting-desktop-list {
 	display: block;
 }
 .meeting-mobile-list {
 	display: none;
+}
+@media (min-width: 901px) {
+	.voice-preview-row {
+		flex-wrap: nowrap;
+		min-width: max-content;
+	}
 }
 .facilitator-desktop-list {
 	display: block;
@@ -691,19 +704,22 @@ label {
 	.facilitator-cards {
 		display: grid;
 	}
+	.meeting-cards {
+		display: grid;
+	}
 	.page-content {
 		padding: 16px;
 		position: relative;
 	}
 	.header-bar {
-		padding: 0 12px;
-		gap: 10px;
+		padding: 0 8px;
+		gap: 8px;
 	}
 	.header-bar > * {
 		min-width: 0;
 	}
 	.header-bar strong {
-		flex: 0 1 auto;
+		flex: 0 0 auto;
 		white-space: nowrap;
 		overflow: visible;
 		text-overflow: clip;
@@ -722,8 +738,9 @@ label {
 		display: inline;
 	}
 	.tenant-name {
-		flex: 1 1 auto;
+		flex: 0 1 auto;
 		min-width: 0;
+		overflow: visible;
 	}
 	table {
 		width: 100%;
@@ -813,8 +830,8 @@ label {
 		gap: 12px;
 	}
 	.voice-preview-error {
-		white-space: normal;
-		overflow-wrap: anywhere;
+		white-space: nowrap;
+		overflow-wrap: normal;
 	}
 	.facilitator-table th,
 	.facilitator-table td {

@@ -50,6 +50,8 @@ if (printOnly) {
 		const finalResult = result.at(-1);
 		const grantCount = finalResult?.results?.[0]?.superadmin_grant_count;
 		if (!(Number(grantCount) >= 1))
-			throw new Error("SuperAdmin creation wrote zero rows");
+			throw new Error(
+				"User does not hold the SuperAdmin role of the configured tenant",
+			);
 	}
 }

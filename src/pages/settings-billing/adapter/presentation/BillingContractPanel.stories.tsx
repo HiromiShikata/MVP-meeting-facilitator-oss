@@ -44,7 +44,15 @@ export const ActiveWithHistory = {
 };
 export const CancelScheduled = { args: withStatus("cancelScheduled") };
 export const PaymentFailed = {
-	args: { ...withStatus("paymentFailed"), payments: [payment("failed")] },
+	args: {
+		...withStatus("paymentFailed"),
+		contract: {
+			...contract,
+			status: "paymentFailed",
+			cancelRequestedAtIso: "2026-12-10T00:00:00Z",
+		},
+		payments: [payment("failed")],
+	},
 };
 export const AwaitingPayment = { args: withStatus("awaitingPayment") };
 export const Ended = {

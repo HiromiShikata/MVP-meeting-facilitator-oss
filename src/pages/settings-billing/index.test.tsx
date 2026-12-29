@@ -392,7 +392,7 @@ describe("settings billing page: loading failures", () => {
 			expect(screen.queryByText("契約中")).not.toBeInTheDocument();
 			expect(screen.queryByText("契約はありません")).not.toBeInTheDocument();
 			expect(screen.queryByText("支払い履歴")).not.toBeInTheDocument();
-			expect(actionNamesOnScreen()).toEqual([]);
+			expect(actionNamesOnScreen()).toEqual(["再試行"]);
 		},
 	);
 });

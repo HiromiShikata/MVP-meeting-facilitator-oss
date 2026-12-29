@@ -66,7 +66,14 @@ export default function SettingsBillingPage({
 		<>
 			{!billing && <PageHeading title="契約と支払い" />}
 			{errorMessage !== null && <Alert>{errorMessage}</Alert>}
-			{failure !== null && <Alert>{apiFailureMessage(failure)}</Alert>}
+			{failure !== null && (
+				<Alert>
+					{apiFailureMessage(failure)}
+					<button type="button" onClick={() => void reload()}>
+						再試行
+					</button>
+				</Alert>
+			)}
 			{!billing && failure === null && <LoadingStatus />}
 			{billing && (
 				<BillingContractPanel

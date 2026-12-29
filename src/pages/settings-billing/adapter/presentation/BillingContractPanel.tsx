@@ -170,7 +170,13 @@ export default function BillingContractPanel({
 						items={[
 							{ label: "次回更新", value: nextRenewalLabel(contract) },
 							...(actions.portal
-								? [{ label: "領収書", value: "Stripe customer portal" }]
+								? [
+										{
+											label: "領収書",
+											value:
+												"領収書の確認とカード情報の変更はStripeのページで行います",
+										},
+									]
 								: []),
 						]}
 					/>
@@ -219,8 +225,13 @@ export default function BillingContractPanel({
 				)}
 			</div>
 			{(contract.status === "cancelScheduled" ||
-				contract.status === "ended") && (
+				contract.status === "ended" ||
+				(contract.status === "paymentFailed" &&
+					contract.cancelRequestedAtIso !== null)) && (
 				<Card>
+					{contract.status === "paymentFailed" && (
+						<strong>期間末で終了予定</strong>
+					)}
 					<LabelValueList
 						items={[
 							{ label: "利用終了日", value: dateOrDash(periodEnd) },

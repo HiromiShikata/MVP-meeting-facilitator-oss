@@ -470,7 +470,7 @@ async function assertFoundationLayout(
 ) {
 	await expect(page).toHaveURL(/\/kakuu\/meetings/);
 	await expect(
-		page.getByText("架空商事株式会社", { exact: true }),
+		page.getByRole("banner").getByText("架空商事株式会社", { exact: true }),
 	).toBeVisible();
 	await assertNoHorizontalOverflow(page);
 	await navigateTo("ファシリテーター");

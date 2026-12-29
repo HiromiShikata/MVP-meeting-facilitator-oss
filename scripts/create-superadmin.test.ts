@@ -175,7 +175,6 @@ it.each(["local", "remote"] as const)(
 			await rm(directory, { recursive: true, force: true });
 		}
 	},
-	30000,
 );
 
 it("fails when the configured tenant does not exist", async () => {
@@ -200,19 +199,33 @@ it("fails when the configured tenant does not exist", async () => {
 	} finally {
 		await rm(directory, { recursive: true, force: true });
 	}
-}, 30000);
+});
 
 it("fails when the email has no SuperAdmin grant for the configured tenant", async () => {
 	const directory = await mkdtemp(join(tmpdir(), "facilitator-superadmin-"));
 	const databasePath = join(directory, "database.sqlite");
-	await initializeDatabase(databasePath, "admin@example.test");
+	await initializeDatabase(databasePath);
+	const database = new DatabaseSync(databasePath);
+	database.exec(
+		"INSERT INTO tenants (id, company_name, slug, created_at) VALUES ('tenant-2', 'Other Tenant', 'other-tenant', '2026-01-01T00:00:00.000Z'); INSERT INTO users (id, tenant_id, name, email, password_hash, created_at) VALUES ('other-tenant-user', 'tenant-2', 'Other User', 'other@example.test', 'existing-hash', '2026-01-01T00:00:00.000Z');",
+	);
+	database.close();
 	await writeFakeNpx(directory);
 
 	try {
 		await expect(
-			runCreateSuperadmin(directory, databasePath, "local"),
+			runCreateSuperadmin(
+				directory,
+				databasePath,
+				"local",
+				"other@example.test",
+			),
 		).rejects.toThrow();
+		expect(readUserAndGrantCounts(databasePath, "other@example.test")).toEqual({
+			user_count: 0,
+			grant_count: 0,
+		});
 	} finally {
 		await rm(directory, { recursive: true, force: true });
 	}
-}, 30000);
+});

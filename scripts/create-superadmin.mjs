@@ -26,7 +26,7 @@ const quote = (value) => `'${value.replaceAll("'", "''")}'`;
 const now = new Date().toISOString();
 const tenantSlug = process.env.SEED_TENANT_SLUG;
 if (!tenantSlug) throw new Error("SEED_TENANT_SLUG is required");
-const sql = `INSERT INTO users (id,tenant_id,name,email,password_hash,status,created_at) SELECT lower(hex(randomblob(16))),id,'SuperAdmin',${quote(email)},${quote(hash)},'active',${quote(now)} FROM tenants WHERE slug=${quote(tenantSlug)} AND NOT EXISTS (SELECT 1 FROM users WHERE email=${quote(email)}); INSERT INTO user_role_grants (user_id,tenant_id,role_id,viewable_organization_ids_json,include_children) SELECT u.id,u.tenant_id,r.id,'[]',0 FROM users u JOIN roles r ON r.tenant_id=u.tenant_id AND r.fixed='superAdmin' WHERE u.email=${quote(email)} AND NOT EXISTS (SELECT 1 FROM user_role_grants g WHERE g.user_id=u.id AND g.role_id=r.id); SELECT changes() AS rows_written;`;
+const sql = `INSERT INTO users (id,tenant_id,name,email,password_hash,status,created_at) SELECT lower(hex(randomblob(16))),id,'SuperAdmin',${quote(email)},${quote(hash)},'active',${quote(now)} FROM tenants WHERE slug=${quote(tenantSlug)} AND NOT EXISTS (SELECT 1 FROM users WHERE email=${quote(email)}); INSERT INTO user_role_grants (user_id,tenant_id,role_id,viewable_organization_ids_json,include_children) SELECT u.id,u.tenant_id,r.id,'[]',0 FROM users u JOIN roles r ON r.tenant_id=u.tenant_id AND r.fixed='superAdmin' WHERE u.email=${quote(email)} AND NOT EXISTS (SELECT 1 FROM user_role_grants g WHERE g.user_id=u.id AND g.role_id=r.id); SELECT COUNT(*) AS superadmin_grant_count FROM user_role_grants g JOIN users u ON u.id=g.user_id AND u.tenant_id=g.tenant_id JOIN tenants t ON t.id=u.tenant_id JOIN roles r ON r.id=g.role_id AND r.tenant_id=g.tenant_id AND r.fixed='superAdmin' WHERE u.email=${quote(email)} AND t.slug=${quote(tenantSlug)};`;
 
 const remote = process.argv.includes("--remote");
 const printOnly = process.argv.includes("--print");
@@ -44,13 +44,12 @@ if (printOnly) {
 	];
 	const output = execFileSync("npx", [...args, "--json"], { encoding: "utf8" });
 	process.stdout.write(output);
-	const jsonStart = output.search(/[\[{]/);
+	const jsonStart = output.indexOf("[");
 	if (jsonStart !== -1) {
 		const result = JSON.parse(output.slice(jsonStart));
-		const rowsWritten = JSON.stringify(result).match(
-			/"rows_written"\s*:\s*(\d+)/,
-		)?.[1];
-		if (rowsWritten !== "1")
+		const finalResult = result.at(-1);
+		const grantCount = finalResult?.results?.[0]?.superadmin_grant_count;
+		if (!(Number(grantCount) >= 1))
 			throw new Error("SuperAdmin creation wrote zero rows");
 	}
 }

@@ -19,6 +19,12 @@ jobs:
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
+      - if: inputs.target == 'production'
+        run: node scripts/prepare-production-deploy.mjs wrangler.toml
+        env:
+          CLOUDFLARE_D1_DATABASE_ID: "${{ vars.CLOUDFLARE_D1_DATABASE_ID }}"
+          CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
+          CLOUDFLARE_ACCOUNT_ID: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}"
       - uses: actions/checkout@v4
         with:
           repository: HiromiShikata/MVP-meet-ai-bot-oss

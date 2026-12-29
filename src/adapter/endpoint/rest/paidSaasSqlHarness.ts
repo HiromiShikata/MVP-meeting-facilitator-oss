@@ -279,6 +279,7 @@ export function createPaidSaasHarness() {
 	) =>
 		signedWebhook(
 			stripeEvent(eventId, "checkout.session.completed", {
+				id: `cs_${sessions.size}`,
 				client_reference_id: tenantId,
 				customer: "cus_example",
 				subscription: subscriptionId,

@@ -868,8 +868,11 @@ test("keeps tenant owners and a single company heading", async ({ page }) => {
 		page.getByRole("main").getByText("架空商事株式会社", { exact: true }),
 	).toHaveCount(1);
 	await expect(
-		page.getByRole("main").getByRole("combobox", { name: "Owner" }),
-	).toHaveValue("aoyama.hanako@platform.example");
+		page
+			.getByRole("main")
+			.getByRole("combobox", { name: "Owner" })
+			.locator("option:checked"),
+	).toHaveText("青山花子 (aoyama.hanako@platform.example)");
 });
 
 test("keeps mobile join text and header inside the viewport", async ({
@@ -914,10 +917,10 @@ test("removes extra frames and repeated account summary values", async ({
 	);
 	await expect(
 		page.getByRole("row").nth(1).getByRole("cell").first(),
-	).toHaveText("SuperAdmin");
+	).toHaveText("Owner");
 	await expect(
 		page.getByRole("row").nth(2).getByRole("cell").first(),
-	).toHaveText("Owner");
+	).toHaveText("SuperAdmin");
 	await page.getByRole("button", { name: "ユーザー", exact: true }).click();
 	await page.getByRole("menuitem", { name: "自分のアカウント" }).click();
 	await expect(page.getByRole("main").locator(":scope > .ui-card")).toHaveCount(

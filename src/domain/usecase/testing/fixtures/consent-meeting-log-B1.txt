@@ -1,0 +1,4 @@
+{"question":"recording-and-transcription","state":{"phase":"asking","askedAtMs":1798232351563,"askCount":1},"recordedAtMs":1798232351564,"participant":null,"speakerName":null}
+{"question":"recording-and-transcription","state":{"phase":"refused","decidedAtMs":1798232366753,"utterance":"いいえ"},"recordedAtMs":1798232369757,"participant":"unidentified","speakerName":null}
+{"question":"transcription","state":{"phase":"asking","askedAtMs":1798232369758,"askCount":1},"recordedAtMs":1798232369758,"participant":null,"speakerName":null}
+{"question":"transcription","state":{"phase":"granted","decidedAtMs":1798232378544,"utterance":"はい、大丈夫です"},"recordedAtMs":1798232381546,"participant":"external","speakerName":"Misaki Shiraishi"}

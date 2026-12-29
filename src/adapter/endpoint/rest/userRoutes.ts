@@ -79,6 +79,13 @@ export function createUserRoutes(
 		const organizations = await deps.organizations.listByTenant(tenantId);
 		const grants = await grantView(user.id);
 		const roles = await deps.roles.listByTenant(tenantId);
+		const rolePriority = (roleId: string) => {
+			const fixed = roles.find((role) => role.id === roleId)?.fixed;
+			return fixed === "owner" ? 0 : fixed === "superAdmin" ? 1 : 2;
+		};
+		grants.sort(
+			(left, right) => rolePriority(left.roleId) - rolePriority(right.roleId),
+		);
 		const organizationIds = [
 			user.organizationId,
 			...((user as UserWithOrganizationIds).organizationIds ?? []),

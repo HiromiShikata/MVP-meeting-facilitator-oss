@@ -42,7 +42,7 @@ export default defineConfig({
 	globalSetup: "./e2e/global-setup.ts",
 	use: { baseURL, headless: true, viewport: { width: 390, height: 844 } },
 	webServer: {
-		command: `npm run web:build && wrangler dev --local --persist-to ${persistDir} --var BOT_API_TOKEN:test-bot-token --var MEETING_BOT_ADDRESS:meeting@kakuu.example --var MEETING_BOT_ACCOUNT:kakuu-bot --port ${port}`,
+		command: `npm run web:build && wrangler dev --local --enable-containers=false --persist-to ${persistDir} --var BOT_API_TOKEN:test-bot-token --var MEETING_BOT_ADDRESS:meeting@kakuu.example --var MEETING_BOT_ACCOUNT:kakuu-bot --port ${port}`,
 		url: `${baseURL}/login`,
 		reuseExistingServer: false,
 		timeout: 120000,

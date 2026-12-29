@@ -10,14 +10,14 @@ type OperatorErrorDeps = {
 const utcDate = (iso: string) => new Date(iso).toISOString().slice(0, 10);
 
 const sensitiveValuePattern =
-	/((?:["']?)(?:password|passphrase|session(?:[-_ ]?(?:id|token))?|verification(?:[-_ ]?(?:token|code))?|token|totp(?:[-_ ]?(?:key|secret))?|code|api[-_ ]?key|secret|signature|authorization|cookie|body|query|request[-_ ]?body)(?:["']?\s*[:=]\s*))(?:(?:"[^"]*")|(?:'[^']*')|[^\s,;}&]+)/gi;
+	/((?:["']?)(?:password|passphrase|session(?:[-_ ]?(?:id|token))?|verification(?:[-_ ]?(?:token|code))?|token|totp(?:[-_ ]?(?:key|secret))?|code(?=\s*=\s*)|api[-_ ]?key|secret|signature|authorization|cookie|body|query|request[-_ ]?body)(?:["']?\s*[:=]\s*))(?:(?:"[^"]*")|(?:'[^']*')|[^\s,;}&]+)/gi;
 const emailPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const urlQueryPattern = /([?&][^=&#\s]+)=([^&#\s]*)/g;
 const authorizationPattern =
 	/((?:authorization|cookie|stripe[-_ ]signature)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi;
 const bearerPattern = /\bBearer\s+[^\s,;]+/gi;
 const providerSecretPattern =
-	/\b(?:sk_(?:live|test)_[A-Za-z0-9]+|whsec_[A-Za-z0-9]+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/g;
+	/\b(?:sk_(?:live|test)_[A-Za-z0-9_]+|rk_(?:live|test)_[A-Za-z0-9_]+|whsec_[A-Za-z0-9_]+|re_[A-Za-z0-9_]+|sk-(?:proj-)?[A-Za-z0-9_-]+|ya29\.[A-Za-z0-9._-]+|GOCSPX-[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/g;
 
 const safeText = (value: string) =>
 	value

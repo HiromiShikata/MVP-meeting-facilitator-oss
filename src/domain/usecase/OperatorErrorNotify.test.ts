@@ -209,4 +209,51 @@ describe("OperatorErrorNotify", () => {
 			"2026-12-28（UTC）: 1 件",
 		);
 	});
+
+	it.each([
+		{
+			label: "redacts secrets from the message, cause, and stack",
+			secrets: [
+				["sk", "live", "unit"].join("_"),
+				["sk", "test", "unit"].join("_"),
+				["rk", "live", "unit"].join("_"),
+				["rk", "test", "unit"].join("_"),
+				["whsec", "unit", "secret"].join("_"),
+				["re", "unit", "key"].join("_"),
+				["sk", "unit", "key"].join("-"),
+				["sk", "proj", "unit", "key"].join("-"),
+				["ya29", "unit", "token"].join("."),
+				["GOCSPX", "unit", "secret"].join("-"),
+				["eyJhbGciOiJIUzI1NiJ9", "cGF5bG9hZA", "c2lnbmF0dXJl"].join("."),
+				["eyJdW5pdCIsInRlc3QiOjF9", "cGF5bG9hZA", "c2lnbmF0dXJl"].join("."),
+				["eyJc2lnbmF0dXJlIiwidGVzdCI6MX0", "cGF5bG9hZA", "c2lnbmF0dXJl"].join(
+					".",
+				),
+			],
+		},
+	])("$label", async ({ secrets }) => {
+		const { sent, deps } = setup();
+		const [message, cause, stack, ...additionalSecrets] = secrets;
+		const error = new Error(
+			`${message} ${additionalSecrets.slice(0, 4).join(" ")} status code: 500 error code: rate_limit /api/stripe/webhook`,
+			{
+				cause: new Error(`${cause} ${additionalSecrets.slice(4).join(" ")}`),
+			},
+		);
+		error.stack = `${error.name}: ${error.message}\n    at ${stack}`;
+		await OperatorErrorNotify(deps, {
+			method: "POST",
+			routePath: "/api/stripe/webhook",
+			error,
+			occurredAtIso: "2026-12-28T10:00:00.000Z",
+		});
+
+		const text = sent[0]?.text ?? "";
+		for (const secret of [message, cause, stack, ...additionalSecrets]) {
+			expect(text).not.toContain(secret);
+		}
+		expect(text).toContain("status code: 500");
+		expect(text).toContain("error code: rate_limit");
+		expect(text).toContain("/api/stripe/webhook");
+	});
 });

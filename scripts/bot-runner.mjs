@@ -1,0 +1,292 @@
+import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { spawn, execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+const execFileAsync = promisify(execFile);
+const request = async (fetchImpl, url, token, init = {}) => {
+	const response = await fetchImpl(url, {
+		...init,
+		headers: { authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
+	});
+	if (!response.ok) throw new Error(`API request failed: ${response.status}`);
+	return response;
+};
+const file = async (path) => readFile(path).catch(() => null);
+const phase = async (path) => {
+	const content = await file(path);
+	if (!content) return null;
+	const rows = content
+		.toString()
+		.trim()
+		.split(/\r?\n/)
+		.filter(Boolean)
+		.map((line) => {
+			try {
+				return JSON.parse(line);
+			} catch {
+				return null;
+			}
+		})
+		.filter(Boolean);
+	const latest = rows.at(-1);
+	if (!latest?.state?.phase) return null;
+	if (latest.state.phase === "asking") return "askingConsent";
+	if (latest.state.phase !== "granted") return null;
+	if (latest.participant !== undefined && latest.participant !== "external")
+		return null;
+	return latest.question === "recording-and-transcription"
+		? "recordingAndTranscribing"
+		: "transcribing";
+};
+export async function runMeeting({
+	baseUrl,
+	token,
+	meetingId,
+	botCommand,
+	workDir,
+	costLimitUsd,
+	fetchImpl = fetch,
+	spawnImpl,
+}) {
+	if (!Number.isFinite(Number(costLimitUsd)) || Number(costLimitUsd) <= 0)
+		throw new Error("VOICE_COST_LIMIT_USD must be a positive number");
+	const launch = await (
+		await request(
+			fetchImpl,
+			`${baseUrl}/api/bot/meetings/${meetingId}/launch`,
+			token,
+			{ method: "POST" },
+		)
+	).json();
+	const config = join(workDir, "facilitator.json");
+	await writeFile(config, JSON.stringify(launch.facilitatorConfig));
+	const args = [
+		...botCommand,
+		launch.meetUrl,
+		"--account",
+		launch.account,
+		"--voice-consent-mode",
+	];
+	if (costLimitUsd !== null && costLimitUsd !== undefined)
+		args.push("--voice-cost-limit-usd", String(costLimitUsd));
+	args.push("--facilitator-config", config);
+	if (launch.voiceAgenda) args.push("--voice-agenda", launch.voiceAgenda);
+	args.push("--out-dir", workDir, "--record-hard-stop-at", launch.hardStopAt);
+	let child;
+	let recordingPermitted = false;
+	let mediaUploadFailed = false;
+	let lastPhase = null;
+	const reportConsent = async () => {
+		const current = await phase(join(workDir, "voice-consent.jsonl"));
+		if (current && current !== lastPhase) {
+			lastPhase = current;
+			recordingPermitted = current === "recordingAndTranscribing";
+			for (let attempt = 0; attempt < 3; attempt += 1) {
+				try {
+					await request(
+						fetchImpl,
+						`${baseUrl}/api/bot/meetings/${meetingId}/status`,
+						token,
+						{
+							method: "PUT",
+							headers: { "content-type": "application/json" },
+							body: JSON.stringify({ status: current }),
+						},
+					);
+					break;
+				} catch {
+					if (attempt === 2) break;
+				}
+			}
+		}
+	};
+	if (spawnImpl) child = await spawnImpl(args);
+	else
+		child = await new Promise((resolve, reject) => {
+			const process = spawn(args[0], args.slice(1));
+			process.stdout?.resume();
+			process.stderr?.setEncoding("utf8");
+			const stderrChunks = [];
+			process.stderr?.on("data", (chunk) => stderrChunks.push(String(chunk)));
+			process.stderr?.resume();
+			process.once("error", reject);
+			const timer = setInterval(async () => {
+				await reportConsent().catch(() => undefined);
+			}, 1000);
+			process.once("close", async (exitCode) => {
+				clearInterval(timer);
+				if (stderrChunks.length)
+					globalThis.process.stderr.write(stderrChunks.join(""));
+				try {
+					await reportConsent();
+					resolve({ exitCode: exitCode ?? 1 });
+				} catch (error) {
+					reject(error);
+				}
+			});
+		});
+	if (spawnImpl) await reportConsent();
+	const recordingPath = join(workDir, "meet-recording.mp4");
+	const recording = await file(recordingPath);
+	let durationSeconds = null;
+	if (recording && recordingPermitted) {
+		const thumbnailPath = join(workDir, "meet-recording.jpg");
+		let recordingUploadSucceeded = true;
+		await request(
+			fetchImpl,
+			`${baseUrl}/api/bot/meetings/${meetingId}/recording`,
+			token,
+			{
+				method: "PUT",
+				headers: { "content-type": "video/mp4" },
+				body: recording,
+			},
+		).catch(() => {
+			mediaUploadFailed = true;
+			recordingUploadSucceeded = false;
+		});
+		if (recordingUploadSucceeded) {
+			try {
+				await execFileAsync("ffmpeg", [
+					"-y",
+					"-i",
+					recordingPath,
+					"-frames:v",
+					"1",
+					thumbnailPath,
+				]);
+			} catch {}
+			try {
+				const result = await execFileAsync("ffprobe", [
+					"-v",
+					"error",
+					"-show_entries",
+					"format=duration",
+					"-of",
+					"default=noprint_wrappers=1:nokey=1",
+					recordingPath,
+				]);
+				durationSeconds = Number.parseFloat(result.stdout.trim());
+				if (!Number.isFinite(durationSeconds)) durationSeconds = null;
+			} catch {}
+		}
+		const thumbnail = await file(thumbnailPath);
+		if (thumbnail)
+			await request(
+				fetchImpl,
+				`${baseUrl}/api/bot/meetings/${meetingId}/thumbnail`,
+				token,
+				{
+					method: "PUT",
+					headers: { "content-type": "image/jpeg" },
+					body: thumbnail,
+				},
+			).catch(() => {
+				mediaUploadFailed = true;
+			});
+	}
+	const admitted = await access(join(workDir, "screenshots", "04-admitted.png"))
+		.then(() => true)
+		.catch(async () =>
+			(
+				await (
+					await import("node:fs/promises")
+				)
+					.readdir(join(workDir, "screenshots"))
+					.catch(() => [])
+			).some((name) => /^04-admitted.*\.png$/.test(name)),
+		);
+	await request(
+		fetchImpl,
+		`${baseUrl}/api/bot/meetings/${meetingId}/result`,
+		token,
+		{
+			method: "PUT",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				exitCode: child.exitCode ?? 1,
+				admitted,
+				meetStreamJsonl:
+					(await file(join(workDir, "meet-stream.jsonl")))?.toString() ?? null,
+				voiceConsentJsonl:
+					(await file(join(workDir, "voice-consent.jsonl")))?.toString() ??
+					null,
+				durationSeconds,
+			}),
+		},
+	);
+	if (mediaUploadFailed) throw new Error("media upload failed");
+	return child;
+}
+if (
+	process.argv[1] &&
+	resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+	const [, , command, ...args] = process.argv;
+	const required = [
+		"FACILITATOR_URL",
+		"BOT_API_TOKEN",
+		"BOT_COMMAND",
+		"OPENAI_API_KEY",
+		"VOICE_COST_LIMIT_USD",
+	];
+	if (required.some((key) => !process.env[key])) {
+		console.error("missing required environment");
+		process.exit(1);
+	}
+	try {
+		if (command === "run" && args.length === 1) {
+			const meetingWorkDir = await mkdtemp(
+				join(tmpdir(), "facilitator-meeting-"),
+			);
+			try {
+				await runMeeting({
+					baseUrl: process.env.FACILITATOR_URL,
+					token: process.env.BOT_API_TOKEN,
+					meetingId: args[0],
+					botCommand: process.env.BOT_COMMAND.split(" "),
+					workDir: meetingWorkDir,
+					costLimitUsd: process.env.VOICE_COST_LIMIT_USD
+						? Number(process.env.VOICE_COST_LIMIT_USD)
+						: null,
+				});
+			} finally {
+				await rm(meetingWorkDir, { recursive: true, force: true });
+			}
+		} else if (command === "due" && args.length === 2) {
+			const response = await request(
+				fetch,
+				`${process.env.FACILITATOR_URL}/api/bot/meetings/due?tenantSlug=${encodeURIComponent(args[0])}&before=${encodeURIComponent(args[1])}`,
+				process.env.BOT_API_TOKEN,
+			);
+			const due = await response.json();
+			for (const meeting of due.meetings) {
+				const meetingWorkDir = await mkdtemp(
+					join(tmpdir(), "facilitator-meeting-"),
+				);
+				try {
+					await runMeeting({
+						baseUrl: process.env.FACILITATOR_URL,
+						token: process.env.BOT_API_TOKEN,
+						meetingId: meeting.id,
+						botCommand: process.env.BOT_COMMAND.split(" "),
+						workDir: meetingWorkDir,
+						costLimitUsd: process.env.VOICE_COST_LIMIT_USD
+							? Number(process.env.VOICE_COST_LIMIT_USD)
+							: null,
+					});
+				} finally {
+					await rm(meetingWorkDir, { recursive: true, force: true });
+				}
+			}
+		} else {
+			console.error("unknown command");
+			process.exit(1);
+		}
+	} catch (error) {
+		console.error(error instanceof Error ? error.message : String(error));
+		process.exit(1);
+	}
+}

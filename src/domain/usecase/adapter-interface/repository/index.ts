@@ -66,6 +66,7 @@ import type { MeetingConsentRequest } from "../../../entity/MeetingConsentReques
 import type { MeetingConsentAnswer } from "../../../entity/MeetingConsentAnswer";
 import type { MeetingStopRequest } from "../../../entity/MeetingStopRequest";
 import type { MeetingRecording } from "../../../entity/MeetingRecording";
+import type { MeetingRecordingUpload } from "../../../entity/MeetingRecordingUpload";
 import type { MeetingTranscriptLine } from "../../../entity/MeetingTranscriptLine";
 import type { MeetingMinutesRevision } from "../../../entity/MeetingMinutesRevision";
 export interface MeetingBotCandidateRepository {
@@ -114,7 +115,27 @@ export interface MeetingRecordRepository {
 		request: MeetingStopRequest,
 	): Promise<void>;
 	findStopRequest(meetingId: string): Promise<MeetingStopRequest | null>;
-	saveRecording(recording: MeetingRecording): Promise<void>;
+	saveRecordingDuration(
+		meetingId: string,
+		durationSeconds: number,
+	): Promise<void>;
+	createRecordingUploadWhileRecording(
+		upload: MeetingRecordingUpload,
+	): Promise<boolean>;
+	findRecordingUpload(
+		meetingId: string,
+	): Promise<MeetingRecordingUpload | null>;
+	markRecordingUploadCompleted(
+		meetingId: string,
+		uploadId: string,
+	): Promise<void>;
+	deleteRecordingUpload(meetingId: string): Promise<void>;
+	saveRecordingFileWhileRecording(
+		recording: MeetingRecording,
+	): Promise<boolean>;
+	saveRecordingThumbnailWhileRecording(
+		recording: MeetingRecording,
+	): Promise<boolean>;
 	findRecording(meetingId: string): Promise<MeetingRecording | null>;
 	deleteRecording(meetingId: string): Promise<void>;
 	replaceTranscript(
@@ -141,6 +162,22 @@ export interface ObjectStorage {
 		sizeBytes: number;
 	} | null>;
 	delete(key: string): Promise<void>;
+	createMultipartUpload(
+		key: string,
+		contentType: string,
+	): Promise<{ uploadId: string }>;
+	uploadPart(
+		key: string,
+		uploadId: string,
+		partNumber: number,
+		body: ArrayBuffer,
+	): Promise<{ etag: string } | null>;
+	completeMultipartUpload(
+		key: string,
+		uploadId: string,
+		parts: { partNumber: number; etag: string }[],
+	): Promise<{ sizeBytes: number } | null>;
+	abortMultipartUpload(key: string, uploadId: string): Promise<void>;
 }
 export interface MinutesDraftGenerator {
 	generate(input: {

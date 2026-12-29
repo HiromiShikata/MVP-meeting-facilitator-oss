@@ -34,6 +34,17 @@ export class MeetingRetentionPurge {
 			const cutoff = now.getTime() - tenant.retentionDays * 86400000;
 			for (const meeting of await this.deps.meetings.listByTenant(tenant.id)) {
 				if (Date.parse(meeting.startsAt) >= cutoff) continue;
+				const upload = await this.deps.meetingRecords.findRecordingUpload(
+					meeting.id,
+				);
+				if (upload) {
+					await this.deps.objectStorage.abortMultipartUpload(
+						upload.objectKey,
+						upload.uploadId,
+					);
+					await this.deps.meetingRecords.deleteRecordingUpload(meeting.id);
+					await this.deps.objectStorage.delete(upload.objectKey);
+				}
 				const recording = await this.deps.meetingRecords.findRecording(
 					meeting.id,
 				);

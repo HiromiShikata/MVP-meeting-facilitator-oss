@@ -35,7 +35,7 @@ Local development runs `npm run db:migrate:local`, `npm run db:seed:local`, then
 
 ## Bot API and runner
 
-The meeting bot authenticates with `Authorization: Bearer $BOT_API_TOKEN`. It receives invitations at `PUT /api/bot/invitations/:calendarEventId`, obtains due meetings from `GET /api/bot/meetings/due?tenantSlug=<slug>&before=<ISO>`, launches with `GET /api/bot/meetings/:id/launch`, updates consent status at `PUT /api/bot/meetings/:id/status`, uploads media through the recording and thumbnail endpoints, and reports transcript and consent results at `PUT /api/bot/meetings/:id/result`. Bot routes do not use cookie authentication or browser Origin checks.
+The meeting bot authenticates with `Authorization: Bearer $BOT_API_TOKEN`. It receives invitations at `PUT /api/bot/invitations/:calendarEventId`, obtains due meetings from `GET /api/bot/meetings/due?tenantSlug=<slug>&before=<ISO>`, launches with `GET /api/bot/meetings/:id/launch`, updates consent status at `PUT /api/bot/meetings/:id/status`, uploads recordings through the multipart recording upload endpoints and thumbnails through the thumbnail endpoint, and reports transcript and consent results at `PUT /api/bot/meetings/:id/result`. Bot routes do not use cookie authentication or browser Origin checks.
 
 Google login requires the deployment secrets `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`. Register `https://<origin>/api/auth/google/callback` as the Google OAuth redirect URI. The login page reads the enabled state from `GET /api/auth/config`; the client bundle never receives the client secret.
 

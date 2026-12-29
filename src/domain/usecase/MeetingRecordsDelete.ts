@@ -9,6 +9,15 @@ export async function MeetingRecordsDelete(
 	},
 	meetingId: string,
 ) {
+	const upload = await deps.meetingRecords.findRecordingUpload(meetingId);
+	if (upload) {
+		await deps.objectStorage.abortMultipartUpload(
+			upload.objectKey,
+			upload.uploadId,
+		);
+		await deps.meetingRecords.deleteRecordingUpload(meetingId);
+		await deps.objectStorage.delete(upload.objectKey);
+	}
 	const recording = await deps.meetingRecords.findRecording(meetingId);
 	if (recording) {
 		await deps.objectStorage.delete(recording.objectKey);

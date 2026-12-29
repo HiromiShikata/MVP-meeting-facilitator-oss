@@ -4,6 +4,7 @@ import type { MeetingConsentRequest } from "../../../domain/entity/MeetingConsen
 import type { MeetingConsentAnswer } from "../../../domain/entity/MeetingConsentAnswer";
 import type { MeetingStopRequest } from "../../../domain/entity/MeetingStopRequest";
 import type { MeetingRecording } from "../../../domain/entity/MeetingRecording";
+import type { MeetingRecordingUpload } from "../../../domain/entity/MeetingRecordingUpload";
 import type { MeetingTranscriptLine } from "../../../domain/entity/MeetingTranscriptLine";
 import type { MeetingMinutesRevision } from "../../../domain/entity/MeetingMinutesRevision";
 export class D1MeetingRecordRepository implements MeetingRecordRepository {
@@ -91,17 +92,92 @@ export class D1MeetingRecordRepository implements MeetingRecordRepository {
 			.first<Record<string, unknown>>();
 		return r ? { meetingId: id, requestedAt: String(r.requested_at) } : null;
 	}
-	async saveRecording(r: MeetingRecording) {
+	async saveRecordingDuration(meetingId: string, durationSeconds: number) {
 		await this.db
-			.prepare("INSERT OR REPLACE INTO meeting_recordings VALUES (?,?,?,?,?)")
+			.prepare(
+				"UPDATE meeting_recordings SET duration_seconds = ? WHERE meeting_id = ?",
+			)
+			.bind(durationSeconds, meetingId)
+			.run();
+	}
+	async createRecordingUploadWhileRecording(upload: MeetingRecordingUpload) {
+		const result = (await this.db
+			.prepare(
+				"INSERT INTO meeting_recording_uploads (meeting_id, upload_id, object_key, size_bytes, completed) SELECT ?, ?, ?, ?, 0 WHERE EXISTS (SELECT 1 FROM meetings WHERE id = ? AND status = 'recordingAndTranscribing') ON CONFLICT(meeting_id) DO UPDATE SET upload_id = excluded.upload_id, object_key = excluded.object_key, size_bytes = excluded.size_bytes, completed = 0 WHERE EXISTS (SELECT 1 FROM meetings WHERE id = ? AND status = 'recordingAndTranscribing')",
+			)
+			.bind(
+				upload.meetingId,
+				upload.uploadId,
+				upload.objectKey,
+				upload.sizeBytes,
+				upload.meetingId,
+				upload.meetingId,
+			)
+			.run()) as { meta?: { changes?: number } };
+		return Number(result.meta?.changes ?? 0) > 0;
+	}
+	async findRecordingUpload(id: string) {
+		const r = await this.db
+			.prepare("SELECT * FROM meeting_recording_uploads WHERE meeting_id = ?")
+			.bind(id)
+			.first<Record<string, unknown>>();
+		return r
+			? {
+					meetingId: id,
+					uploadId: String(r.upload_id),
+					objectKey: String(r.object_key),
+					sizeBytes: Number(r.size_bytes),
+					completed: Boolean(r.completed),
+				}
+			: null;
+	}
+	async markRecordingUploadCompleted(meetingId: string, uploadId: string) {
+		await this.db
+			.prepare(
+				"UPDATE meeting_recording_uploads SET completed = 1 WHERE meeting_id = ? AND upload_id = ?",
+			)
+			.bind(meetingId, uploadId)
+			.run();
+	}
+	async deleteRecordingUpload(id: string) {
+		await this.db
+			.prepare("DELETE FROM meeting_recording_uploads WHERE meeting_id = ?")
+			.bind(id)
+			.run();
+	}
+	async saveRecordingFileWhileRecording(r: MeetingRecording) {
+		const result = (await this.db
+			.prepare(
+				"INSERT INTO meeting_recordings (meeting_id, object_key, thumbnail_key, duration_seconds, size_bytes) SELECT ?, ?, (SELECT thumbnail_key FROM meeting_recordings WHERE meeting_id = ?), (SELECT duration_seconds FROM meeting_recordings WHERE meeting_id = ?), ? WHERE EXISTS (SELECT 1 FROM meetings WHERE id = ? AND status = 'recordingAndTranscribing') ON CONFLICT(meeting_id) DO UPDATE SET object_key = excluded.object_key, size_bytes = excluded.size_bytes WHERE EXISTS (SELECT 1 FROM meetings WHERE id = ? AND status = 'recordingAndTranscribing')",
+			)
+			.bind(
+				r.meetingId,
+				r.objectKey,
+				r.meetingId,
+				r.meetingId,
+				r.sizeBytes,
+				r.meetingId,
+				r.meetingId,
+			)
+			.run()) as { meta?: { changes?: number } };
+		return Number(result.meta?.changes ?? 0) > 0;
+	}
+	async saveRecordingThumbnailWhileRecording(r: MeetingRecording) {
+		const result = (await this.db
+			.prepare(
+				"INSERT INTO meeting_recordings (meeting_id, object_key, thumbnail_key, duration_seconds, size_bytes) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM meetings WHERE id = ? AND status = 'recordingAndTranscribing') ON CONFLICT(meeting_id) DO UPDATE SET thumbnail_key = excluded.thumbnail_key WHERE EXISTS (SELECT 1 FROM meetings WHERE id = ? AND status = 'recordingAndTranscribing')",
+			)
 			.bind(
 				r.meetingId,
 				r.objectKey,
 				r.thumbnailKey,
 				r.durationSeconds,
 				r.sizeBytes,
+				r.meetingId,
+				r.meetingId,
 			)
-			.run();
+			.run()) as { meta?: { changes?: number } };
+		return Number(result.meta?.changes ?? 0) > 0;
 	}
 	async findRecording(id: string) {
 		const r = await this.db

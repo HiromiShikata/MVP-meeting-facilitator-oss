@@ -1,4 +1,12 @@
-import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+	access,
+	mkdtemp,
+	open,
+	readFile,
+	rm,
+	stat,
+	writeFile,
+} from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, execFile } from "node:child_process";
@@ -129,24 +137,100 @@ export async function runMeeting({
 		});
 	if (spawnImpl) await reportConsent();
 	const recordingPath = join(workDir, "meet-recording.mp4");
-	const recording = await file(recordingPath);
+	const recordingStats = await stat(recordingPath).catch(() => null);
 	let durationSeconds = null;
-	if (recording && recordingPermitted) {
+	if (recordingStats && recordingPermitted) {
 		const thumbnailPath = join(workDir, "meet-recording.jpg");
 		let recordingUploadSucceeded = true;
-		await request(
-			fetchImpl,
-			`${baseUrl}/api/bot/meetings/${meetingId}/recording`,
-			token,
-			{
-				method: "PUT",
-				headers: { "content-type": "video/mp4" },
-				body: recording,
-			},
-		).catch(() => {
+		let uploadId = null;
+		try {
+			const created = await request(
+				fetchImpl,
+				`${baseUrl}/api/bot/meetings/${meetingId}/recording/uploads`,
+				token,
+				{
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({
+						sizeBytes: recordingStats.size,
+						contentType: "video/mp4",
+					}),
+				},
+			);
+			const upload = await created.json();
+			uploadId = upload.uploadId;
+			const partSize = upload.partSizeBytes;
+			if (
+				typeof uploadId !== "string" ||
+				!Number.isInteger(partSize) ||
+				partSize < 1
+			)
+				throw new Error("invalid recording upload response");
+			const handle = await open(recordingPath, "r");
+			try {
+				const parts = [];
+				for (
+					let partNumber = 1, offset = 0;
+					offset < recordingStats.size;
+					partNumber += 1, offset += partSize
+				) {
+					const length = Math.min(partSize, recordingStats.size - offset);
+					const buffer = Buffer.alloc(length);
+					let bytesRead = 0;
+					while (bytesRead < length) {
+						const readResult = await handle.read(
+							buffer,
+							bytesRead,
+							length - bytesRead,
+							offset + bytesRead,
+						);
+						if (readResult.bytesRead === 0)
+							throw new Error("unexpected recording EOF");
+						bytesRead += readResult.bytesRead;
+					}
+					const response = await request(
+						fetchImpl,
+						`${baseUrl}/api/bot/meetings/${meetingId}/recording/uploads/${uploadId}/parts/${partNumber}`,
+						token,
+						{
+							method: "PUT",
+							headers: { "content-type": "application/octet-stream" },
+							body: buffer,
+						},
+					);
+					const result = await response.json();
+					parts.push({ partNumber: result.partNumber, etag: result.etag });
+				}
+				await request(
+					fetchImpl,
+					`${baseUrl}/api/bot/meetings/${meetingId}/recording/uploads/${uploadId}/complete`,
+					token,
+					{
+						method: "POST",
+						headers: { "content-type": "application/json" },
+						body: JSON.stringify({ parts }),
+					},
+				);
+			} finally {
+				await handle.close();
+			}
+		} catch (error) {
+			console.error("recording upload failed", error);
+			if (uploadId) {
+				try {
+					await request(
+						fetchImpl,
+						`${baseUrl}/api/bot/meetings/${meetingId}/recording/uploads/${uploadId}`,
+						token,
+						{ method: "DELETE" },
+					);
+				} catch (abortError) {
+					console.error("recording upload abort failed", abortError);
+				}
+			}
 			mediaUploadFailed = true;
 			recordingUploadSucceeded = false;
-		});
+		}
 		if (recordingUploadSucceeded) {
 			try {
 				await execFileAsync("ffmpeg", [

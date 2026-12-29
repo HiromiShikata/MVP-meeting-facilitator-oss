@@ -9,7 +9,41 @@ import { MeetingRecordsWithBotDelete } from "../../../domain/usecase/MeetingReco
 import { MeetingMinutesSave } from "../../../domain/usecase/MeetingMinutesSave";
 import { MeetingResultReceive } from "../../../domain/usecase/MeetingResultReceive";
 import { resolveUserRoleOrganizationVisibility } from "../../../domain/usecase/UserRoleOrganizationVisibility";
+import {
+	MAX_RECORDING_SIZE_BYTES,
+	RECORDING_PART_SIZE_BYTES,
+} from "../../../domain/entity/MeetingRecordingUpload";
 const completed = (s: string) => s.startsWith("completed");
+const readRequestBytes = async (request: Request, maximumBytes: number) => {
+	const declared = request.headers.get("content-length");
+	if (
+		declared !== null &&
+		(!/^\d+$/.test(declared) || Number(declared) > maximumBytes)
+	)
+		return null;
+	if (!request.body) return new ArrayBuffer(0);
+	const reader = request.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		while (true) {
+			const next = await reader.read();
+			if (next.done) break;
+			total += next.value.byteLength;
+			if (total > maximumBytes) return null;
+			chunks.push(next.value);
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	const bytes = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return bytes.buffer;
+};
 export function createMeetingRoutes(
 	deps: FacilitatorDeps,
 	auth: ReturnType<typeof import("./auth").createAuth>,
@@ -487,32 +521,193 @@ export function createMeetingRoutes(
 		}
 		return c.body(stored.body, 200, Object.fromEntries(headers.entries()));
 	});
-	r.put("/bot/meetings/:id/recording", async (c) => {
+	r.post("/bot/meetings/:id/recording/uploads", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
 		const tenantError = await requireBotTenant(c);
 		if (tenantError) return tenantError;
-		const initialMeeting = await deps.meetings.findById(c.req.param("id"));
-		if (!initialMeeting) return errorResponse(c, "notFound", 404);
-		const body = await c.req.arrayBuffer();
 		const meeting = await deps.meetings.findById(c.req.param("id"));
-		if (meeting?.status !== "recordingAndTranscribing")
-			return errorResponse(c, "conflict", 409);
+		if (!meeting) return errorResponse(c, "notFound", 404);
+		const body = (await readJson(c)) as {
+			sizeBytes?: unknown;
+			contentType?: unknown;
+		};
+		const sizeBytes = body.sizeBytes;
 		if (
-			body.byteLength > 200 * 1024 * 1024 ||
-			c.req.header("content-type") !== "video/mp4"
+			typeof sizeBytes !== "number" ||
+			!Number.isInteger(sizeBytes) ||
+			sizeBytes < 1 ||
+			sizeBytes > MAX_RECORDING_SIZE_BYTES ||
+			body.contentType !== "video/mp4"
 		)
 			return errorResponse(c, "invalidReference", 400);
-		const recording = await deps.meetingRecords.findRecording(meeting.id);
+		if (meeting.status !== "recordingAndTranscribing")
+			return errorResponse(c, "conflict", 409);
+		const previous = await deps.meetingRecords.findRecordingUpload(meeting.id);
+		if (previous)
+			await deps.objectStorage.abortMultipartUpload(
+				previous.objectKey,
+				previous.uploadId,
+			);
 		const key = `meetings/${meeting.id}/recording.mp4`;
-		const stored = await deps.objectStorage.put(key, body, "video/mp4");
-		await deps.meetingRecords.saveRecording({
-			meetingId: meeting.id,
-			objectKey: key,
-			thumbnailKey: recording?.thumbnailKey ?? null,
-			durationSeconds: recording?.durationSeconds ?? null,
-			sizeBytes: stored.sizeBytes,
-		});
-		return c.json({ ok: true });
+		const multipart = await deps.objectStorage.createMultipartUpload(
+			key,
+			"video/mp4",
+		);
+		const partCount = Math.ceil(sizeBytes / RECORDING_PART_SIZE_BYTES);
+		const saved = await deps.meetingRecords.createRecordingUploadWhileRecording(
+			{
+				meetingId: meeting.id,
+				uploadId: multipart.uploadId,
+				objectKey: key,
+				sizeBytes,
+				completed: false,
+			},
+		);
+		if (!saved) {
+			await deps.objectStorage.abortMultipartUpload(key, multipart.uploadId);
+			return errorResponse(c, "conflict", 409);
+		}
+		return c.json(
+			{
+				uploadId: multipart.uploadId,
+				partSizeBytes: RECORDING_PART_SIZE_BYTES,
+				partCount,
+			},
+			201,
+		);
+	});
+	r.put(
+		"/bot/meetings/:id/recording/uploads/:uploadId/parts/:partNumber",
+		async (c) => {
+			if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
+			const tenantError = await requireBotTenant(c);
+			if (tenantError) return tenantError;
+			const meeting = await deps.meetings.findById(c.req.param("id"));
+			if (!meeting) return errorResponse(c, "notFound", 404);
+			const upload = await deps.meetingRecords.findRecordingUpload(meeting.id);
+			if (!upload || upload.uploadId !== c.req.param("uploadId"))
+				return errorResponse(c, "notFound", 404);
+			const partNumber = Number(c.req.param("partNumber"));
+			const partCount = Math.ceil(upload.sizeBytes / RECORDING_PART_SIZE_BYTES);
+			const expectedLength =
+				partNumber === partCount
+					? upload.sizeBytes - (partCount - 1) * RECORDING_PART_SIZE_BYTES
+					: RECORDING_PART_SIZE_BYTES;
+			if (
+				!Number.isInteger(partNumber) ||
+				partNumber < 1 ||
+				partNumber > partCount
+			)
+				return errorResponse(c, "invalidReference", 400);
+			const body = await readRequestBytes(c.req.raw, expectedLength);
+			if (body === null || body.byteLength !== expectedLength)
+				return errorResponse(c, "invalidReference", 400);
+			if (meeting.status !== "recordingAndTranscribing")
+				return errorResponse(c, "conflict", 409);
+			const stored = await deps.objectStorage.uploadPart(
+				upload.objectKey,
+				upload.uploadId,
+				partNumber,
+				body,
+			);
+			const currentMeeting = await deps.meetings.findById(meeting.id);
+			const current = await deps.meetingRecords.findRecordingUpload(meeting.id);
+			if (
+				!stored ||
+				!current ||
+				current.uploadId !== upload.uploadId ||
+				currentMeeting?.status !== "recordingAndTranscribing"
+			) {
+				if (stored)
+					await deps.objectStorage.abortMultipartUpload(
+						upload.objectKey,
+						upload.uploadId,
+					);
+				return errorResponse(c, "conflict", 409);
+			}
+			return c.json({ partNumber, etag: stored.etag });
+		},
+	);
+	r.post(
+		"/bot/meetings/:id/recording/uploads/:uploadId/complete",
+		async (c) => {
+			if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
+			const tenantError = await requireBotTenant(c);
+			if (tenantError) return tenantError;
+			const meeting = await deps.meetings.findById(c.req.param("id"));
+			if (!meeting) return errorResponse(c, "notFound", 404);
+			const upload = await deps.meetingRecords.findRecordingUpload(meeting.id);
+			if (!upload || upload.uploadId !== c.req.param("uploadId"))
+				return errorResponse(c, "notFound", 404);
+			if (upload.completed) return c.json({ ok: true });
+			const body = await readJson(c);
+			const parts = body.parts;
+			const partCount = Math.ceil(upload.sizeBytes / RECORDING_PART_SIZE_BYTES);
+			if (
+				!Array.isArray(parts) ||
+				parts.length !== partCount ||
+				parts.some(
+					(part) =>
+						!part ||
+						!Number.isInteger(part.partNumber) ||
+						typeof part.etag !== "string",
+				) ||
+				new Set(parts.map((part) => part.partNumber)).size !== partCount ||
+				parts.some((part) => part.partNumber < 1 || part.partNumber > partCount)
+			)
+				return errorResponse(c, "invalidReference", 400);
+			if (meeting.status !== "recordingAndTranscribing")
+				return errorResponse(c, "conflict", 409);
+			const completedUpload = await deps.objectStorage.completeMultipartUpload(
+				upload.objectKey,
+				upload.uploadId,
+				parts,
+			);
+			if (!completedUpload) {
+				const current = await deps.meetingRecords.findRecordingUpload(
+					meeting.id,
+				);
+				if (current?.uploadId === upload.uploadId && current.completed)
+					return c.json({ ok: true });
+				return errorResponse(c, "conflict", 409);
+			}
+			const saved = await deps.meetingRecords.saveRecordingFileWhileRecording({
+				meetingId: meeting.id,
+				objectKey: upload.objectKey,
+				thumbnailKey: null,
+				durationSeconds: null,
+				sizeBytes: completedUpload.sizeBytes,
+			});
+			if (!saved) {
+				const current = await deps.meetingRecords.findRecordingUpload(
+					meeting.id,
+				);
+				if (!current?.completed)
+					await deps.objectStorage.delete(upload.objectKey);
+				return errorResponse(c, "conflict", 409);
+			}
+			await deps.meetingRecords.markRecordingUploadCompleted(
+				meeting.id,
+				upload.uploadId,
+			);
+			return c.json({ ok: true });
+		},
+	);
+	r.delete("/bot/meetings/:id/recording/uploads/:uploadId", async (c) => {
+		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
+		const tenantError = await requireBotTenant(c);
+		if (tenantError) return tenantError;
+		const meeting = await deps.meetings.findById(c.req.param("id"));
+		if (!meeting) return errorResponse(c, "notFound", 404);
+		const upload = await deps.meetingRecords.findRecordingUpload(meeting.id);
+		if (upload?.uploadId === c.req.param("uploadId")) {
+			await deps.objectStorage.abortMultipartUpload(
+				upload.objectKey,
+				upload.uploadId,
+			);
+			await deps.meetingRecords.deleteRecordingUpload(meeting.id);
+		}
+		return c.body(null, 204);
 	});
 	r.put("/bot/meetings/:id/thumbnail", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
@@ -520,25 +715,28 @@ export function createMeetingRoutes(
 		if (tenantError) return tenantError;
 		const initialMeeting = await deps.meetings.findById(c.req.param("id"));
 		if (!initialMeeting) return errorResponse(c, "notFound", 404);
-		const body = await c.req.arrayBuffer();
+		const body = await readRequestBytes(c.req.raw, 2 * 1024 * 1024);
 		const meeting = await deps.meetings.findById(c.req.param("id"));
 		if (meeting?.status !== "recordingAndTranscribing")
 			return errorResponse(c, "conflict", 409);
-		if (
-			body.byteLength > 2 * 1024 * 1024 ||
-			c.req.header("content-type") !== "image/jpeg"
-		)
+		if (body === null || c.req.header("content-type") !== "image/jpeg")
 			return errorResponse(c, "invalidReference", 400);
 		const recording = await deps.meetingRecords.findRecording(meeting.id);
 		const key = `meetings/${meeting.id}/thumbnail.jpg`;
 		await deps.objectStorage.put(key, body, "image/jpeg");
-		await deps.meetingRecords.saveRecording({
-			meetingId: meeting.id,
-			objectKey: recording?.objectKey ?? `meetings/${meeting.id}/recording.mp4`,
-			thumbnailKey: key,
-			durationSeconds: recording?.durationSeconds ?? null,
-			sizeBytes: recording?.sizeBytes ?? 0,
-		});
+		const saved =
+			await deps.meetingRecords.saveRecordingThumbnailWhileRecording({
+				meetingId: meeting.id,
+				objectKey:
+					recording?.objectKey ?? `meetings/${meeting.id}/recording.mp4`,
+				thumbnailKey: key,
+				durationSeconds: recording?.durationSeconds ?? null,
+				sizeBytes: recording?.sizeBytes ?? 0,
+			});
+		if (!saved) {
+			await deps.objectStorage.delete(key);
+			return errorResponse(c, "conflict", 409);
+		}
 		return c.json({ ok: true });
 	});
 	r.put("/bot/invitations/:calendarEventId", async (c) => {
@@ -703,10 +901,7 @@ export function createMeetingRoutes(
 				: [];
 		const existingRecording = await deps.meetingRecords.findRecording(m.id);
 		if (existingRecording && typeof b.durationSeconds === "number")
-			await deps.meetingRecords.saveRecording({
-				...existingRecording,
-				durationSeconds: b.durationSeconds,
-			});
+			await deps.meetingRecords.saveRecordingDuration(m.id, b.durationSeconds);
 		const result = await MeetingResultReceive(
 			{
 				meetings: deps.meetings,

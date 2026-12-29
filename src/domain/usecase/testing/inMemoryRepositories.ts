@@ -5,6 +5,7 @@ import type { Session } from "../../entity/Session";
 import type { Tenant } from "../../entity/Tenant";
 import type { User } from "../../entity/User";
 import type { UserRoleGrant } from "../../entity/UserRoleGrant";
+import type { MeetingRecordingUpload } from "../../entity/MeetingRecordingUpload";
 import type {
 	InvitationRepository,
 	OrganizationRepository,
@@ -258,6 +259,10 @@ export class InMemoryMeetingFacilitatorRepository
 export class InMemoryMeetingRecordRepository
 	implements MeetingRecordRepository
 {
+	constructor(
+		private readonly meetingStatus: (meetingId: string) => string | null = () =>
+			"recordingAndTranscribing",
+	) {}
 	readonly consents = new Map<
 		string,
 		Array<{
@@ -267,6 +272,7 @@ export class InMemoryMeetingRecordRepository
 	>();
 	readonly stops = new Map<string, MeetingStopRequest>();
 	readonly recordings = new Map<string, MeetingRecording>();
+	readonly recordingUploads = new Map<string, MeetingRecordingUpload>();
 	readonly transcripts = new Map<string, MeetingTranscriptLine[]>();
 	readonly minutes = new Map<string, MeetingMinutesRevision[]>();
 	async saveConsents(
@@ -291,14 +297,61 @@ export class InMemoryMeetingRecordRepository
 	async findStopRequest(id: string) {
 		return this.stops.get(id) ?? null;
 	}
-	async saveRecording(r: MeetingRecording) {
+	async seedRecording(r: MeetingRecording) {
 		this.recordings.set(r.meetingId, r);
+	}
+	async saveRecordingDuration(meetingId: string, durationSeconds: number) {
+		const recording = this.recordings.get(meetingId);
+		if (recording)
+			this.recordings.set(meetingId, { ...recording, durationSeconds });
 	}
 	async findRecording(id: string) {
 		return this.recordings.get(id) ?? null;
 	}
 	async deleteRecording(id: string) {
 		this.recordings.delete(id);
+	}
+	async createRecordingUploadWhileRecording(upload: MeetingRecordingUpload) {
+		if (this.meetingStatus(upload.meetingId) !== "recordingAndTranscribing")
+			return false;
+		this.recordingUploads.set(upload.meetingId, upload);
+		return true;
+	}
+	async findRecordingUpload(
+		meetingId: string,
+	): Promise<MeetingRecordingUpload | null> {
+		return this.recordingUploads.get(meetingId) ?? null;
+	}
+	async markRecordingUploadCompleted(meetingId: string, uploadId: string) {
+		const upload = this.recordingUploads.get(meetingId) as
+			| { uploadId: string; completed: boolean }
+			| undefined;
+		if (upload?.uploadId === uploadId) upload.completed = true;
+	}
+	async deleteRecordingUpload(meetingId: string) {
+		this.recordingUploads.delete(meetingId);
+	}
+	async saveRecordingFileWhileRecording(recording: MeetingRecording) {
+		if (this.meetingStatus(recording.meetingId) !== "recordingAndTranscribing")
+			return false;
+		const existing = this.recordings.get(recording.meetingId);
+		this.recordings.set(recording.meetingId, {
+			...recording,
+			thumbnailKey: existing?.thumbnailKey ?? recording.thumbnailKey,
+			durationSeconds: existing?.durationSeconds ?? recording.durationSeconds,
+		});
+		return true;
+	}
+	async saveRecordingThumbnailWhileRecording(recording: MeetingRecording) {
+		if (this.meetingStatus(recording.meetingId) !== "recordingAndTranscribing")
+			return false;
+		const existing = this.recordings.get(recording.meetingId);
+		this.recordings.set(recording.meetingId, {
+			...recording,
+			objectKey: existing?.objectKey ?? recording.objectKey,
+			sizeBytes: existing?.sizeBytes ?? recording.sizeBytes,
+		});
+		return true;
 	}
 	async replaceTranscript(id: string, l: MeetingTranscriptLine[]) {
 		this.transcripts.set(id, l);

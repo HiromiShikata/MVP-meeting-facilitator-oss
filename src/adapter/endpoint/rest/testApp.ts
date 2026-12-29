@@ -10,6 +10,8 @@ import {
 	InMemoryUserRoleGrantRepository,
 } from "../../../domain/usecase/testing/inMemoryRepositories";
 import type { PermissionKey } from "../../../domain/entity/Permission";
+import type { MeetingRecording } from "../../../domain/entity/MeetingRecording";
+import type { MeetingRecordingUpload } from "../../../domain/entity/MeetingRecordingUpload";
 import type {
 	MeetingRecordRepository,
 	ObjectStorage,
@@ -156,9 +158,14 @@ class ContractFacilitatorRepository {
 }
 
 class ContractMeetingRecordRepository {
+	constructor(
+		private readonly meetingStatus: (meetingId: string) => string | null = () =>
+			null,
+	) {}
 	readonly consents = new Map<string, unknown>();
 	readonly stops = new Map<string, unknown>();
 	readonly recordings = new Map<string, unknown>();
+	readonly recordingUploads = new Map<string, MeetingRecordingUpload>();
 	readonly transcripts = new Map<string, unknown[]>();
 	readonly minutes = new Map<string, unknown[]>();
 	async saveConsents(
@@ -177,17 +184,70 @@ class ContractMeetingRecordRepository {
 	async findStopRequest(meetingId: string) {
 		return this.stops.get(meetingId) ?? null;
 	}
-	async saveRecording(recording: unknown) {
+	async seedRecording(recording: MeetingRecording) {
 		this.recordings.set(
 			String((recording as { meetingId: string }).meetingId),
 			recording,
 		);
+	}
+	async saveRecordingDuration(meetingId: string, durationSeconds: number) {
+		const recording = this.recordings.get(meetingId) as
+			| MeetingRecording
+			| undefined;
+		if (recording)
+			this.recordings.set(meetingId, { ...recording, durationSeconds });
 	}
 	async findRecording(meetingId: string) {
 		return this.recordings.get(meetingId) ?? null;
 	}
 	async deleteRecording(meetingId: string) {
 		this.recordings.delete(meetingId);
+	}
+	async createRecordingUploadWhileRecording(upload: MeetingRecordingUpload) {
+		if (this.meetingStatus(upload.meetingId) !== "recordingAndTranscribing")
+			return false;
+		this.recordingUploads.set(upload.meetingId, upload);
+		return true;
+	}
+	async findRecordingUpload(
+		meetingId: string,
+	): Promise<MeetingRecordingUpload | null> {
+		return this.recordingUploads.get(meetingId) ?? null;
+	}
+	async markRecordingUploadCompleted(meetingId: string, uploadId: string) {
+		const upload = this.recordingUploads.get(meetingId) as
+			| { uploadId: string; completed: boolean }
+			| undefined;
+		if (upload?.uploadId === uploadId) upload.completed = true;
+	}
+	async deleteRecordingUpload(meetingId: string) {
+		this.recordingUploads.delete(meetingId);
+	}
+	async saveRecordingFileWhileRecording(recording: MeetingRecording) {
+		if (this.meetingStatus(recording.meetingId) !== "recordingAndTranscribing")
+			return false;
+		const existing = this.recordings.get(recording.meetingId) as
+			| MeetingRecording
+			| undefined;
+		this.recordings.set(recording.meetingId, {
+			...recording,
+			thumbnailKey: existing?.thumbnailKey ?? recording.thumbnailKey,
+			durationSeconds: existing?.durationSeconds ?? recording.durationSeconds,
+		});
+		return true;
+	}
+	async saveRecordingThumbnailWhileRecording(recording: MeetingRecording) {
+		if (this.meetingStatus(recording.meetingId) !== "recordingAndTranscribing")
+			return false;
+		const existing = this.recordings.get(recording.meetingId) as
+			| MeetingRecording
+			| undefined;
+		this.recordings.set(recording.meetingId, {
+			...recording,
+			objectKey: existing?.objectKey ?? recording.objectKey,
+			sizeBytes: existing?.sizeBytes ?? recording.sizeBytes,
+		});
+		return true;
 	}
 	async replaceTranscript(meetingId: string, lines: unknown[]) {
 		this.transcripts.set(meetingId, lines);
@@ -220,6 +280,7 @@ export const tenant: ContractTenant = {
 	retentionDays: null,
 	status: "active",
 };
+export const defaultTenantId = tenant.id;
 export const otherTenant: ContractTenant = {
 	id: "tenant-other",
 	slug: "other",
@@ -412,11 +473,16 @@ export function makeApp(
 	const meetingRepository = new ContractMeetingRepository(meetings);
 	const facilitatorRepository = new ContractFacilitatorRepository(facilitators);
 	const meetingRecordRepository =
-		options.meetingRecords ?? new ContractMeetingRecordRepository();
+		options.meetingRecords ??
+		new ContractMeetingRecordRepository(
+			(id) => meetingRepository.rows.get(id)?.status ?? null,
+		);
 	const defaultObjectStorage: ObjectStorage & {
 		objects: Map<string, Uint8Array>;
+		uploads: Map<string, { key: string; parts: Map<number, Uint8Array> }>;
 	} = {
 		objects: new Map<string, Uint8Array>(),
+		uploads: new Map(),
 		async put(key: string, body: ArrayBuffer | ReadableStream) {
 			const bytes =
 				body instanceof ArrayBuffer
@@ -442,6 +508,64 @@ export function makeApp(
 		},
 		async delete(key: string) {
 			this.objects.delete(key);
+		},
+		async createMultipartUpload(key: string) {
+			const uploadId = crypto.randomUUID();
+			this.uploads.set(uploadId, { key, parts: new Map() });
+			return { uploadId };
+		},
+		async uploadPart(
+			key: string,
+			uploadId: string,
+			partNumber: number,
+			body: ArrayBuffer,
+		) {
+			const upload = this.uploads.get(uploadId);
+			if (!upload || upload.key !== key) return null;
+			const bytes = new Uint8Array(body);
+			upload.parts.set(partNumber, bytes);
+			return { etag: `etag-${partNumber}-${bytes.byteLength}` };
+		},
+		async completeMultipartUpload(
+			key: string,
+			uploadId: string,
+			parts: { partNumber: number; etag: string }[],
+		) {
+			const upload = this.uploads.get(uploadId);
+			if (!upload || upload.key !== key) return null;
+			const first = upload.parts.get(parts[0]?.partNumber ?? 0);
+			if (
+				!first ||
+				parts.some((part, index) => {
+					const bytes = upload.parts.get(part.partNumber);
+					return (
+						!bytes ||
+						part.etag !== `etag-${part.partNumber}-${bytes.byteLength}` ||
+						(index < parts.length - 1 &&
+							bytes.byteLength !== first.byteLength) ||
+						(index === parts.length - 1 && bytes.byteLength > first.byteLength)
+					);
+				})
+			)
+				throw new Error("invalid multipart parts");
+			const sizeBytes = parts.reduce(
+				(size, part) =>
+					size + (upload.parts.get(part.partNumber)?.byteLength ?? 0),
+				0,
+			);
+			const bytes = new Uint8Array(sizeBytes);
+			let offset = 0;
+			for (const part of parts) {
+				const value = upload.parts.get(part.partNumber) ?? new Uint8Array();
+				bytes.set(value, offset);
+				offset += value.byteLength;
+			}
+			this.objects.set(key, bytes);
+			this.uploads.delete(uploadId);
+			return { sizeBytes };
+		},
+		async abortMultipartUpload(_key: string, uploadId: string) {
+			this.uploads.delete(uploadId);
 		},
 	};
 	const objectStorage: ObjectStorage =

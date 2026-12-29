@@ -51,6 +51,17 @@ export async function MeetingResultReceive(
 		recordingPermitted || transcriptConsent === "granted";
 	if (!transcriptPermitted) input.transcript = [];
 	if (!recordingPermitted) {
+		const upload = await deps.meetingRecords.findRecordingUpload(
+			input.meeting.id,
+		);
+		if (upload) {
+			await deps.objectStorage.abortMultipartUpload(
+				upload.objectKey,
+				upload.uploadId,
+			);
+			await deps.meetingRecords.deleteRecordingUpload(input.meeting.id);
+			await deps.objectStorage.delete(upload.objectKey);
+		}
 		const existing = await deps.meetingRecords.findRecording(input.meeting.id);
 		if (existing) {
 			await deps.objectStorage.delete(existing.objectKey);

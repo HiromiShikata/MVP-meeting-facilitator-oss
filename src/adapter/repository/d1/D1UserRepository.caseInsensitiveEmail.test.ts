@@ -8,7 +8,7 @@ const migrationsDirectory = new URL("../../../../migrations/", import.meta.url);
 const migrationFiles = readdirSync(migrationsDirectory)
 	.filter((file) => file.endsWith(".sql"))
 	.sort();
-const migrationFile = migrationFiles.find((file) => file.startsWith("0016_"));
+const migrationFile = migrationFiles.find((file) => file.startsWith("0018_"));
 
 const sqliteAsD1 = (database: DatabaseSync): D1RepositoryDatabase => ({
 	prepare(query) {
@@ -28,7 +28,7 @@ const sqliteAsD1 = (database: DatabaseSync): D1RepositoryDatabase => ({
 
 const legacyDatabase = () => {
 	const database = new DatabaseSync(":memory:");
-	for (const file of migrationFiles.filter((name) => !name.startsWith("0016_")))
+	for (const file of migrationFiles.filter((name) => !name.startsWith("0018_")))
 		database.exec(readFileSync(new URL(file, migrationsDirectory), "utf8"));
 	database.exec(`
 		INSERT INTO tenants (id, company_name, slug, status, created_at) VALUES

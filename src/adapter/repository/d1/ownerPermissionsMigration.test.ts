@@ -23,7 +23,7 @@ const rolePermissions = (database: DatabaseSync, roleId: string): string[] => {
 	return (JSON.parse(row.permissions_json) as string[]).slice().sort();
 };
 
-describe("migration 0011 owner permissions", () => {
+describe("migration 0013 owner permissions", () => {
 	const paidSaasKeys = [
 		"exportTenantData",
 		"manageContract",
@@ -53,7 +53,7 @@ describe("migration 0011 owner permissions", () => {
 	])("$label", ({ fixed, before, expected }) => {
 		const database = new DatabaseSync(":memory:");
 		try {
-			applyMigrations(database, "0010_tenant_audit_logs_and_exports.sql");
+			applyMigrations(database, "0012_tenant_audit_logs_and_exports.sql");
 			database
 				.prepare(
 					"INSERT INTO roles (id, tenant_id, name, fixed, permissions_json) VALUES ('role-under-test', 'tenant-a', 'Role', ?, ?)",
@@ -61,7 +61,7 @@ describe("migration 0011 owner permissions", () => {
 				.run(fixed, JSON.stringify(before));
 			database.exec(
 				readFileSync(
-					new URL("0011_owner_paid_saas_permissions.sql", migrationsDirectory),
+					new URL("0013_owner_paid_saas_permissions.sql", migrationsDirectory),
 					"utf8",
 				),
 			);

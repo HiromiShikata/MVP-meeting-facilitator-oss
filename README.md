@@ -25,6 +25,37 @@ npx playwright test
 npm run storybook
 ```
 
+## Environment variables
+
+The Worker reads these bindings from the environment. Set them as Cloudflare secrets for deployment, and in `.dev.vars` for `wrangler dev`. Never commit their values.
+
+Required. When one is missing, the Worker fails with an error that names every missing value.
+
+- `SECRET_ENCRYPTION_KEY`: base64url AES-GCM key that encrypts stored secrets.
+- `CODE_HASH_KEY`: base64url 32-byte HMAC-SHA256 key that hashes 6-digit codes (sign-up verification and password reset).
+- `RESEND_API_KEY`: Resend API key used to send mail.
+- `MAIL_FROM_ADDRESS`: sender address for outgoing mail.
+- `OPERATOR_EMAIL`: operator address that receives error notifications.
+
+Optional.
+
+- `BOT_API_TOKEN`: bearer token for the meeting bot API (see below).
+- `OPENAI_API_KEY`: key for minutes and voice adapters.
+- `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`: Google login (see below).
+
+Paid sign-up. `PAID_SIGN_UP_ENABLED` is empty by default, which keeps sign-up and contract routes returning 404. Setting it to `true` or `1` turns the paid flow on and requires every value below. Setting it to `false` or `0` (or leaving it empty or unset) keeps the paid flow off. Any other value is a configuration error that names `PAID_SIGN_UP_ENABLED`. When a required value is missing while the flow is on, the Worker fails with an error that names every missing value.
+
+- `PAID_SIGN_UP_ENABLED`: `true` or `1` enables paid sign-up; `false`, `0`, or empty disables it.
+- `APP_BASE_URL`: public origin of the app, used for the Stripe Checkout success, cancel and return redirects.
+- `STRIPE_SECRET_KEY`: Stripe secret key for the REST API.
+- `STRIPE_WEBHOOK_SECRET`: secret that verifies signed Stripe webhooks at `/api/stripe/webhook`.
+- `PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN`: monthly plan price in yen, tax excluded. Whole positive number.
+- `PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN`: monthly plan price in yen, tax included. Whole positive number.
+- `PAID_PLAN_INCLUDED_MEETING_MINUTES`: meeting minutes included in each monthly plan. Whole positive number.
+- `PAID_PLAN_STRIPE_PRICE_ID`: Stripe price ID for the monthly plan.
+
+Local run with `wrangler dev` reads `.dev.vars` in the project root. Apply migrations to local D1 first, as shown in Local development. Keep `.dev.vars` out of version control.
+
 Production resources are the Worker `facilitator-mvp`, D1 database `facilitator-mvp`, R2 buckets `facilitator-recordings` and `facilitator-bot-profiles`, Durable Object binding `MEETING_BOT`, and Worker assets in `./dist`.
 
 GitHub Actions repository secrets referenced by `.github/workflows/deploy.yml` are `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The `production` target also needs the GitHub Actions repository variable `CLOUDFLARE_D1_DATABASE_ID`; it replaces the `database_id` placeholder in `wrangler.toml`, and the run fails before any build, naming each missing value. Set Worker secrets separately with `npx wrangler secret put NAME`: `FACILITATOR_URL`, `BOT_API_TOKEN`, `OPENAI_API_KEY`, `VOICE_COST_LIMIT_USD`, `BOT_PROFILE_ENCRYPTION_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, and `GOOGLE_CALENDAR_REFRESH_TOKEN`.

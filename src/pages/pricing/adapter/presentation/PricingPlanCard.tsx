@@ -56,7 +56,7 @@ export default function PricingPlanCard({
 			<nav className="pricing-plan-legal" aria-label="規約">
 				<a href="/terms">利用規約</a>
 				<a href="/privacy">プライバシーポリシー</a>
-				<a href="/legal/commercial-transactions">特定商取引法に基づく表記</a>
+				<a href="/legal/commercial-transactions">特定商取引法に基づく表示</a>
 			</nav>
 		</SectionCard>
 	);

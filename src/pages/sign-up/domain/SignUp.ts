@@ -71,7 +71,7 @@ const SIGN_UP_DOCUMENT_LINKS: ReadonlyArray<{
 	{ kind: "privacyPolicy", label: "プライバシーポリシー", path: "/privacy" },
 	{
 		kind: "specifiedCommercialTransactions",
-		label: "特定商取引法に基づく表記",
+		label: "特定商取引法に基づく表示",
 		path: "/legal/commercial-transactions",
 	},
 ];

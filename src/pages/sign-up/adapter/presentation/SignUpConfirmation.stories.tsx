@@ -23,7 +23,7 @@ const documents = [
 		effectiveFromIso: "2027-01-01T00:00:00.000Z",
 	},
 	{
-		label: "特定商取引法に基づく表記",
+		label: "特定商取引法に基づく表示",
 		path: "/legal/commercial-transactions",
 		effectiveFromIso: "2027-01-01T00:00:00.000Z",
 	},

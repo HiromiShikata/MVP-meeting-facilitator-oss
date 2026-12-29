@@ -15,5 +15,5 @@ export const TERMS_DOCUMENT_PATH_BY_KIND = {
 export const TERMS_DOCUMENT_TITLES: Record<TermsDocumentKind, string> = {
 	termsOfService: "利用規約",
 	privacyPolicy: "プライバシーポリシー",
-	specifiedCommercialTransactions: "特定商取引法に基づく表記",
+	specifiedCommercialTransactions: "特定商取引法に基づく表示",
 };

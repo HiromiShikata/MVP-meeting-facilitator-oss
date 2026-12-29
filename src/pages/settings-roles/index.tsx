@@ -17,6 +17,7 @@ export default function SettingsRolesPage({
 }: SettingsRolesPageProps) {
 	const [roles, setRoles] = useState<Role[]>([]);
 	const [open, setOpen] = useState(false);
+	const [roleErrorMessage, setRoleErrorMessage] = useState<string | null>(null);
 	useEffect(() => {
 		facilitatorApiClient<{ roles: Role[] }>("/roles").then((d) =>
 			setRoles(d.roles || []),
@@ -26,7 +27,13 @@ export default function SettingsRolesPage({
 		<>
 			<div className="page-heading">
 				<h1>ロール</h1>
-				<button type="button" onClick={() => setOpen(true)}>
+				<button
+					type="button"
+					onClick={() => {
+						setRoleErrorMessage(null);
+						setOpen(true);
+					}}
+				>
 					ロールを追加
 				</button>
 			</div>
@@ -49,16 +56,24 @@ export default function SettingsRolesPage({
 				<DialogContent>
 					<DialogTitle>ロールを追加</DialogTitle>
 					<RoleCreateForm
+						errorMessage={roleErrorMessage}
 						onSubmit={async (value) => {
-							const data = await facilitatorApiClient<{ role: { id: string } }>(
-								"/roles",
-								{
+							try {
+								const data = await facilitatorApiClient<{
+									role: { id: string };
+								}>("/roles", {
 									method: "POST",
 									headers: { "content-type": "application/json" },
 									body: JSON.stringify({ ...value, permissions: [] }),
-								},
-							);
-							location.href = `/${tenantSlug}/settings/roles/${data.role.id}`;
+								});
+								location.href = `/${tenantSlug}/settings/roles/${data.role.id}`;
+							} catch (error) {
+								setRoleErrorMessage(
+									error instanceof Error && error.message === "409"
+										? "この名前はすでに使われています"
+										: "ロールを保存できませんでした",
+								);
+							}
 						}}
 					/>
 				</DialogContent>

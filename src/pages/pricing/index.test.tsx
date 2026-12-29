@@ -110,7 +110,7 @@ describe("pricing page plan details", () => {
 		{ name: "利用規約", href: "/terms" },
 		{ name: "プライバシーポリシー", href: "/privacy" },
 		{
-			name: "特定商取引法に基づく表記",
+			name: "特定商取引法に基づく表示",
 			href: "/legal/commercial-transactions",
 		},
 	];

@@ -570,7 +570,7 @@ describe("SignUpPage confirmation step", () => {
 			{ name: "利用規約", path: "/terms" },
 			{ name: "プライバシーポリシー", path: "/privacy" },
 			{
-				name: "特定商取引法に基づく表記",
+				name: "特定商取引法に基づく表示",
 				path: "/legal/commercial-transactions",
 			},
 		];

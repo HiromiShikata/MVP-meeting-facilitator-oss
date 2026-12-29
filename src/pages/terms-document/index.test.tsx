@@ -22,7 +22,7 @@ const KIND_CASES: Array<{
 	},
 	{
 		kind: "specifiedCommercialTransactions",
-		title: "特定商取引法に基づく表記",
+		title: "特定商取引法に基づく表示",
 		body: "販売事業者の情報を示します",
 	},
 ];

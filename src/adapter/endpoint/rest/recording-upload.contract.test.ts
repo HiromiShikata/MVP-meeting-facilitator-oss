@@ -40,6 +40,21 @@ async function createUpload(
 	});
 }
 
+function streamedPartUpload(part: Uint8Array) {
+	const init: RequestInit & { duplex: "half" } = {
+		method: "PUT",
+		headers: botHeaders,
+		body: new ReadableStream({
+			start(controller) {
+				controller.enqueue(part);
+				controller.close();
+			},
+		}),
+		duplex: "half",
+	};
+	return init;
+}
+
 async function raceFixture(
 	stage: "part" | "before-complete" | "after-complete" | "thumbnail",
 ) {
@@ -177,11 +192,13 @@ describe("multipart recording upload contract", () => {
 			{ meetingRecords: records, objectStorage: storage },
 		);
 		const partValues = [17, 34, 51];
-		const contentParts = [
-			Buffer.alloc(10 * 1024 * 1024, partValues[0]),
-			Buffer.alloc(10 * 1024 * 1024, partValues[1]),
-			Buffer.alloc(5 * 1024 * 1024, partValues[2]),
-		];
+		const partSizeBytes = 10 * 1024 * 1024;
+		const content = Buffer.alloc(25 * 1024 * 1024);
+		const contentParts = partValues.map((value, index) =>
+			content
+				.subarray(index * partSizeBytes, (index + 1) * partSizeBytes)
+				.fill(value),
+		);
 		const created = await createUpload(app, meetingId);
 		expect(created.status).toBe(201);
 		const upload = await json(created);
@@ -196,11 +213,7 @@ describe("multipart recording upload contract", () => {
 				await request(
 					app,
 					`/api/bot/meetings/${meetingId}/recording/uploads/${upload.uploadId}/parts/${partNumber}`,
-					{
-						method: "PUT",
-						headers: botHeaders,
-						body: partBody,
-					},
+					streamedPartUpload(partBody),
 				),
 			);
 		}
@@ -227,10 +240,19 @@ describe("multipart recording upload contract", () => {
 			auth(cookie),
 		);
 		expect(recording.status).toBe(200);
-		const content = Buffer.concat(contentParts);
-		expect(Buffer.from(await recording.arrayBuffer()).equals(content)).toBe(
-			true,
-		);
+		if (!recording.body) throw new Error("recording response has no body");
+		let receivedBytes = 0;
+		let mismatchedChunks = 0;
+		for await (const chunk of recording.body) {
+			const expected = content.subarray(
+				receivedBytes,
+				receivedBytes + chunk.byteLength,
+			);
+			if (!expected.equals(chunk)) mismatchedChunks += 1;
+			receivedBytes += chunk.byteLength;
+		}
+		expect(receivedBytes).toBe(content.byteLength);
+		expect(mismatchedChunks).toBe(0);
 	});
 
 	it.each([

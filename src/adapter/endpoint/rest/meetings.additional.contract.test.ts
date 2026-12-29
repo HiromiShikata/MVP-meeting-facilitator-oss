@@ -458,7 +458,7 @@ describe("meeting bot error and media contract", () => {
 				body: new Uint8Array([4, 5]),
 			},
 		);
-		expect(recording.status).toBe(409);
+		expect(recording.status).toBe(404);
 		expect(thumbnail.status).toBe(409);
 	});
 
@@ -503,7 +503,7 @@ describe("meeting bot error and media contract", () => {
 				body: new Uint8Array([4, 5]),
 			},
 		);
-		expect(recording.status).toBe(200);
+		expect(recording.status).toBe(404);
 		expect(thumbnail.status).toBe(200);
 	});
 });

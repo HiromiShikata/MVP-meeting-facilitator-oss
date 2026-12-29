@@ -28,6 +28,8 @@ describe("MeetingRecordsWithBotDelete", () => {
 			},
 			meetingRecords: {
 				findRecording: vi.fn().mockResolvedValue(null),
+				findRecordingUpload: vi.fn().mockResolvedValue(null),
+				deleteRecordingUpload: vi.fn(),
 				deleteTranscriptAndMinutes: vi.fn(async () => {
 					order.push("records");
 				}),
@@ -60,6 +62,8 @@ describe("MeetingRecordsWithBotDelete", () => {
 			meetings: { markStoppedAndDeleted },
 			meetingRecords: {
 				findRecording: vi.fn().mockResolvedValue(null),
+				findRecordingUpload: vi.fn().mockResolvedValue(null),
+				deleteRecordingUpload: vi.fn(),
 				deleteTranscriptAndMinutes: vi.fn(),
 			},
 			objectStorage: { delete: vi.fn() },
@@ -83,6 +87,8 @@ describe("MeetingRecordsWithBotDelete", () => {
 			meetings: { markStoppedAndDeleted },
 			meetingRecords: {
 				findRecording: vi.fn().mockResolvedValue(null),
+				findRecordingUpload: vi.fn().mockResolvedValue(null),
+				deleteRecordingUpload: vi.fn(),
 				deleteTranscriptAndMinutes: vi.fn(),
 			},
 			objectStorage: { delete: vi.fn() },

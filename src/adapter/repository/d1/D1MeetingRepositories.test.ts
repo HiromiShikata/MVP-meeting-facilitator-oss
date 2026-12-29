@@ -111,13 +111,10 @@ describe("meeting D1 repositories on fresh migrations", () => {
 					},
 				],
 			);
-			await records.saveRecording({
-				meetingId: meeting.id,
-				objectKey: "recordings/a6.mp4",
-				thumbnailKey: "recordings/a6.jpg",
-				durationSeconds: 300,
-				sizeBytes: 200000,
-			});
+			await repositoryDatabase
+				.prepare("INSERT INTO meeting_recordings VALUES (?,?,?,?,?)")
+				.bind(meeting.id, "recordings/a6.mp4", "recordings/a6.jpg", 300, 200000)
+				.run();
 			await records.replaceTranscript(meeting.id, [
 				{
 					meetingId: meeting.id,
@@ -239,6 +236,210 @@ describe("meeting D1 repositories on fresh migrations", () => {
 });
 
 describe("meeting conditional D1 operations", () => {
+	it("executes all conditional recording SQL and preserves the documented fields", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const meetings = new D1MeetingRepository(repositoryDatabase);
+			const records = new D1MeetingRecordRepository(
+				repositoryDatabase,
+			) as unknown as {
+				createRecordingUploadWhileRecording(upload: unknown): Promise<boolean>;
+				findRecordingUpload(id: string): Promise<unknown>;
+				markRecordingUploadCompleted(
+					id: string,
+					uploadId: string,
+				): Promise<void>;
+				deleteRecordingUpload(id: string): Promise<void>;
+				saveRecordingFileWhileRecording(recording: unknown): Promise<boolean>;
+				saveRecordingThumbnailWhileRecording(
+					recording: unknown,
+				): Promise<boolean>;
+				findRecording(id: string): Promise<unknown>;
+				saveRecordingDuration(
+					id: string,
+					durationSeconds: number,
+				): Promise<void>;
+			};
+			const meeting = (id: string, status: string) => ({
+				id,
+				tenantId: "tenant-a",
+				organizationId: "organization-a",
+				calendarEventId: `${id}-event`,
+				title: "Meeting",
+				startsAt: "2026-12-25T20:00:00Z",
+				endsAt: "2026-12-25T21:00:00Z",
+				meetUrl: "https://meet.google.com/test",
+				status,
+				facilitatorId: null,
+			});
+			await meetings.save(
+				meeting("conditional-recording", "recordingAndTranscribing") as never,
+			);
+			await meetings.save(
+				meeting("conditional-transcribing", "transcribing") as never,
+			);
+			expect(
+				await records.createRecordingUploadWhileRecording({
+					meetingId: "conditional-recording",
+					uploadId: "upload-1",
+					objectKey: "meetings/conditional-recording/recording.mp4",
+					sizeBytes: 3,
+					completed: false,
+				}),
+			).toBe(true);
+			expect(
+				await records.createRecordingUploadWhileRecording({
+					meetingId: "conditional-recording",
+					uploadId: "upload-2",
+					objectKey: "meetings/conditional-recording/recording.mp4",
+					sizeBytes: 4,
+					completed: false,
+				}),
+			).toBe(true);
+			expect(
+				await records.findRecordingUpload("conditional-recording"),
+			).toMatchObject({ uploadId: "upload-2", sizeBytes: 4 });
+			await records.markRecordingUploadCompleted(
+				"conditional-recording",
+				"upload-2",
+			);
+			expect(
+				await records.findRecordingUpload("conditional-recording"),
+			).toMatchObject({ completed: true });
+			expect(
+				await records.saveRecordingThumbnailWhileRecording({
+					meetingId: "conditional-recording",
+					objectKey: "given-object.mp4",
+					thumbnailKey: "given-thumbnail.jpg",
+					durationSeconds: 12,
+					sizeBytes: 77,
+				}),
+			).toBe(true);
+			expect(await records.findRecording("conditional-recording")).toEqual({
+				meetingId: "conditional-recording",
+				objectKey: "given-object.mp4",
+				thumbnailKey: "given-thumbnail.jpg",
+				durationSeconds: 12,
+				sizeBytes: 77,
+			});
+			expect(
+				await records.saveRecordingFileWhileRecording({
+					meetingId: "conditional-recording",
+					objectKey: "new-object.mp4",
+					thumbnailKey: null,
+					durationSeconds: null,
+					sizeBytes: 88,
+				}),
+			).toBe(true);
+			expect(await records.findRecording("conditional-recording")).toEqual({
+				meetingId: "conditional-recording",
+				objectKey: "new-object.mp4",
+				thumbnailKey: "given-thumbnail.jpg",
+				durationSeconds: 12,
+				sizeBytes: 88,
+			});
+			await records.saveRecordingDuration("conditional-recording", 99);
+			expect(
+				await records.findRecording("conditional-recording"),
+			).toMatchObject({ durationSeconds: 99 });
+			expect(
+				await records.saveRecordingFileWhileRecording({
+					meetingId: "conditional-transcribing",
+					objectKey: "object.mp4",
+					thumbnailKey: null,
+					durationSeconds: null,
+					sizeBytes: 1,
+				}),
+			).toBe(false);
+			expect(
+				await records.saveRecordingThumbnailWhileRecording({
+					meetingId: "conditional-transcribing",
+					objectKey: "object.mp4",
+					thumbnailKey: "thumb.jpg",
+					durationSeconds: 1,
+					sizeBytes: 1,
+				}),
+			).toBe(false);
+			expect(
+				await records.createRecordingUploadWhileRecording({
+					meetingId: "conditional-transcribing",
+					uploadId: "upload-x",
+					objectKey: "object.mp4",
+					sizeBytes: 1,
+					completed: false,
+				}),
+			).toBe(false);
+			await records.deleteRecordingUpload("conditional-recording");
+			expect(
+				await records.findRecordingUpload("conditional-recording"),
+			).toBeNull();
+		} finally {
+			database.close();
+		}
+	});
+	it("writes recording uploads and recordings only while the meeting is recording", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const meetings = new D1MeetingRepository(repositoryDatabase);
+			const records = new D1MeetingRecordRepository(
+				repositoryDatabase,
+			) as unknown as {
+				createRecordingUploadWhileRecording(upload: unknown): Promise<boolean>;
+				findRecordingUpload(meetingId: string): Promise<unknown>;
+				saveRecordingFileWhileRecording(recording: unknown): Promise<boolean>;
+			};
+			const meeting = {
+				id: "conditional-upload",
+				tenantId: "tenant-a",
+				organizationId: "organization-a",
+				calendarEventId: "conditional-event",
+				title: "Conditional",
+				startsAt: "2026-12-25T20:00:00Z",
+				endsAt: "2026-12-25T21:00:00Z",
+				meetUrl: "https://meet.google.com/conditional",
+				status: "recordingAndTranscribing" as const,
+				facilitatorId: null,
+			};
+			await meetings.save(meeting);
+			expect(
+				await records.createRecordingUploadWhileRecording({
+					meetingId: meeting.id,
+					uploadId: "upload-1",
+					objectKey: "meetings/conditional-upload/recording.mp4",
+					sizeBytes: 3,
+					completed: false,
+				}),
+			).toBe(true);
+			expect(await records.findRecordingUpload(meeting.id)).toMatchObject({
+				uploadId: "upload-1",
+			});
+			expect(
+				await records.saveRecordingFileWhileRecording({
+					meetingId: meeting.id,
+					objectKey: "meetings/conditional-upload/recording.mp4",
+					thumbnailKey: null,
+					durationSeconds: null,
+					sizeBytes: 3,
+				}),
+			).toBe(true);
+			await meetings.save({
+				...meeting,
+				status: "completedRecordingAndTranscript",
+			});
+			expect(
+				await records.saveRecordingFileWhileRecording({
+					meetingId: meeting.id,
+					objectKey: "meetings/conditional-upload/recording.mp4",
+					thumbnailKey: null,
+					durationSeconds: null,
+					sizeBytes: 4,
+				}),
+			).toBe(false);
+		} finally {
+			database.close();
+		}
+	});
+
 	it("lists only scheduled meetings in the two-minute instant window", async () => {
 		const { database, repositoryDatabase } = createDatabase();
 		try {

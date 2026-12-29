@@ -112,6 +112,8 @@ describe("meeting foundation domain contract", () => {
 						? { objectKey: "old.mp4", thumbnailKey: "old.jpg" }
 						: null,
 				deleteRecording: async (id: string) => deleted.push(`recording:${id}`),
+				findRecordingUpload: async () => null,
+				deleteRecordingUpload: async () => undefined,
 			},
 			objectStorage: {
 				delete: async (key: string) => deleted.push(`object:${key}`),
@@ -126,6 +128,109 @@ describe("meeting foundation domain contract", () => {
 			"object:old.jpg",
 			"recording:old",
 			"records:old",
+		]);
+	});
+	it("retention purge aborts and removes a pending recording upload and its object", async () => {
+		const { MeetingRetentionPurge } = await import(`./MeetingRetentionPurge`);
+		const deleted: string[] = [];
+		const deps = {
+			meetings: {
+				listByTenant: async () => [
+					{
+						id: "old-upload",
+						tenantId: "tenant",
+						startsAt: "2026-01-01T00:00:00Z",
+					},
+				],
+			},
+			tenants: { findById: async () => ({ id: "tenant", retentionDays: 30 }) },
+			meetingRecords: {
+				findRecording: async () => null,
+				findRecordingUpload: async () => ({
+					meetingId: "old-upload",
+					uploadId: "upload-1",
+					objectKey: "meetings/old-upload/recording.mp4",
+					sizeBytes: 3,
+					completed: false,
+				}),
+				deleteRecordingUpload: async (id: string) => deleted.push(`row:${id}`),
+				deleteTranscriptAndMinutes: async () => undefined,
+			},
+			objectStorage: {
+				abortMultipartUpload: async (_key: string, id: string) =>
+					deleted.push(`abort:${id}`),
+				delete: async (key: string) => deleted.push(`object:${key}`),
+			},
+		};
+		await new MeetingRetentionPurge(deps as never).run(
+			new Date("2026-12-27T00:00:00Z"),
+		);
+		expect(deleted).toEqual([
+			"abort:upload-1",
+			"row:old-upload",
+			"object:meetings/old-upload/recording.mp4",
+		]);
+	});
+
+	it("result without recording permission aborts and removes a pending upload and its object", async () => {
+		const { MeetingResultReceive } = await import(`./MeetingResultReceive`);
+		const deleted: string[] = [];
+		const meeting = {
+			id: "result-upload",
+			tenantId: "tenant",
+			organizationId: "organization",
+			calendarEventId: "event",
+			title: "Meeting",
+			startsAt: "2026-12-25T20:00:00Z",
+			endsAt: "2026-12-25T21:00:00Z",
+			meetUrl: "https://meet.google.com/test",
+			status: "recordingAndTranscribing",
+			facilitatorId: null,
+		} as never;
+		const deps = {
+			meetings: { save: async () => undefined },
+			meetingRecords: {
+				findRecording: async () => null,
+				findRecordingUpload: async () => ({
+					meetingId: "result-upload",
+					uploadId: "upload-1",
+					objectKey: "meetings/result-upload/recording.mp4",
+					sizeBytes: 3,
+					completed: false,
+				}),
+				deleteRecordingUpload: async (id: string) => deleted.push(`row:${id}`),
+				saveConsents: async () => undefined,
+				replaceTranscript: async () => undefined,
+				listMinutesRevisions: async () => [],
+			},
+			objectStorage: {
+				abortMultipartUpload: async (_key: string, id: string) =>
+					deleted.push(`abort:${id}`),
+				delete: async (key: string) => deleted.push(`object:${key}`),
+			},
+			minutesDraftGenerator: {
+				generate: async () => ({
+					summary: [],
+					decisions: [],
+					openItems: [],
+					nextActions: [],
+				}),
+			},
+			clock: { nowIso: () => "2026-12-25T00:00:00Z" },
+		};
+		await MeetingResultReceive(deps as never, {
+			meeting,
+			consents: [],
+			transcript: [],
+			exitCode: 1,
+			admitted: false,
+			recordingReceived: false,
+			durationSeconds: null,
+		});
+		expect(deleted).toEqual([
+			"abort:upload-1",
+			"row:result-upload",
+			"object:meetings/result-upload/recording.mp4",
 		]);
 	});
 	it("returns no captions for empty JSONL and drops twins in either order", () => {

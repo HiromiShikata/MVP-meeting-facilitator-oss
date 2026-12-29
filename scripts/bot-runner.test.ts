@@ -358,6 +358,162 @@ describe("bot runner", () => {
 		).toBe(false);
 	});
 
+	it("aborts a multipart upload before applying media-upload failure handling", async () => {
+		const workDir = await mkdtemp(join(tmpdir(), "facilitator-runner-abort-"));
+		await writeFile(
+			join(workDir, "meet-recording.mp4"),
+			new Uint8Array([1, 2, 3]),
+		);
+		await writeFile(
+			join(workDir, "voice-consent.jsonl"),
+			JSON.stringify({
+				question: "recording-and-transcription",
+				state: { phase: "granted" },
+				participant: "external",
+			}),
+		);
+		const calls: { url: string; method?: string }[] = [];
+		const errorOutput = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => undefined);
+		let abortLogCalls: unknown[][] = [];
+		const fetchImpl = async (url: string, init?: RequestInit) => {
+			calls.push({ url, method: init?.method });
+			if (url.endsWith("/launch"))
+				return new Response(
+					JSON.stringify({
+						meetUrl: "https://meet.google.com/test",
+						account: "facilitator-bot",
+						hardStopAt: "2026-12-25T21:24:50Z",
+						voiceAgenda: "",
+						facilitatorConfig: {},
+					}),
+				);
+			if (url.endsWith("/recording/uploads"))
+				return new Response(
+					JSON.stringify({
+						uploadId: "upload-1",
+						partSizeBytes: 10,
+						partCount: 1,
+					}),
+					{ status: 201 },
+				);
+			if (url.includes("/parts/"))
+				return new Response("broken", { status: 500 });
+			if (url.endsWith("/recording"))
+				return new Response("broken", { status: 500 });
+			if (url.endsWith("/recording/uploads/upload-1"))
+				return new Response("abort failed", { status: 500 });
+			return new Response("{}", { status: 200 });
+		};
+		try {
+			await expect(
+				runMeeting({
+					baseUrl: "http://localhost:8787",
+					token: "token",
+					meetingId: "meeting-abort",
+					botCommand: ["node", "fake-bot.mjs"],
+					workDir,
+					costLimitUsd: 1,
+					fetchImpl,
+					spawnImpl: async () => ({ exitCode: 0 }),
+				}),
+			).rejects.toThrow("media upload failed");
+		} finally {
+			abortLogCalls = [...errorOutput.mock.calls];
+			errorOutput.mockRestore();
+		}
+		expect(calls).toContainEqual({
+			url: "http://localhost:8787/api/bot/meetings/meeting-abort/recording/uploads/upload-1",
+			method: "DELETE",
+		});
+		expect(abortLogCalls).toEqual([
+			["recording upload failed", expect.any(Error)],
+			["recording upload abort failed", expect.any(Error)],
+		]);
+	});
+
+	it("sends a recording larger than the server part size and completes the listed parts", async () => {
+		const workDir = await mkdtemp(join(tmpdir(), "facilitator-runner-parts-"));
+		await writeFile(
+			join(workDir, "meet-recording.mp4"),
+			new Uint8Array([1, 2, 3, 4, 5, 6, 7]),
+		);
+		await writeFile(join(workDir, "ffmpeg"), "#!/bin/sh\nexit 0\n");
+		await writeFile(join(workDir, "ffprobe"), "#!/bin/sh\nprintf '1\\n'\n");
+		await chmod(join(workDir, "ffmpeg"), 0o755);
+		await chmod(join(workDir, "ffprobe"), 0o755);
+		await writeFile(
+			join(workDir, "voice-consent.jsonl"),
+			JSON.stringify({
+				question: "recording-and-transcription",
+				state: { phase: "granted" },
+				participant: "external",
+			}),
+		);
+		const bodies: number[][] = [];
+		let completeBody: unknown;
+		const fetchImpl = async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/launch"))
+				return new Response(
+					JSON.stringify({
+						meetUrl: "https://meet.google.com/test",
+						account: "facilitator-bot",
+						hardStopAt: "2026-12-25T21:24:50Z",
+						voiceAgenda: "",
+						facilitatorConfig: {},
+					}),
+				);
+			if (url.endsWith("/recording/uploads"))
+				return new Response(
+					JSON.stringify({
+						uploadId: "upload-1",
+						partSizeBytes: 3,
+						partCount: 3,
+					}),
+					{ status: 201 },
+				);
+			if (url.includes("/parts/")) {
+				bodies.push([
+					...new Uint8Array(await new Response(init?.body).arrayBuffer()),
+				]);
+				return new Response(
+					JSON.stringify({
+						partNumber: Number(url.split("/").at(-1)),
+						etag: `etag-${bodies.length}`,
+					}),
+				);
+			}
+			if (url.endsWith("/complete"))
+				completeBody = JSON.parse(String(init?.body));
+			return new Response(JSON.stringify({ ok: true }));
+		};
+		const originalPath = process.env.PATH ?? "";
+		process.env.PATH = `${workDir}:${originalPath}`;
+		try {
+			await runMeeting({
+				baseUrl: "http://localhost:8787",
+				token: "token",
+				meetingId: "meeting-parts",
+				botCommand: ["node", "fake-bot.mjs"],
+				workDir,
+				costLimitUsd: 1,
+				fetchImpl,
+				spawnImpl: async () => ({ exitCode: 0 }),
+			});
+		} finally {
+			process.env.PATH = originalPath;
+		}
+		expect(bodies).toEqual([[1, 2, 3], [4, 5, 6], [7]]);
+		expect(completeBody).toEqual({
+			parts: [
+				{ partNumber: 1, etag: "etag-1" },
+				{ partNumber: 2, etag: "etag-2" },
+				{ partNumber: 3, etag: "etag-3" },
+			],
+		});
+	});
+
 	it("throws when the launch API is non-success", async () => {
 		const workDir = await mkdtemp(
 			join(tmpdir(), "facilitator-runner-launch-error-"),
@@ -378,9 +534,9 @@ describe("bot runner", () => {
 	it("does not upload stale media when the current meeting cannot record", async () => {
 		const workDir = await mkdtemp(join(tmpdir(), "facilitator-runner-fresh-"));
 		await writeFile(join(workDir, "meet-recording.mp4"), "stale");
-		const calls: string[] = [];
-		const fetchImpl = async (url: string) => {
-			calls.push(url);
+		const calls: { url: string; method?: string }[] = [];
+		const fetchImpl = async (url: string, init?: RequestInit) => {
+			calls.push({ url, method: init?.method });
 			return url.endsWith("/launch")
 				? new Response(
 						JSON.stringify({
@@ -404,7 +560,7 @@ describe("bot runner", () => {
 			fetchImpl,
 			spawnImpl: async () => ({ exitCode: 1 }),
 		});
-		expect(calls.some((url) => url.endsWith("/recording"))).toBe(false);
+		expect(calls.some((call) => call.url.endsWith("/recording"))).toBe(false);
 	});
 
 	it("does not report or upload recording after internal consent", async () => {
@@ -521,9 +677,9 @@ describe("bot runner", () => {
 			join(workDir, "meet-recording.mp4"),
 			await readFile(join(process.cwd(), "e2e", "fixtures", "recording.mp4")),
 		);
-		const calls: string[] = [];
-		const fetchImpl = async (url: string) => {
-			calls.push(url);
+		const calls: { url: string; method?: string }[] = [];
+		const fetchImpl = async (url: string, init?: RequestInit) => {
+			calls.push({ url, method: init?.method });
 			if (url.endsWith("/launch"))
 				return new Response(
 					JSON.stringify({
@@ -535,6 +691,21 @@ describe("bot runner", () => {
 					}),
 					{ status: 200 },
 				);
+			if (url.endsWith("/recording/uploads"))
+				return new Response(
+					JSON.stringify({
+						uploadId: "upload-quick",
+						partSizeBytes: 10 * 1024 * 1024,
+						partCount: 1,
+					}),
+					{ status: 201 },
+				);
+			if (url.includes("/parts/"))
+				return new Response(
+					JSON.stringify({ partNumber: 1, etag: "etag-quick" }),
+				);
+			if (url.endsWith("/complete"))
+				return new Response(JSON.stringify({ ok: true }));
 			return new Response("{}", { status: 200 });
 		};
 		const originalPath = process.env.PATH ?? "";
@@ -562,9 +733,11 @@ describe("bot runner", () => {
 		} finally {
 			process.env.PATH = originalPath;
 		}
-		const statusIndex = calls.findIndex((url) => url.endsWith("/status"));
-		const recordingIndex = calls.findIndex((url) => url.endsWith("/recording"));
-		const resultIndex = calls.findIndex((url) => url.endsWith("/result"));
+		const statusIndex = calls.findIndex((call) => call.url.endsWith("/status"));
+		const recordingIndex = calls.findIndex((call) =>
+			call.url.endsWith("/complete"),
+		);
+		const resultIndex = calls.findIndex((call) => call.url.endsWith("/result"));
 		expect(statusIndex).toBeGreaterThanOrEqual(0);
 		expect(recordingIndex).toBeGreaterThan(statusIndex);
 		expect(resultIndex).toBeGreaterThan(recordingIndex);

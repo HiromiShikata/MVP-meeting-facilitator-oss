@@ -21,7 +21,7 @@ async function signedIn() {
 
 async function deleteRaceFixture() {
 	const records = new InMemoryMeetingRecordRepository();
-	await records.saveRecording({
+	await records.seedRecording({
 		meetingId: "meeting-race",
 		objectKey: "meetings/meeting-race/recording.mp4",
 		thumbnailKey: "meetings/meeting-race/thumbnail.jpg",
@@ -113,12 +113,6 @@ describe("meetings and facilitators REST contract", () => {
 	});
 
 	it.each([
-		[
-			"recording",
-			"/api/bot/meetings/meeting-race/recording",
-			"video/mp4",
-			"late recording",
-		],
 		[
 			"thumbnail",
 			"/api/bot/meetings/meeting-race/thumbnail",
@@ -408,7 +402,7 @@ describe("meetings and facilitators REST contract", () => {
 	it("deletes records, stops a running bot, and rejects all late bot writes", async () => {
 		const stop = vi.fn().mockResolvedValue(undefined);
 		const records = new InMemoryMeetingRecordRepository();
-		await records.saveRecording({
+		await records.seedRecording({
 			meetingId: "meeting-running",
 			objectKey: "meetings/meeting-running/recording.mp4",
 			thumbnailKey: "meetings/meeting-running/thumbnail.jpg",
@@ -529,7 +523,7 @@ describe("meetings and facilitators REST contract", () => {
 					body: "late recording",
 				})
 			).status,
-		).toBe(409);
+		).toBe(404);
 		expect(
 			(
 				await request(app, "/api/bot/meetings/meeting-running/thumbnail", {
@@ -629,7 +623,7 @@ describe("meetings and facilitators REST contract", () => {
 					body: "late",
 				})
 			).status,
-		).toBe(409);
+		).toBe(404);
 		expect(
 			(
 				await request(app, "/api/bot/meetings/meeting-window/status", {
@@ -644,7 +638,7 @@ describe("meetings and facilitators REST contract", () => {
 
 	it("keeps remaining records visible in a failed meeting detail", async () => {
 		const records = new InMemoryMeetingRecordRepository();
-		await records.saveRecording({
+		await records.seedRecording({
 			meetingId: "meeting-failed",
 			objectKey: "failed.mp4",
 			thumbnailKey: "failed.jpg",

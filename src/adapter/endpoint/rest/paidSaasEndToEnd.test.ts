@@ -96,6 +96,7 @@ const paidEnv = (db: unknown, bucket: FakeRecordingBucket) => ({
 	PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "11000",
 	PAID_PLAN_INCLUDED_MEETING_MINUTES: "600",
 	PAID_PLAN_STRIPE_PRICE_ID: "price_standard_e2e",
+	PAID_PLAN_STRIPE_TAX_RATE_ID: "txr_standard_e2e",
 });
 
 function installFakeNetwork(

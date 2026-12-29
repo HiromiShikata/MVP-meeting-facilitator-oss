@@ -53,6 +53,7 @@ Paid sign-up. `PAID_SIGN_UP_ENABLED` is empty by default, which keeps sign-up an
 - `PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN`: monthly plan price in yen, tax included. Whole positive number.
 - `PAID_PLAN_INCLUDED_MEETING_MINUTES`: meeting minutes included in each monthly plan. Whole positive number.
 - `PAID_PLAN_STRIPE_PRICE_ID`: Stripe price ID for the monthly plan.
+- `PAID_PLAN_STRIPE_TAX_RATE_ID`: Stripe tax rate ID applied to the monthly subscription.
 
 Local run with `wrangler dev` reads `.dev.vars` in the project root. Apply migrations to local D1 first, as shown in Local development. Keep `.dev.vars` out of version control.
 

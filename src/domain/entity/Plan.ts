@@ -5,6 +5,7 @@ export type Plan = {
 	includedMeetingMinutes: number;
 	billingPeriod: "monthly";
 	stripePriceId: string;
+	stripeTaxRateId?: string;
 };
 
 export const planMonthlyTaxAmountYen = (plan: Plan) =>

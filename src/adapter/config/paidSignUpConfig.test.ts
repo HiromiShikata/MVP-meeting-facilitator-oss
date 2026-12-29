@@ -10,6 +10,7 @@ const completeEnvironment = {
 	PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "11000",
 	PAID_PLAN_INCLUDED_MEETING_MINUTES: "600",
 	PAID_PLAN_STRIPE_PRICE_ID: "price_standard",
+	PAID_PLAN_STRIPE_TAX_RATE_ID: "txr_standard",
 };
 
 describe("readPaidSignUpConfig", () => {
@@ -39,6 +40,7 @@ describe("readPaidSignUpConfig", () => {
 						includedMeetingMinutes: 600,
 						billingPeriod: "monthly",
 						stripePriceId: "price_standard",
+						stripeTaxRateId: "txr_standard",
 					},
 				],
 			},
@@ -54,8 +56,17 @@ describe("readPaidSignUpConfig", () => {
 				APP_BASE_URL: "https://facilitator.example.test",
 			}),
 		).toThrow(
-			"PAID_SIGN_UP_ENABLED is set but these values are missing: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN, PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN, PAID_PLAN_INCLUDED_MEETING_MINUTES, PAID_PLAN_STRIPE_PRICE_ID",
+			"PAID_SIGN_UP_ENABLED is set but these values are missing: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN, PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN, PAID_PLAN_INCLUDED_MEETING_MINUTES, PAID_PLAN_STRIPE_PRICE_ID, PAID_PLAN_STRIPE_TAX_RATE_ID",
 		);
+	});
+
+	it("names an empty tax rate setting when paid sign-up is enabled", () => {
+		expect(() =>
+			readPaidSignUpConfig({
+				...completeEnvironment,
+				PAID_PLAN_STRIPE_TAX_RATE_ID: "",
+			}),
+		).toThrow("PAID_PLAN_STRIPE_TAX_RATE_ID");
 	});
 
 	it.each([

@@ -10,15 +10,18 @@ export const STRIPE_API_VERSION = "2026-12-16.endive";
 export class StripePaymentGateway implements StripeGateway {
 	private readonly fetchImpl: FetchLike;
 	private readonly secretKey: string;
+	private readonly taxRateId: string | undefined;
 	private readonly apiBaseUrl: string;
 
 	constructor(deps: {
 		fetch: FetchLike;
 		secretKey: string;
+		taxRateId?: string;
 		apiBaseUrl?: string;
 	}) {
 		this.fetchImpl = deps.fetch;
 		this.secretKey = deps.secretKey;
+		this.taxRateId = deps.taxRateId;
 		this.apiBaseUrl = deps.apiBaseUrl ?? "https://api.stripe.com";
 	}
 
@@ -30,22 +33,25 @@ export class StripePaymentGateway implements StripeGateway {
 		cancelUrl: string;
 		idempotencyKey: string;
 	}) {
+		const parameters = new URLSearchParams([
+			["mode", "subscription"],
+			["payment_method_types[0]", "card"],
+			["client_reference_id", input.tenantId],
+			["metadata[product]", input.productKey],
+			["metadata[tenant_id]", input.tenantId],
+			["subscription_data[metadata][product]", input.productKey],
+			["subscription_data[metadata][tenant_id]", input.tenantId],
+			["line_items[0][price]", input.priceId],
+			["line_items[0][quantity]", "1"],
+			["success_url", input.successUrl],
+			["cancel_url", input.cancelUrl],
+		]);
+		if (this.taxRateId !== undefined)
+			parameters.set("subscription_data[default_tax_rates][0]", this.taxRateId);
 		const json = await this.request(
 			"POST",
 			"/v1/checkout/sessions",
-			new URLSearchParams([
-				["mode", "subscription"],
-				["payment_method_types[0]", "card"],
-				["client_reference_id", input.tenantId],
-				["metadata[product]", input.productKey],
-				["metadata[tenant_id]", input.tenantId],
-				["subscription_data[metadata][product]", input.productKey],
-				["subscription_data[metadata][tenant_id]", input.tenantId],
-				["line_items[0][price]", input.priceId],
-				["line_items[0][quantity]", "1"],
-				["success_url", input.successUrl],
-				["cancel_url", input.cancelUrl],
-			]),
+			parameters,
 			input.idempotencyKey,
 		);
 		return { id: idOf(json), url: urlOf(json) };

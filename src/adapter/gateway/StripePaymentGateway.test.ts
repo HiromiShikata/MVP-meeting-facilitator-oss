@@ -23,6 +23,36 @@ const fakeFetch = (status: number, json: unknown, captured: Captured[]) =>
 	}) as typeof fetch;
 
 describe("StripePaymentGateway", () => {
+	it("applies the tax rate to the subscription checkout parameters", async () => {
+		const captured: Captured[] = [];
+		const gateway = new StripePaymentGateway({
+			fetch: fakeFetch(
+				200,
+				{ id: "cs_tax", url: "https://checkout.stripe.com/c/pay/cs_tax" },
+				captured,
+			),
+			secretKey: "sk_test_value",
+			taxRateId: "txr_unit",
+		} as ConstructorParameters<typeof StripePaymentGateway>[0]);
+
+		await gateway.createCheckoutSession({
+			tenantId: "tenant-a",
+			productKey: "meeting-facilitator",
+			priceId: "price_small",
+			successUrl: "https://example.test/billing?done=1",
+			cancelUrl: "https://example.test/billing",
+			idempotencyKey: "checkout-tax-1",
+		});
+
+		const body = new URLSearchParams(captured[0]?.body);
+		expect(body.get("mode")).toBe("subscription");
+		expect(body.get("subscription_data[default_tax_rates][0]")).toBe(
+			"txr_unit",
+		);
+		expect(body.get("line_items[0][price]")).toBe("price_small");
+		expect(body.get("line_items[0][quantity]")).toBe("1");
+	});
+
 	it("creates a card-only subscription Checkout Session for the tenant with the idempotency key", async () => {
 		const captured: Captured[] = [];
 		const gateway = new StripePaymentGateway({

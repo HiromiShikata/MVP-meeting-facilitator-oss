@@ -105,6 +105,7 @@ type Bindings = {
 	PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN?: string;
 	PAID_PLAN_INCLUDED_MEETING_MINUTES?: string;
 	PAID_PLAN_STRIPE_PRICE_ID?: string;
+	PAID_PLAN_STRIPE_TAX_RATE_ID?: string;
 	GOOGLE_CALENDAR_CLIENT_ID: string;
 	GOOGLE_CALENDAR_CLIENT_SECRET: string;
 	GOOGLE_CALENDAR_REFRESH_TOKEN: string;
@@ -188,6 +189,7 @@ async function buildExtraDeps(
 					stripe: new StripePaymentGateway({
 						fetch: (input, init) => fetch(input, init),
 						secretKey: paid.stripeSecretKey,
+						taxRateId: paid.plans[0]?.stripeTaxRateId,
 					}),
 					webhookSecret: paid.stripeWebhookSecret,
 					newId: () => crypto.randomUUID(),

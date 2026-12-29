@@ -9,7 +9,8 @@ export type PaidSignUpEnvironment = Partial<
 		| "PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN"
 		| "PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN"
 		| "PAID_PLAN_INCLUDED_MEETING_MINUTES"
-		| "PAID_PLAN_STRIPE_PRICE_ID",
+		| "PAID_PLAN_STRIPE_PRICE_ID"
+		| "PAID_PLAN_STRIPE_TAX_RATE_ID",
 		string
 	>
 >;
@@ -29,6 +30,7 @@ const REQUIRED_NAMES = [
 	"PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN",
 	"PAID_PLAN_INCLUDED_MEETING_MINUTES",
 	"PAID_PLAN_STRIPE_PRICE_ID",
+	"PAID_PLAN_STRIPE_TAX_RATE_ID",
 ] as const;
 
 const PAID_PLAN_ID = "standard";
@@ -63,6 +65,7 @@ const readPaidPlan = (env: PaidSignUpEnvironment): Plan => {
 		),
 		billingPeriod: "monthly",
 		stripePriceId: env.PAID_PLAN_STRIPE_PRICE_ID as string,
+		stripeTaxRateId: env.PAID_PLAN_STRIPE_TAX_RATE_ID as string,
 	};
 };
 

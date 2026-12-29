@@ -24,7 +24,9 @@ const base64 = (bytes) => Buffer.from(bytes).toString("base64");
 const hash = `pbkdf2_sha256$100000$${base64(salt)}$${base64(bits)}`;
 const quote = (value) => `'${value.replaceAll("'", "''")}'`;
 const now = new Date().toISOString();
-const sql = `INSERT INTO users (id,tenant_id,name,email,password_hash,status,created_at) SELECT lower(hex(randomblob(16))),id,'SuperAdmin',${quote(email)},${quote(hash)},'active',${quote(now)} FROM tenants WHERE slug='kakuu' AND NOT EXISTS (SELECT 1 FROM users WHERE email=${quote(email)}); INSERT INTO user_role_grants (user_id,tenant_id,role_id,viewable_organization_ids_json,include_children) SELECT u.id,u.tenant_id,r.id,'[]',0 FROM users u JOIN roles r ON r.tenant_id=u.tenant_id AND r.fixed='superAdmin' WHERE u.email=${quote(email)} AND NOT EXISTS (SELECT 1 FROM user_role_grants g WHERE g.user_id=u.id AND g.role_id=r.id);`;
+const tenantSlug = process.env.SEED_TENANT_SLUG;
+if (!tenantSlug) throw new Error("SEED_TENANT_SLUG is required");
+const sql = `INSERT INTO users (id,tenant_id,name,email,password_hash,status,created_at) SELECT lower(hex(randomblob(16))),id,'SuperAdmin',${quote(email)},${quote(hash)},'active',${quote(now)} FROM tenants WHERE slug=${quote(tenantSlug)} AND NOT EXISTS (SELECT 1 FROM users WHERE email=${quote(email)}); INSERT INTO user_role_grants (user_id,tenant_id,role_id,viewable_organization_ids_json,include_children) SELECT u.id,u.tenant_id,r.id,'[]',0 FROM users u JOIN roles r ON r.tenant_id=u.tenant_id AND r.fixed='superAdmin' WHERE u.email=${quote(email)} AND NOT EXISTS (SELECT 1 FROM user_role_grants g WHERE g.user_id=u.id AND g.role_id=r.id); SELECT changes() AS rows_written;`;
 
 const remote = process.argv.includes("--remote");
 const printOnly = process.argv.includes("--print");
@@ -40,5 +42,15 @@ if (printOnly) {
 		"--command",
 		sql,
 	];
-	execFileSync("npx", args, { stdio: "inherit" });
+	const output = execFileSync("npx", [...args, "--json"], { encoding: "utf8" });
+	process.stdout.write(output);
+	const jsonStart = output.search(/[\[{]/);
+	if (jsonStart !== -1) {
+		const result = JSON.parse(output.slice(jsonStart));
+		const rowsWritten = JSON.stringify(result).match(
+			/"rows_written"\s*:\s*(\d+)/,
+		)?.[1];
+		if (rowsWritten !== "1")
+			throw new Error("SuperAdmin creation wrote zero rows");
+	}
 }

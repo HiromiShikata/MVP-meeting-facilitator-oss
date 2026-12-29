@@ -40,7 +40,7 @@ describe("an unhandled error on /api answers the usual JSON error shape", () => 
 		expect(JSON.parse(text)).toEqual({ error: { code: "internalError" } });
 	});
 
-	it("notifies the operator of the first occurrence without the internal detail", async () => {
+	it("notifies the operator of the first occurrence with the internal detail", async () => {
 		await h.call("POST", "/api/billing/checkout", {
 			cookie,
 			body: { planId: "standard" },
@@ -48,7 +48,7 @@ describe("an unhandled error on /api answers the usual JSON error shape", () => 
 		const operatorMails = h.mails.filter((mail) => mail.to === OPERATOR_EMAIL);
 		expect(operatorMails).toHaveLength(1);
 		expect(operatorMails[0]?.subject).toContain("想定外のエラー");
-		expect(operatorMails[0]?.text).not.toContain(INTERNAL_DETAIL);
+		expect(operatorMails[0]?.text).toContain(INTERNAL_DETAIL);
 	});
 });
 

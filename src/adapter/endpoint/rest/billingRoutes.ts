@@ -254,7 +254,10 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 		});
 		await deps.contracts.save({
 			...contract,
-			status: "cancelScheduled",
+			status:
+				contract.status === "paymentFailed"
+					? "paymentFailed"
+					: "cancelScheduled",
 			cancelRequestedAtIso: deps.clock.nowIso(),
 		});
 		if (deps.tenantAudit)
@@ -275,10 +278,14 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 		if ("error" in checked) return checked.error;
 		const tenantId = checked.caller.tenant.id;
 		const contract = await deps.contracts.findByTenantId(tenantId);
-		if (contract?.status === "active")
+		if (
+			contract?.cancelRequestedAtIso === null &&
+			(contract.status === "active" || contract.status === "paymentFailed")
+		)
 			return context.json({ status: "active" });
 		if (
-			contract?.status !== "cancelScheduled" ||
+			(contract?.status !== "cancelScheduled" &&
+				contract?.status !== "paymentFailed") ||
 			contract.stripeSubscriptionId === null
 		)
 			return errorJson(context, "cancellationNotScheduled", 409);
@@ -289,7 +296,7 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 		});
 		await deps.contracts.save({
 			...contract,
-			status: "active",
+			status: contract.status === "paymentFailed" ? "paymentFailed" : "active",
 			cancelRequestedAtIso: null,
 		});
 		if (deps.tenantAudit)
@@ -377,6 +384,7 @@ export function createStripeWebhookRoutes(deps: StripeWebhookRouteDeps) {
 				error: new StripeSubscriptionNotAcceptedError(),
 				occurredAtIso: deps.clock.nowIso(),
 				detail: `Stripe のサブスクリプション ${result.subscriptionId} は、契約が受け付けられない状態で支払いが完了したため Stripe で取り消しました。返金は自動では行っていません。`,
+				stripeEvent: { type: event.type, id: event.id },
 			});
 			return context.json({ received: true });
 		}

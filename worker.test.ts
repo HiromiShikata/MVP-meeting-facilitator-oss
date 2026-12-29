@@ -1,15 +1,41 @@
-import { describe, expect, it, vi } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
+import { createNodeSqliteDatabase } from "./src/adapter/repository/d1/nodeSqliteDatabase";
+import handler from "./worker";
 
 const retentionRun = vi.hoisted(() =>
 	vi.fn().mockResolvedValue({ deletedMeetingIds: [] }),
 );
 const dueRun = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const syncRun = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock("./src/domain/usecase/MeetingRetentionPurge", () => ({
-	MeetingRetentionPurge: class {
-		run = retentionRun;
+const retentionPassThrough = vi.hoisted(() => ({ enabled: false }));
+vi.mock(
+	"./src/domain/usecase/MeetingRetentionPurge",
+	async (importOriginal) => {
+		const actual =
+			await importOriginal<
+				typeof import("./src/domain/usecase/MeetingRetentionPurge")
+			>();
+		return {
+			MeetingRetentionPurge: class {
+				readonly real: InstanceType<typeof actual.MeetingRetentionPurge>;
+				constructor(
+					deps: ConstructorParameters<typeof actual.MeetingRetentionPurge>[0],
+				) {
+					this.real = new actual.MeetingRetentionPurge(deps);
+				}
+				run(date: Date) {
+					return retentionPassThrough.enabled
+						? this.real.run(date)
+						: retentionRun(date);
+				}
+			},
+		};
 	},
-}));
+);
 vi.mock("./src/domain/usecase/MeetingBotDueLaunch", () => ({
 	MeetingBotDueLaunch: class {
 		run = dueRun;
@@ -19,7 +45,13 @@ vi.mock("./src/adapter/endpoint/scheduled/CalendarInvitationSyncRun", () => ({
 	CalendarInvitationSyncRun: syncRun,
 }));
 
-import handler from "./worker";
+describe("scheduled retention", () => {
+	it("exports a scheduled Worker handler", () => {
+		expect(typeof (handler as { scheduled?: unknown }).scheduled).toBe(
+			"function",
+		);
+	});
+});
 
 const environment = {
 	DB: {},
@@ -37,12 +69,19 @@ describe("scheduled worker", () => {
 	it("runs retention only for the existing 03:00 cron", async () => {
 		retentionRun.mockClear();
 		dueRun.mockClear();
+		syncRun.mockClear();
 		await handler.scheduled(
 			{ cron: "0 3 * * *", scheduledTime: Date.parse("2026-12-28T03:00:00Z") },
-			environment,
+			{
+				DB: createDatabase().db,
+				RECORDINGS: {},
+				ASSETS: { fetch: vi.fn() },
+				...requiredSecrets,
+			} as never,
 		);
 		expect(retentionRun).toHaveBeenCalledOnce();
 		expect(dueRun).not.toHaveBeenCalled();
+		expect(syncRun).not.toHaveBeenCalled();
 	});
 
 	it("runs the due launch list once for the per-minute cron", async () => {
@@ -98,5 +137,263 @@ describe("scheduled worker", () => {
 		);
 		expect(retentionRun).not.toHaveBeenCalled();
 		expect(dueRun).not.toHaveBeenCalled();
+	});
+});
+
+const DAY_MS = 86400000;
+const daysAgo = (days: number) =>
+	new Date(Date.now() - days * DAY_MS).toISOString();
+
+const createDatabase = () => {
+	const raw = new DatabaseSync(":memory:");
+	for (const migration of readdirSync(resolve(process.cwd(), "migrations"))
+		.filter((file) => file.endsWith(".sql"))
+		.sort())
+		raw.exec(
+			readFileSync(resolve(process.cwd(), "migrations", migration), "utf8"),
+		);
+	return { raw, db: createNodeSqliteDatabase(raw) };
+};
+
+const requiredSecrets = {
+	SECRET_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64url"),
+	CODE_HASH_KEY: Buffer.alloc(32, 3).toString("base64url"),
+	RESEND_API_KEY: "resend-test-key",
+	MAIL_FROM_ADDRESS: "from@example.test",
+	OPERATOR_EMAIL: "ops@example.test",
+};
+
+const scheduledEnvironment = ({
+	failRecordingDelete = true,
+}: {
+	failRecordingDelete?: boolean;
+} = {}) => {
+	const { raw, db } = createDatabase();
+	const deletedKeys: string[] = [];
+	const bucket = {
+		delete: async (key: string) => {
+			if (failRecordingDelete && key === "recordings/old.mp4")
+				throw new Error("R2 delete failed for recordings/old.mp4");
+			deletedKeys.push(key);
+		},
+	};
+	raw
+		.prepare(
+			"INSERT INTO tenants (id, company_name, slug, status, created_at, retention_days) VALUES ('tenant-a', 'A', 'a', 'active', ?, 30)",
+		)
+		.run(daysAgo(500));
+	raw
+		.prepare(
+			"INSERT INTO tenants (id, company_name, slug, status, created_at) VALUES ('tenant-ended', 'E', 'e', 'active', ?)",
+		)
+		.run(daysAgo(500));
+	raw
+		.prepare(
+			"INSERT INTO meetings (id, tenant_id, organization_id, calendar_event_id, title, starts_at, ends_at, meet_url, status) VALUES ('meeting-old', 'tenant-a', 'org-a', 'event-a', 'old', ?, ?, 'https://meet.example.test/a', 'ended')",
+		)
+		.run(daysAgo(400), daysAgo(400));
+	raw
+		.prepare(
+			"INSERT INTO meeting_recordings (meeting_id, object_key, thumbnail_key, size_bytes) VALUES ('meeting-old', 'recordings/old.mp4', NULL, 1)",
+		)
+		.run();
+	raw
+		.prepare(
+			"INSERT INTO tenant_contracts (tenant_id, plan_id, status, deletion_scheduled_at_iso) VALUES ('tenant-ended', 'standard', 'ended', ?)",
+		)
+		.run(daysAgo(1));
+	raw
+		.prepare(
+			"INSERT INTO users (id, tenant_id, name, email, status, created_at) VALUES ('user-ended', 'tenant-ended', 'u', 'u@example.test', 'active', ?)",
+		)
+		.run(daysAgo(500));
+	raw
+		.prepare(
+			"INSERT INTO tenant_data_exports (id, tenant_id, requested_by_user_id, status, object_key, requested_at_iso) VALUES ('export-ended', 'tenant-ended', 'user-ended', 'ready', 'tenant-exports/tenant-ended/e.json', ?)",
+		)
+		.run(daysAgo(10));
+	raw
+		.prepare(
+			"INSERT INTO operator_error_kinds (kind, first_occurred_at_iso) VALUES ('GET /x TypeError', ?)",
+		)
+		.run(daysAgo(3));
+	raw
+		.prepare(
+			"INSERT INTO operator_error_daily_counts (kind, utc_date, count) VALUES ('GET /x TypeError', ?, 2)",
+		)
+		.run(daysAgo(3).slice(0, 10));
+	const env = {
+		DB: db as unknown as D1Database,
+		RECORDINGS: bucket as unknown as R2Bucket,
+		ASSETS: {} as never,
+		...requiredSecrets,
+	};
+	return { raw, env, deletedKeys };
+};
+
+const hoursFromNow = (hours: number) =>
+	new Date(Date.now() + hours * 3600000).toISOString();
+
+const insertVerification = (
+	raw: DatabaseSync,
+	id: string,
+	email: string,
+	expiresAtIso: string,
+	signedUpAtIso: string | null,
+) =>
+	raw
+		.prepare(
+			"INSERT INTO user_email_verifications (id, email, code_hash, expires_at_iso, last_sent_at_iso, failed_attempt_count, used_at_iso, signed_up_at_iso) VALUES (?, ?, 'code-hash', ?, ?, 0, NULL, ?)",
+		)
+		.run(id, email, expiresAtIso, expiresAtIso, signedUpAtIso);
+
+const remainingVerificationIds = (raw: DatabaseSync): string[] =>
+	(
+		raw
+			.prepare("SELECT id FROM user_email_verifications ORDER BY id")
+			.all() as Array<{ id: string }>
+	).map((row) => row.id);
+
+const runScheduled = (env: unknown) =>
+	(
+		handler as unknown as {
+			scheduled: (controller: unknown, env: unknown) => Promise<void>;
+		}
+	).scheduled({ cron: "0 3 * * *" }, env);
+
+describe("scheduled daily work", () => {
+	beforeEach(() => {
+		retentionPassThrough.enabled = true;
+	});
+	afterEach(() => {
+		retentionPassThrough.enabled = false;
+		vi.unstubAllGlobals();
+	});
+
+	it("purges the due tenant and sends the error summary even when a meeting recording cannot be deleted, and ends the run as failed", async () => {
+		const { raw, env, deletedKeys } = scheduledEnvironment();
+		const mails: Array<{ subject: string; text: string }> = [];
+		vi.stubGlobal(
+			"fetch",
+			async (_input: unknown, init?: { body?: string }) => {
+				mails.push(JSON.parse(init?.body ?? "{}"));
+				return new Response("{}", { status: 200 });
+			},
+		);
+
+		await expect(
+			(
+				handler as unknown as {
+					scheduled: (controller: unknown, env: unknown) => Promise<void>;
+				}
+			).scheduled({ cron: "0 3 * * *" }, env),
+		).rejects.toBeInstanceOf(AggregateError);
+
+		expect(
+			(
+				raw
+					.prepare(
+						"SELECT COUNT(*) AS n FROM users WHERE tenant_id = 'tenant-ended'",
+					)
+					.get() as { n: number }
+			).n,
+		).toBe(0);
+		expect(deletedKeys).toContain("tenant-exports/tenant-ended/e.json");
+		expect(mails.map((mail) => mail.subject)).toEqual([
+			"[facilitator] 定期処理が失敗: MeetingRetentionPurge",
+			"[facilitator] 1日の集計: GET /x TypeError",
+		]);
+		expect(mails[0]?.text).toContain("エラーの種類: Error");
+		expect(mails[1]?.text).toContain("2 件");
+	});
+
+	it("deletes an unsigned verification row 24 hours after its code expired, and keeps younger unsigned rows and rows that led to a sign-up", async () => {
+		const { raw, env } = scheduledEnvironment({ failRecordingDelete: false });
+		vi.stubGlobal("fetch", async () => new Response("{}", { status: 200 }));
+		raw
+			.prepare(
+				"INSERT INTO users (id, tenant_id, name, email, status, created_at) VALUES ('user-signed-up', 'tenant-a', 'u', 'signed-up@example.test', 'active', ?)",
+			)
+			.run(daysAgo(500));
+		insertVerification(
+			raw,
+			"expired-25h",
+			"expired25@example.test",
+			hoursFromNow(-25),
+			null,
+		);
+		insertVerification(
+			raw,
+			"expired-23h",
+			"expired23@example.test",
+			hoursFromNow(-23),
+			null,
+		);
+		insertVerification(
+			raw,
+			"not-expired",
+			"pending@example.test",
+			hoursFromNow(1),
+			null,
+		);
+		insertVerification(
+			raw,
+			"signed-up-long-ago",
+			"signed-up@example.test",
+			daysAgo(400),
+			daysAgo(400),
+		);
+
+		await expect(runScheduled(env)).resolves.toBeUndefined();
+
+		expect(remainingVerificationIds(raw)).toEqual([
+			"expired-23h",
+			"not-expired",
+			"signed-up-long-ago",
+		]);
+	});
+
+	it("reports a failed verification-row purge as a failed TenantDataPurge part, and still runs the expiry cleanup after it", async () => {
+		const { raw, env } = scheduledEnvironment({ failRecordingDelete: false });
+		const mails: Array<{ subject: string; text: string }> = [];
+		vi.stubGlobal(
+			"fetch",
+			async (_input: unknown, init?: { body?: string }) => {
+				mails.push(JSON.parse(init?.body ?? "{}"));
+				return new Response("{}", { status: 200 });
+			},
+		);
+		insertVerification(
+			raw,
+			"ended-member",
+			"u@example.test",
+			daysAgo(1),
+			daysAgo(30),
+		);
+		insertVerification(
+			raw,
+			"expired-unsigned",
+			"expired@example.test",
+			hoursFromNow(-48),
+			null,
+		);
+		raw.exec(
+			"CREATE TRIGGER block_verification_delete BEFORE DELETE ON user_email_verifications WHEN OLD.email = 'u@example.test' BEGIN SELECT RAISE(ABORT, 'verification delete failed'); END;",
+		);
+
+		await expect(runScheduled(env)).rejects.toBeInstanceOf(AggregateError);
+
+		const subjects = mails.map((mail) => mail.subject);
+		expect(subjects).toContain("[facilitator] 定期処理が失敗: TenantDataPurge");
+		expect(subjects).not.toContain(
+			"[facilitator] 定期処理が失敗: MeetingRetentionPurge",
+		);
+		expect(
+			mails.find(
+				(mail) =>
+					mail.subject === "[facilitator] 定期処理が失敗: TenantDataPurge",
+			)?.text,
+		).toContain("エラーの種類: AggregateError");
+		expect(remainingVerificationIds(raw)).toEqual(["ended-member"]);
 	});
 });

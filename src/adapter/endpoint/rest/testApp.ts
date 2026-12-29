@@ -1,4 +1,5 @@
 import { createFacilitatorApp } from "./createFacilitatorApp";
+import type { FacilitatorExtraDeps } from "./featureDeps";
 import {
 	FixedClock,
 	InMemoryInvitationRepository,
@@ -8,8 +9,16 @@ import {
 	InMemoryTenantRepository,
 	InMemoryUserRepository,
 	InMemoryUserRoleGrantRepository,
+	InMemoryUserLoginChallengeRepository,
+	InMemoryUserTwoFactorAuthenticationRepository,
 } from "../../../domain/usecase/testing/inMemoryRepositories";
 import type { PermissionKey } from "../../../domain/entity/Permission";
+import {
+	InMemoryObjectStorage,
+	InMemoryTenantAuditLogRepository,
+	InMemoryTenantData,
+	InMemoryTenantDataExportRepository,
+} from "../../../domain/usecase/testDoubles";
 import type { MeetingRecording } from "../../../domain/entity/MeetingRecording";
 import type { MeetingRecordingUpload } from "../../../domain/entity/MeetingRecordingUpload";
 import type {
@@ -115,6 +124,10 @@ class ContractMeetingRepository {
 			return "leftUnchanged" as const;
 		meeting.status = status;
 		return "saved" as const;
+	}
+	async saveFromInvitation(meeting: ContractMeeting) {
+		this.rows.set(meeting.id, meeting);
+		return "saved";
 	}
 	async markFailed(id: string) {
 		const meeting = this.rows.get(id);
@@ -392,6 +405,7 @@ export function makeApp(
 	options: {
 		perRequest?: boolean;
 		botApiToken?: string | null;
+		extra?: FacilitatorExtraDeps;
 		googleOAuth?: {
 			clientId: string;
 			clientSecret: string;
@@ -496,6 +510,19 @@ export function makeApp(
 	const defaultObjectStorage: ObjectStorage & {
 		objects: Map<string, Uint8Array>;
 		uploads: Map<string, { key: string; parts: Map<number, Uint8Array> }>;
+		createMultipartUpload(key: string): Promise<{ uploadId: string }>;
+		uploadPart(
+			key: string,
+			uploadId: string,
+			partNumber: number,
+			body: ArrayBuffer,
+		): Promise<{ etag: string } | null>;
+		completeMultipartUpload(
+			key: string,
+			uploadId: string,
+			parts: { partNumber: number; etag: string }[],
+		): Promise<{ sizeBytes: number } | null>;
+		abortMultipartUpload(key: string, uploadId: string): Promise<void>;
 	} = {
 		objects: new Map<string, Uint8Array>(),
 		uploads: new Map(),
@@ -538,6 +565,7 @@ export function makeApp(
 		) {
 			const upload = this.uploads.get(uploadId);
 			if (!upload || upload.key !== key) return null;
+			if (partNumber < 1) return null;
 			const bytes = new Uint8Array(body);
 			upload.parts.set(partNumber, bytes);
 			return { etag: `etag-${partNumber}-${bytes.byteLength}` };
@@ -595,9 +623,17 @@ export function makeApp(
 		grants: new InMemoryUserRoleGrantRepository(grants),
 		tenants: new InMemoryTenantRepository(tenants),
 	};
+	const loginChallenge = {
+		twoFactors: new InMemoryUserTwoFactorAuthenticationRepository(),
+		challenges: new InMemoryUserLoginChallengeRepository(),
+		clock: new FixedClock("2026-12-25T00:00:00.000Z"),
+		newLoginChallengeToken: () => `challenge-${crypto.randomUUID()}`,
+		hashToken: async (value: string) => `token:${value}`,
+	};
 	const build = () => {
 		const dependencies = {
 			...repositories,
+			loginChallenge,
 			clock: new FixedClock("2026-12-25T00:00:00.000Z"),
 			newSessionToken: () => `session-${crypto.randomUUID()}`,
 			newInvitationToken: () => `invitation-${crypto.randomUUID()}`,
@@ -635,7 +671,7 @@ export function makeApp(
 					: (options.meetingBotAccount ?? undefined),
 			googleOAuth: options.googleOAuth,
 		};
-		return createFacilitatorApp(dependencies as never);
+		return createFacilitatorApp(dependencies as never, options.extra);
 	};
 	if (!options.perRequest) return build();
 	return {
@@ -683,5 +719,16 @@ export function authenticatedBody(cookie: string, value: unknown): RequestInit {
 			...(auth(cookie).headers as Record<string, string>),
 			...(body(value).headers as Record<string, string>),
 		},
+	};
+}
+
+export function inMemoryAuditDeps(): FacilitatorExtraDeps["audit"] {
+	let counter = 0;
+	return {
+		auditLogs: new InMemoryTenantAuditLogRepository(),
+		dataExports: new InMemoryTenantDataExportRepository(),
+		tenantData: new InMemoryTenantData({}),
+		objectStorage: new InMemoryObjectStorage(),
+		newId: () => `audit-${++counter}`,
 	};
 }

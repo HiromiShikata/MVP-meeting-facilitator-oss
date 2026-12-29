@@ -44,7 +44,7 @@ if (printOnly) {
 	];
 	const output = execFileSync("npx", [...args, "--json"], { encoding: "utf8" });
 	process.stdout.write(output);
-	const jsonStart = output.indexOf("[");
+	const jsonStart = output.search(/[[{]/);
 	if (jsonStart !== -1) {
 		const result = JSON.parse(output.slice(jsonStart));
 		const finalResult = result.at(-1);

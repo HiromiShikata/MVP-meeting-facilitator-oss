@@ -1,5 +1,7 @@
 import type { D1Database, Fetcher, R2Bucket } from "@cloudflare/workers-types";
 import { createFacilitatorApp } from "./src/adapter/endpoint/rest/createFacilitatorApp";
+import type { FacilitatorDeps } from "./src/adapter/endpoint/rest/restTypes";
+import type { FacilitatorExtraDeps } from "./src/adapter/endpoint/rest/featureDeps";
 import { D1UserRepository } from "./src/adapter/repository/d1/D1UserRepository";
 import { D1SessionRepository } from "./src/adapter/repository/d1/D1SessionRepository";
 import { D1InvitationRepository } from "./src/adapter/repository/d1/D1InvitationRepository";
@@ -10,19 +12,65 @@ import { D1TenantRepository } from "./src/adapter/repository/d1/D1TenantReposito
 import { D1MeetingRepository } from "./src/adapter/repository/d1/D1MeetingRepository";
 import { D1MeetingFacilitatorRepository } from "./src/adapter/repository/d1/D1MeetingFacilitatorRepository";
 import { D1MeetingRecordRepository } from "./src/adapter/repository/d1/D1MeetingRecordRepository";
+import { D1UserTwoFactorAuthenticationRepository } from "./src/adapter/repository/d1/D1UserTwoFactorAuthenticationRepository";
+import { D1UserLoginChallengeRepository } from "./src/adapter/repository/d1/D1UserLoginChallengeRepository";
+import { D1UserPasswordResetRepository } from "./src/adapter/repository/d1/D1UserPasswordResetRepository";
+import { D1UserEmailVerificationRepository } from "./src/adapter/repository/d1/D1UserEmailVerificationRepository";
+import { D1TermsDocumentVersionRepository } from "./src/adapter/repository/d1/D1TermsDocumentVersionRepository";
+import { D1UserTermsDocumentVersionRepository } from "./src/adapter/repository/d1/D1UserTermsDocumentVersionRepository";
+import { D1TenantSignUpWriter } from "./src/adapter/repository/d1/D1TenantSignUpWriter";
+import { D1TenantContractRepository } from "./src/adapter/repository/d1/D1TenantContractRepository";
+import { D1TenantPaymentRepository } from "./src/adapter/repository/d1/D1TenantPaymentRepository";
+import { D1TenantUsageRepository } from "./src/adapter/repository/d1/D1TenantUsageRepository";
+import { D1TenantMeetingMinuteReservationRepository } from "./src/adapter/repository/d1/D1TenantMeetingMinuteReservationRepository";
+import { D1TenantCheckoutSessionRepository } from "./src/adapter/repository/d1/D1TenantCheckoutSessionRepository";
+import { D1TenantStripeEventRepository } from "./src/adapter/repository/d1/D1TenantStripeEventRepository";
+import { D1TenantIdentityProviderRepository } from "./src/adapter/repository/d1/D1TenantIdentityProviderRepository";
+import { D1TenantSignOnRequestRepository } from "./src/adapter/repository/d1/D1TenantSignOnRequestRepository";
+import { D1UsedSamlAssertionRepository } from "./src/adapter/repository/d1/D1UsedSamlAssertionRepository";
+import { D1TenantAuditLogRepository } from "./src/adapter/repository/d1/D1TenantAuditLogRepository";
+import { D1TenantDataExportRepository } from "./src/adapter/repository/d1/D1TenantDataExportRepository";
+import { D1TenantDataRepository } from "./src/adapter/repository/d1/D1TenantDataRepository";
+import { D1OperatorErrorStateRepository } from "./src/adapter/repository/d1/D1OperatorErrorStateRepository";
 import type { D1RepositoryDatabase } from "./src/adapter/repository/d1/D1RepositoryDatabase";
 import { R2ObjectStorage } from "./src/adapter/repository/r2/R2ObjectStorage";
 import { OpenAiMinutesDraftGenerator } from "./src/adapter/repository/openai/OpenAiMinutesDraftGenerator";
 import { OpenAiLiveVoiceSessionRelay } from "./src/adapter/repository/openai/OpenAiLiveVoiceSessionRelay";
+import { GoogleOAuthIdentityRepository } from "./src/adapter/repository/google/GoogleOAuthIdentityRepository";
+import { XmlCryptoSamlGateway } from "./src/adapter/repository/saml/XmlCryptoSamlGateway";
+import { createOpenIdConnectGateway } from "./src/adapter/identity/OpenIdConnectHttp";
+import { createAesGcmSecretCipher } from "./src/adapter/identity/AesGcmSecretCipher";
+import {
+	decodeBase64Url,
+	pkceS256Challenge,
+	randomBase64UrlToken,
+} from "./src/adapter/identity/encoding";
+import { ResendMailSender } from "./src/adapter/mail/ResendMailSender";
+import { StripePaymentGateway } from "./src/adapter/gateway/StripePaymentGateway";
 import { hashToken } from "./src/domain/usecase/tokenHash";
 import { hashPassword } from "./src/domain/entity/UserPassword";
 import { verifyPassword } from "./src/domain/entity/UserPassword";
 import { MeetingRetentionPurge } from "./src/domain/usecase/MeetingRetentionPurge";
+import {
+	readPaidPlans,
+	readPaidSignUpConfig,
+} from "./src/adapter/config/paidSignUpConfig";
+import { createCodeHmacHasher } from "./src/adapter/identity/codeHmac";
+import { D1UserTwoFactorDisableAttemptRepository } from "./src/adapter/repository/d1/D1UserTwoFactorDisableAttemptRepository";
+import type { PaidSignUpDeps } from "./src/adapter/endpoint/rest/featureDeps";
+import { TenantDataPurge } from "./src/domain/usecase/TenantDataPurge";
+import { UserEmailVerificationPurge } from "./src/domain/usecase/UserEmailVerificationPurge";
+import {
+	OperatorErrorDailySummaryFlush,
+	OperatorScheduledPartFailureNotify,
+} from "./src/domain/usecase/OperatorErrorNotify";
+import { ScheduledDailyWork } from "./src/domain/usecase/ScheduledDailyWork";
+
 import { MeetingBotDueLaunch } from "./src/domain/usecase/MeetingBotDueLaunch";
+import { MeetingBotFailureRecord } from "./src/domain/usecase/MeetingBotFailureRecord";
 import { DurableObjectMeetingBotStarter } from "./src/adapter/container/DurableObjectMeetingBotStarter";
 import { MeetingBotDurableObject } from "./src/adapter/container/MeetingBotDurableObject";
 import { BotProfileOutbound } from "./src/adapter/container/BotProfileOutbound";
-import { GoogleOAuthIdentityRepository } from "./src/adapter/repository/google/GoogleOAuthIdentityRepository";
 import { CalendarInvitationSyncRun } from "./src/adapter/endpoint/scheduled/CalendarInvitationSyncRun";
 import { CalendarInvitationMeetingReceiver } from "./src/adapter/endpoint/scheduled/CalendarInvitationMeetingReceiver";
 export { MeetingBotDurableObject, BotProfileOutbound };
@@ -44,6 +92,19 @@ type Bindings = {
 	BOT_API_TOKEN?: string;
 	GOOGLE_OAUTH_CLIENT_ID?: string;
 	GOOGLE_OAUTH_CLIENT_SECRET?: string;
+	SECRET_ENCRYPTION_KEY?: string;
+	CODE_HASH_KEY?: string;
+	RESEND_API_KEY?: string;
+	MAIL_FROM_ADDRESS?: string;
+	OPERATOR_EMAIL?: string;
+	PAID_SIGN_UP_ENABLED?: string;
+	APP_BASE_URL?: string;
+	STRIPE_SECRET_KEY?: string;
+	STRIPE_WEBHOOK_SECRET?: string;
+	PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN?: string;
+	PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN?: string;
+	PAID_PLAN_INCLUDED_MEETING_MINUTES?: string;
+	PAID_PLAN_STRIPE_PRICE_ID?: string;
 	GOOGLE_CALENDAR_CLIENT_ID: string;
 	GOOGLE_CALENDAR_CLIENT_SECRET: string;
 	GOOGLE_CALENDAR_REFRESH_TOKEN: string;
@@ -51,10 +112,146 @@ type Bindings = {
 	MEETING_BOT_ACCOUNT?: string;
 };
 type AssetRequest = Parameters<Fetcher["fetch"]>[0];
+
+const requiredEnv = (env: Bindings, names: (keyof Bindings)[]): string[] => {
+	const missing = names.filter((name) => !env[name]);
+	if (missing.length > 0)
+		throw new Error(`missing environment values: ${missing.join(", ")}`);
+	return names.map((name) => env[name] as string);
+};
+
+const sixDigitCode = () =>
+	String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(
+		6,
+		"0",
+	);
+
+async function buildExtraDeps(
+	env: Bindings,
+	database: D1RepositoryDatabase,
+): Promise<FacilitatorExtraDeps> {
+	const [
+		secretEncryptionKey,
+		codeHashKey,
+		resendApiKey,
+		mailFromAddress,
+		operatorEmail,
+	] = requiredEnv(env, [
+		"SECRET_ENCRYPTION_KEY",
+		"CODE_HASH_KEY",
+		"RESEND_API_KEY",
+		"MAIL_FROM_ADDRESS",
+		"OPERATOR_EMAIL",
+	]);
+	const hashCode = await createCodeHmacHasher(codeHashKey);
+	const paid = readPaidSignUpConfig(env);
+	const mailSender = new ResendMailSender({
+		fetch: (input, init) => fetch(input, init),
+		apiKey: resendApiKey,
+		fromAddress: mailFromAddress,
+	});
+	const secretCipher = await createAesGcmSecretCipher(secretEncryptionKey);
+	const secretKey = await crypto.subtle.importKey(
+		"raw",
+		decodeBase64Url(secretEncryptionKey),
+		{ name: "AES-GCM" },
+		false,
+		["encrypt", "decrypt"],
+	);
+	const sessions = new D1SessionRepository(env.DB);
+	const contracts = new D1TenantContractRepository(database);
+	const termsDocumentVersions = new D1TermsDocumentVersionRepository(database);
+	const userTermsDocumentVersions = new D1UserTermsDocumentVersionRepository(
+		database,
+	);
+	const paidSignUp: PaidSignUpDeps | null = paid
+		? {
+				signUp: {
+					verifications: new D1UserEmailVerificationRepository(database),
+					termsDocumentVersions,
+					userTermsDocumentVersions,
+					signUpWriter: new D1TenantSignUpWriter(
+						env.DB as unknown as ConstructorParameters<
+							typeof D1TenantSignUpWriter
+						>[0],
+					),
+					mailSender,
+					newId: () => crypto.randomUUID(),
+					newCode: sixDigitCode,
+					newTenantId: () => `tenant-${crypto.randomUUID()}`,
+					newUserId: () => `user-${crypto.randomUUID()}`,
+				},
+				billing: {
+					payments: new D1TenantPaymentRepository(database),
+					stripeEvents: new D1TenantStripeEventRepository(database),
+					checkouts: new D1TenantCheckoutSessionRepository(database),
+					stripe: new StripePaymentGateway({
+						fetch: (input, init) => fetch(input, init),
+						secretKey: paid.stripeSecretKey,
+					}),
+					webhookSecret: paid.stripeWebhookSecret,
+					newId: () => crypto.randomUUID(),
+					appBaseUrl: paid.appBaseUrl,
+				},
+			}
+		: null;
+	return {
+		identity: {
+			identityProviders: new D1TenantIdentityProviderRepository(database),
+			signOnRequests: new D1TenantSignOnRequestRepository(database),
+			usedSamlAssertions: new D1UsedSamlAssertionRepository(database),
+			secretCipher,
+			oidcGateway: createOpenIdConnectGateway((input, init) =>
+				fetch(input, init),
+			),
+			samlGateway: new XmlCryptoSamlGateway(),
+			randomToken: () => randomBase64UrlToken(32),
+			pkceChallenge: pkceS256Challenge,
+		},
+		accountSecurity: {
+			sessionRevocations: sessions,
+			passwordResets: new D1UserPasswordResetRepository(database),
+			twoFactors: new D1UserTwoFactorAuthenticationRepository(database),
+			challenges: new D1UserLoginChallengeRepository(database),
+			mailSender,
+			secretKey,
+			issuer: "Facilitator",
+			verifyPassword,
+			hashPassword,
+			newResetCode: sixDigitCode,
+			newBackupCode: () => randomBase64UrlToken(8),
+			newTotpSecret: () => crypto.getRandomValues(new Uint8Array(20)),
+			twoFactorDisableAttempts: new D1UserTwoFactorDisableAttemptRepository(
+				database,
+			),
+		},
+		hashCode,
+		contracts,
+		usages: new D1TenantUsageRepository(database),
+		meetingMinuteReservations: new D1TenantMeetingMinuteReservationRepository(
+			database,
+		),
+		plans: paid?.plans ?? [],
+		paidSignUp,
+		audit: {
+			auditLogs: new D1TenantAuditLogRepository(database),
+			dataExports: new D1TenantDataExportRepository(database),
+			tenantData: new D1TenantDataRepository(database),
+			objectStorage: new R2ObjectStorage(env.RECORDINGS),
+			newId: () => crypto.randomUUID(),
+		},
+		operatorErrors: {
+			states: new D1OperatorErrorStateRepository(database),
+			mailSender,
+			operatorEmail,
+		},
+	};
+}
+
 const handler = {
 	async fetch(request: Request, env: Bindings) {
 		const database = env.DB as unknown as D1RepositoryDatabase;
-		const wired = createFacilitatorApp({
+		const base: FacilitatorDeps = {
 			users: new D1UserRepository(env.DB),
 			sessions: new D1SessionRepository(env.DB),
 			invitations: new D1InvitationRepository(env.DB),
@@ -68,6 +265,13 @@ const handler = {
 			hashToken,
 			hashPassword,
 			verifyPassword,
+			loginChallenge: {
+				twoFactors: new D1UserTwoFactorAuthenticationRepository(database),
+				challenges: new D1UserLoginChallengeRepository(database),
+				clock: { nowIso: () => new Date().toISOString() },
+				newLoginChallengeToken: () => randomBase64UrlToken(32),
+				hashToken,
+			},
 			meetings: new D1MeetingRepository(database),
 			facilitators: new D1MeetingFacilitatorRepository(database),
 			meetingRecords: new D1MeetingRecordRepository(database),
@@ -87,7 +291,11 @@ const handler = {
 			meetingBotStopper: new DurableObjectMeetingBotStarter(env.MEETING_BOT),
 			meetingBotAddress: env.MEETING_BOT_ADDRESS,
 			meetingBotAccount: env.MEETING_BOT_ACCOUNT,
-		});
+		};
+		const wired = createFacilitatorApp(
+			base,
+			await buildExtraDeps(env, database),
+		);
 		if (new URL(request.url).pathname.startsWith("/api/"))
 			return wired.fetch(request);
 		const assetUrl = new URL(request.url);
@@ -106,12 +314,51 @@ const handler = {
 				? new Date()
 				: new Date(controller.scheduledTime);
 		if (controller.cron === "0 3 * * *") {
-			await new MeetingRetentionPurge({
-				meetings: new D1MeetingRepository(database),
-				tenants: new D1TenantRepository(env.DB),
-				meetingRecords: new D1MeetingRecordRepository(database),
-				objectStorage: new R2ObjectStorage(env.RECORDINGS),
-			}).run(scheduledDate);
+			const extra = await buildExtraDeps(env, database);
+			const nowIso = new Date().toISOString();
+			await ScheduledDailyWork({
+				parts: [
+					{
+						name: "MeetingRetentionPurge",
+						run: () =>
+							new MeetingRetentionPurge({
+								meetings: new D1MeetingRepository(database),
+								tenants: new D1TenantRepository(env.DB),
+								meetingRecords: new D1MeetingRecordRepository(database),
+								objectStorage: new R2ObjectStorage(env.RECORDINGS),
+							}).run(new Date()),
+					},
+					{
+						name: "TenantDataPurge",
+						run: () =>
+							TenantDataPurge({
+								listTenantIdsDueForDeletion: (at) =>
+									extra.contracts.listTenantIdsDueForDeletion(at),
+								tenantData: extra.audit.tenantData,
+								objectStorage: extra.audit.objectStorage,
+								userEmailVerifications: new D1UserEmailVerificationRepository(
+									database,
+								),
+								clock: { nowIso: () => nowIso },
+							}),
+					},
+					{
+						name: "UserEmailVerificationPurge",
+						run: () =>
+							UserEmailVerificationPurge({
+								verifications: new D1UserEmailVerificationRepository(database),
+								clock: { nowIso: () => nowIso },
+							}),
+					},
+				],
+				reportPartFailure: (partName, error) =>
+					OperatorScheduledPartFailureNotify(extra.operatorErrors, {
+						partName,
+						error,
+					}),
+				summary: () =>
+					OperatorErrorDailySummaryFlush(extra.operatorErrors, { nowIso }),
+			});
 			return;
 		}
 		if (controller.cron === "* * * * *") {
@@ -134,7 +381,15 @@ const handler = {
 				await new MeetingBotDueLaunch({
 					meetings: new D1MeetingRepository(database),
 					tenants: new D1TenantRepository(env.DB),
+					contracts: new D1TenantContractRepository(database),
+					plans: readPaidPlans(env),
+					usages: new D1TenantUsageRepository(database),
+					meetingMinuteReservations:
+						new D1TenantMeetingMinuteReservationRepository(database),
 					bots: new DurableObjectMeetingBotStarter(env.MEETING_BOT),
+					failures: new MeetingBotFailureRecord({
+						meetings: new D1MeetingRepository(database),
+					}),
 				}).run(scheduledDate);
 			} catch (error) {
 				errors.push(error);

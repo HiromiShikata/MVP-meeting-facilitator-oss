@@ -4,6 +4,8 @@ import {
 	FixedClock,
 	InMemoryInvitationRepository,
 	InMemoryOrganizationRepository,
+	InMemoryUserLoginChallengeRepository,
+	InMemoryUserTwoFactorAuthenticationRepository,
 	InMemoryRoleRepository,
 	InMemorySessionRepository,
 	InMemoryTenantRepository,
@@ -97,6 +99,13 @@ function makeApp(
 		newSessionToken: () => crypto.randomUUID(),
 		newInvitationToken: () => crypto.randomUUID(),
 		hashToken: async (value: string) => `token:${value}`,
+		loginChallenge: {
+			twoFactors: new InMemoryUserTwoFactorAuthenticationRepository(),
+			challenges: new InMemoryUserLoginChallengeRepository(),
+			clock: new FixedClock("2026-12-25T00:00:00.000Z"),
+			newLoginChallengeToken: () => "login-challenge-token",
+			hashToken: async (value: string) => `token:${value}`,
+		},
 		hashPassword: async (value: string) => `password:${value}`,
 		verifyPassword: async (value: string, hashed: string) =>
 			hashed === `password:${value}`,

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	auth,
+	inMemoryAuditDeps,
 	json,
 	login,
 	makeApp,
@@ -10,6 +11,11 @@ import {
 	root,
 } from "./testApp";
 import { InMemoryMeetingRecordRepository } from "../../../domain/usecase/testing/inMemoryRepositories";
+import {
+	InMemoryTenantContractRepository,
+	InMemoryTenantMeetingMinuteReservationRepository,
+	InMemoryTenantUsageRepository,
+} from "../../../domain/usecase/testing/tenantContractInMemoryRepositories";
 
 const meetingId = "meeting-a6";
 
@@ -387,6 +393,69 @@ describe("meetings and facilitators REST contract", () => {
 			expect(response.status).toBe(expectedStatus);
 		},
 	);
+
+	it("releases the meeting's minute reservation when its records are deleted", async () => {
+		const usages = new InMemoryTenantUsageRepository();
+		const reservations = new InMemoryTenantMeetingMinuteReservationRepository(
+			usages,
+		);
+		await reservations.reserve(
+			{
+				tenantId: "tenant-kakuu",
+				periodStartIso: "2026-12-01T00:00:00.000Z",
+				meetingId,
+				reservedMinutes: 60,
+			},
+			600,
+		);
+		const app = makeApp(
+			{
+				meetings: [
+					{
+						id: meetingId,
+						tenantId: "tenant-kakuu",
+						organizationId: "organization-root",
+						calendarEventId: "records-delete-event",
+						title: "社内の試験の会議",
+						startsAt: "2026-12-25T20:49:50Z",
+						endsAt: "2026-12-25T20:54:50Z",
+						meetUrl: "https://meet.google.com/abc-wxyz-def",
+						status: "notJoining",
+						facilitatorId: "facilitator",
+					},
+				],
+			},
+			{
+				meetingRecords: new InMemoryMeetingRecordRepository(),
+				objectStorage: {
+					put: async () => ({ sizeBytes: 0 }),
+					get: async () => null,
+					delete: async () => undefined,
+				},
+				extra: {
+					identity: {},
+					accountSecurity: {},
+					audit: inMemoryAuditDeps(),
+					operatorErrors: {},
+					paidSignUp: null,
+					contracts: new InMemoryTenantContractRepository([]),
+					usages,
+					meetingMinuteReservations: reservations,
+					plans: [],
+				} as never,
+			},
+		);
+		const { cookie } = await login(app);
+		expect(reservations.rows.map((row) => row.meetingId)).toEqual([meetingId]);
+
+		const response = await request(app, `/api/meetings/${meetingId}/records`, {
+			method: "DELETE",
+			...auth(cookie),
+		});
+
+		expect(response.status).toBe(204);
+		expect(reservations.rows).toEqual([]);
+	});
 
 	it("requires the bot bearer token and rejects every missing or malformed bot request", async () => {
 		const app = makeApp();

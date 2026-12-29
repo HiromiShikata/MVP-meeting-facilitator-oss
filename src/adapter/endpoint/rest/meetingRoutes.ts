@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { botTokenMatches, errorResponse, readJson } from "./auth";
 import type { FacilitatorDeps } from "./restTypes";
+import type { FacilitatorExtraDeps } from "./featureDeps";
+import { MeetingBotLaunchAdmit } from "../../../domain/usecase/MeetingBotLaunchAdmit";
 import { MeetingInvitationStore } from "../../../domain/usecase/MeetingInvitationStore";
 import { MeetingCaptionLinesParse } from "../../../domain/usecase/MeetingCaptionLinesParse";
 import { MeetingVoiceConsentParse } from "../../../domain/usecase/MeetingVoiceConsentParse";
@@ -52,6 +54,7 @@ const readRequestBytes = async (request: Request, maximumBytes: number) => {
 export function createMeetingRoutes(
 	deps: FacilitatorDeps,
 	auth: ReturnType<typeof import("./auth").createAuth>,
+	extra?: FacilitatorExtraDeps,
 ) {
 	const r = new Hono();
 	const current = async (
@@ -153,7 +156,8 @@ export function createMeetingRoutes(
 					null)
 				: null;
 		if (!tenant) return errorResponse(c, "notFound", 404);
-		if (tenant.status === "stopped") return errorResponse(c, "forbidden", 403);
+		if (meeting && meeting.tenantId !== tenant.id)
+			return errorResponse(c, "notFound", 404);
 		return null;
 	};
 	r.get("/meetings", async (c) => {
@@ -794,12 +798,13 @@ export function createMeetingRoutes(
 		if (!deps.meetingBotAccount) throw new Error("MEETING_BOT_ACCOUNT");
 		const meeting = await deps.meetings.findById(c.req.param("id"));
 		if (!meeting) return errorResponse(c, "notFound", 404);
-		if (!["scheduled", "waitingAdmission"].includes(meeting.status))
-			return errorResponse(c, "conflict", 409);
 		const tenant =
 			(await deps.tenants.findById?.(meeting.tenantId)) ??
 			(await deps.tenants.list()).find((t) => t.id === meeting.tenantId) ??
 			null;
+		if (tenant?.status === "stopped") return errorResponse(c, "forbidden", 403);
+		if (!["scheduled", "waitingAdmission"].includes(meeting.status))
+			return errorResponse(c, "conflict", 409);
 		const facilitator = meeting.facilitatorId
 			? await deps.facilitators.findById(meeting.facilitatorId)
 			: null;
@@ -807,22 +812,34 @@ export function createMeetingRoutes(
 		const participants = await deps.meetings.listParticipants(meeting.id);
 		if (participants.length === 0)
 			return c.json({ error: "external_speaker_unknown" }, 409);
+		if (extra) {
+			const admission = await MeetingBotLaunchAdmit(extra, {
+				meeting,
+				nowIso: deps.clock.nowIso(),
+			});
+			if (!admission.admitted) return errorResponse(c, admission.reason, 403);
+		}
 		if ((await deps.meetings.claimLaunch(meeting.id)) !== "claimed")
 			return errorResponse(c, "conflict", 409);
 		meeting.status = "waitingAdmission";
 		const { MeetingBotLaunchBuild } = await import(
 			"../../../domain/usecase/MeetingBotLaunchBuild"
 		);
-		return c.json(
-			MeetingBotLaunchBuild({
-				account: deps.meetingBotAccount,
-				meeting,
-				facilitator,
-				tenant,
-				users: await deps.users.listByTenant(tenant.id),
-				participants,
-			}),
-		);
+		try {
+			return c.json(
+				MeetingBotLaunchBuild({
+					account: deps.meetingBotAccount,
+					meeting,
+					facilitator,
+					tenant,
+					users: await deps.users.listByTenant(tenant.id),
+					participants,
+				}),
+			);
+		} catch (error) {
+			if (extra) await extra.meetingMinuteReservations.release(meeting.id);
+			throw error;
+		}
 	});
 	r.put("/bot/meetings/:id/status", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);

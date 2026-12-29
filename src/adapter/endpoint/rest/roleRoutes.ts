@@ -7,6 +7,8 @@ import {
 	PERMISSION_KEYS,
 	type PermissionKey,
 } from "../../../domain/entity/Permission";
+import { RoleReachAuthorize } from "../../../domain/usecase/GrantChangeAuthorize";
+import { grantActorOf } from "./grantAuthorization";
 import type { FacilitatorDeps } from "./restTypes";
 export function createRoleRoutes(
 	deps: FacilitatorDeps,
@@ -96,6 +98,11 @@ export function createRoleRoutes(
 			body.permissions.some((value) => !allowed(value))
 		)
 			return errorResponse(context, "unknownPermission");
+		const createReach = await RoleReachAuthorize({
+			actor: await grantActorOf(deps, auth, current),
+			roles: [{ fixed: null, permissions: permissions as PermissionKey[] }],
+		});
+		if (!createReach.ok) return errorResponse(context, "forbidden");
 		const result = await RoleCreate(
 			{ roles: deps.roles },
 			{
@@ -125,6 +132,17 @@ export function createRoleRoutes(
 		const permissions = Array.isArray(body.permissions) ? body.permissions : [];
 		if (permissions.some((value) => !allowed(value)))
 			return errorResponse(context, "unknownPermission");
+		const editReach = await RoleReachAuthorize({
+			actor: await grantActorOf(deps, auth, current),
+			roles: [
+				{ fixed: null, permissions: role.permissions },
+				{
+					fixed: null,
+					permissions: permissions.map(String) as PermissionKey[],
+				},
+			],
+		});
+		if (!editReach.ok) return errorResponse(context, "forbidden");
 		const result = await RolePermissionUpdate(
 			{ roles: deps.roles },
 			{
@@ -148,6 +166,11 @@ export function createRoleRoutes(
 		if (!role || role.tenantId !== current.tenant.id)
 			return errorResponse(context, "notFound", 404);
 		if (role.fixed) return errorResponse(context, "fixedRole", 403);
+		const deleteReach = await RoleReachAuthorize({
+			actor: await grantActorOf(deps, auth, current),
+			roles: [role],
+		});
+		if (!deleteReach.ok) return errorResponse(context, "forbidden");
 		const result = await RoleDelete(
 			{ roles: deps.roles, grants: deps.grants },
 			{ tenantId: current.tenant.id, roleId: role.id },

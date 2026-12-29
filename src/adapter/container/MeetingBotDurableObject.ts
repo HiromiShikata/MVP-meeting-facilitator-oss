@@ -2,6 +2,7 @@ import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { D1MeetingRepository } from "../repository/d1/D1MeetingRepository";
 import type { D1RepositoryDatabase } from "../repository/d1/D1RepositoryDatabase";
 import { MeetingBotFailureRecord } from "../../domain/usecase/MeetingBotFailureRecord";
+import { D1TenantMeetingMinuteReservationRepository } from "../repository/d1/D1TenantMeetingMinuteReservationRepository";
 import {
 	MeetingBotSupervisor,
 	type BotContainer,
@@ -45,6 +46,9 @@ export class MeetingBotDurableObject {
 		const database = env.DB as unknown as D1RepositoryDatabase;
 		const meetings = new D1MeetingRepository(database);
 		const failure = new MeetingBotFailureRecord({ meetings });
+		const reservations = new D1TenantMeetingMinuteReservationRepository(
+			database,
+		);
 		const container: BotContainer = {
 			get running() {
 				return ctx.container.running;
@@ -76,7 +80,10 @@ export class MeetingBotDurableObject {
 				if (!(await env.BOT_PROFILES.head(BOT_PROFILE_OBJECT_KEY)))
 					throw new Error("R2 profile object is unavailable");
 			},
-			recordFailure: (meetingId) => failure.run(meetingId),
+			recordFailure: async (meetingId) => {
+				await failure.run(meetingId);
+				await reservations.release(meetingId);
+			},
 			now: () => Date.now(),
 		});
 		void this.supervisor.resume();

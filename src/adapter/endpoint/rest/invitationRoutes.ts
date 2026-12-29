@@ -2,7 +2,14 @@ import { Hono } from "hono";
 import { UserInvitationAccept } from "../../../domain/usecase/UserInvitationAccept";
 import { errorResponse, readJson } from "./auth";
 import type { FacilitatorDeps } from "./restTypes";
-export function createInvitationRoutes(deps: FacilitatorDeps) {
+import {
+	tenantAuditEntry,
+	type TenantAuditRecorder,
+} from "./tenantAuditRecorder";
+export function createInvitationRoutes(
+	deps: FacilitatorDeps,
+	tenantAudit?: TenantAuditRecorder,
+) {
 	const routes = new Hono();
 	routes.get("/:token", async (context) => {
 		const token = context.req.param("token");
@@ -47,7 +54,20 @@ export function createInvitationRoutes(deps: FacilitatorDeps) {
 		if (!result.ok && result.reason === "invitationExpired")
 			return errorResponse(context, "invalidInvitation", 404);
 		if (!result.ok) return errorResponse(context, result.reason);
-		return context.json(result, 201);
+		if (tenantAudit) {
+			const user = await deps.users.findById(result.userId);
+			if (user === null) throw new Error("invitationAcceptUserMissing");
+			await tenantAudit(
+				tenantAuditEntry(context, {
+					tenantId: user.tenantId,
+					userId: user.id,
+					action: "invitationAccept",
+					targetType: "invitation",
+					targetId: null,
+				}),
+			);
+		}
+		return context.json({ ok: true as const, userId: result.userId }, 201);
 	});
 	return routes;
 }

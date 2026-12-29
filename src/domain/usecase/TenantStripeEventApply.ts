@@ -48,9 +48,18 @@ const contractAuditActions = (
 		after.status === "active"
 	)
 		actions.push("contractStart");
-	if (before.status !== "cancelScheduled" && after.status === "cancelScheduled")
+	if (
+		(before.status !== "cancelScheduled" &&
+			after.status === "cancelScheduled") ||
+		(before.cancelRequestedAtIso === null &&
+			after.cancelRequestedAtIso !== null)
+	)
 		actions.push("contractCancel");
-	if (before.status === "cancelScheduled" && after.status === "active")
+	if (
+		(before.status === "cancelScheduled" && after.status === "active") ||
+		(before.cancelRequestedAtIso !== null &&
+			after.cancelRequestedAtIso === null)
+	)
 		actions.push("contractWithdraw");
 	if (before.status !== "ended" && after.status === "ended")
 		actions.push("contractEnd");
@@ -86,28 +95,38 @@ const transition = (
 				currentPeriodEndIso: event.periodEndIso,
 			};
 		case "invoice.payment_failed":
-			return contract.status === "active"
+			return contract.status === "active" ||
+				contract.status === "cancelScheduled" ||
+				contract.status === "paymentFailed"
 				? { ...contract, status: "paymentFailed" }
 				: contract;
 		case "customer.subscription.updated": {
-			if (contract.status === "ended") return contract;
+			if (
+				contract.status !== "active" &&
+				contract.status !== "paymentFailed" &&
+				contract.status !== "cancelScheduled"
+			)
+				return contract;
 			const updated = {
 				...contract,
 				currentPeriodEndIso:
 					event.currentPeriodEndIso ?? contract.currentPeriodEndIso,
 			};
 			if (event.cancelAtPeriodEnd)
-				return updated.status === "active" || updated.status === "paymentFailed"
-					? {
-							...updated,
-							status: "cancelScheduled",
-							cancelRequestedAtIso:
-								updated.cancelRequestedAtIso ?? event.createdAtIso,
-						}
-					: updated;
-			return updated.status === "cancelScheduled"
-				? { ...updated, status: "active", cancelRequestedAtIso: null }
-				: updated;
+				return {
+					...updated,
+					status:
+						updated.status === "paymentFailed"
+							? "paymentFailed"
+							: "cancelScheduled",
+					cancelRequestedAtIso:
+						updated.cancelRequestedAtIso ?? event.createdAtIso,
+				};
+			return {
+				...updated,
+				status: updated.status === "paymentFailed" ? "paymentFailed" : "active",
+				cancelRequestedAtIso: null,
+			};
 		}
 		case "customer.subscription.deleted": {
 			if (contract.status === "ended") return contract;
@@ -130,7 +149,11 @@ const transition = (
 };
 
 const statusAfterPaidInvoice = (contract: TenantContract) => {
-	if (contract.status === "cancelScheduled") return "cancelScheduled";
+	if (
+		contract.status === "cancelScheduled" ||
+		contract.cancelRequestedAtIso !== null
+	)
+		return "cancelScheduled";
 	return "active";
 };
 

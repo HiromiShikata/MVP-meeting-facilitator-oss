@@ -176,7 +176,7 @@ describe("TenantCreate SuperAdmin behaviour", () => {
 			"new-tenant-timekeeper",
 			"タイムキーパー",
 			"ディスカッションのタイムキーピング",
-			"timekeeper@facilitator.new-co.com",
+			"timekeeper@facilitator.example.com",
 			false,
 			"こんにちは、架空商事株式会社のタイムキーパーです。",
 		],
@@ -185,7 +185,7 @@ describe("TenantCreate SuperAdmin behaviour", () => {
 			"new-tenant-brainstorm",
 			"ブレストファシリテーター",
 			"ブレインストーミング",
-			"brainstorm@facilitator.new-co.com",
+			"brainstorm@facilitator.example.com",
 			false,
 			"こんにちは、架空商事株式会社のブレストファシリテーターです。",
 		],
@@ -194,7 +194,7 @@ describe("TenantCreate SuperAdmin behaviour", () => {
 		async (_key, id, name, purpose, inviteEmail, isDefault, greeting) => {
 			const facilitators = new InMemoryMeetingFacilitatorRepository();
 			await TenantCreate(createDeps({ facilitators }), {
-				slug: "new-co",
+				slug: "example",
 				companyName: "架空商事株式会社",
 			});
 			expect(await facilitators.findById(id)).toMatchObject({

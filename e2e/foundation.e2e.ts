@@ -789,7 +789,13 @@ test("keeps CSV confirmation columns separated", async ({ page }) => {
 	const resultBox = await dialog
 		.getByRole("columnheader", { name: "結果" })
 		.boundingBox();
-	expect(contentBox?.right).toBeLessThanOrEqual(resultBox?.left ?? 0);
+	expect(contentBox).not.toBeNull();
+	expect(resultBox).not.toBeNull();
+	const contentBounds = contentBox as NonNullable<typeof contentBox>;
+	const resultBounds = resultBox as NonNullable<typeof resultBox>;
+	expect(contentBounds.x + contentBounds.width).toBeLessThanOrEqual(
+		resultBounds.x,
+	);
 });
 
 test("keeps the voice preview failure on one readable line", async ({
@@ -831,6 +837,10 @@ test("uses only the sales facilitator as the invitation default", async ({
 				organizerEmail: "aoyama.hanako@platform.example",
 				attendees: [
 					{ email: "shiraishi.misaki@kakuu.example", displayName: "白石美咲" },
+					{
+						email: "meeting@kakuu.example",
+						displayName: "ファシリテーションボット",
+					},
 				],
 				cancelled: false,
 			},
@@ -838,11 +848,13 @@ test("uses only the sales facilitator as the invitation default", async ({
 	);
 	expect(invitation.status()).toBe(200);
 	await page.goto("/kakuu/meetings?q=&status=&organization=");
-	const row = page
-		.getByRole("row")
+	const card = page
+		.getByRole("article")
 		.filter({ hasText: "既定ファシリテーター確認" });
-	await expect(row).toContainText("ファシリテーションボット");
-	await expect(row).not.toContainText("ブレストファシリテーター");
+	await expect(card).toBeVisible();
+	await expect(
+		card.getByRole("combobox", { name: "ファシリテーター" }),
+	).toHaveValue("facilitator");
 });
 
 test("keeps tenant owners and a single company heading", async ({ page }) => {
@@ -856,11 +868,8 @@ test("keeps tenant owners and a single company heading", async ({ page }) => {
 		page.getByRole("main").getByText("架空商事株式会社", { exact: true }),
 	).toHaveCount(1);
 	await expect(
-		page
-			.getByRole("main")
-			.getByRole("list")
-			.getByText("Owner", { exact: true }),
-	).toHaveCount(2);
+		page.getByRole("main").getByRole("combobox", { name: "Owner" }),
+	).toHaveValue("aoyama.hanako@platform.example");
 });
 
 test("keeps mobile join text and header inside the viewport", async ({
@@ -905,6 +914,9 @@ test("removes extra frames and repeated account summary values", async ({
 	);
 	await expect(
 		page.getByRole("row").nth(1).getByRole("cell").first(),
+	).toHaveText("SuperAdmin");
+	await expect(
+		page.getByRole("row").nth(2).getByRole("cell").first(),
 	).toHaveText("Owner");
 	await page.getByRole("button", { name: "ユーザー", exact: true }).click();
 	await page.getByRole("menuitem", { name: "自分のアカウント" }).click();
@@ -981,16 +993,12 @@ test("keeps long CSV confirmation cell text inside its columns at 375px and 1280
 		const cells = dialog.locator("tbody td");
 		await expect(cells).toHaveCount(9);
 		const contentCells = dialog.locator("tbody tr td:nth-child(2)");
-		await expect(contentCells.nth(0)).toContainText([
-			longName,
-			longEmail,
-			"架空商事株式会社",
-		]);
-		await expect(contentCells.nth(1)).toContainText([
-			longName,
-			longEmail,
-			longOrganization,
-		]);
+		await expect(contentCells.nth(0)).toContainText(longName);
+		await expect(contentCells.nth(0)).toContainText(longEmail);
+		await expect(contentCells.nth(0)).toContainText("架空商事株式会社");
+		await expect(contentCells.nth(1)).toContainText(longName);
+		await expect(contentCells.nth(1)).toContainText(longEmail);
+		await expect(contentCells.nth(1)).toContainText(longOrganization);
 		await expect(contentCells.nth(2)).toContainText(
 			`3 ${longName}, ${longEmail}, ${longOrganization} 組織が存在しません`,
 		);

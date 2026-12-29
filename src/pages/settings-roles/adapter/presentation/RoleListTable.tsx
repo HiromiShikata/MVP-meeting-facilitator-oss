@@ -12,7 +12,9 @@ export default function RoleListTable({
 	onSelect?: (id: string) => void;
 	tenantSlug: string;
 }) {
-	return (
+	return roles.length === 0 ? (
+		<p>ロールはありません</p>
+	) : (
 		<table className="ui-table responsive-table role-list-table">
 			<thead>
 				<tr>

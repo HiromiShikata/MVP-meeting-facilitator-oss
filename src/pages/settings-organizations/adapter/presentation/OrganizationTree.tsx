@@ -13,28 +13,32 @@ export default function OrganizationTree({
 					<button type="button">CSV をダウンロード</button>
 				</div>
 			)}
-			<table className="ui-table responsive-table organization-table">
-				<thead>
-					<tr>
-						<th>組織</th>
-						<th>所属人数</th>
-					</tr>
-				</thead>
-				<tbody>
-					{rows.map((row) => (
-						<tr key={row.id}>
-							<td data-label="組織" style={{ paddingLeft: row.depth * 20 }}>
-								{row.depth > 0 ? (
-									<span>└ {row.name}</span>
-								) : (
-									<span>└ {row.name}</span>
-								)}
-							</td>
-							<td data-label="所属人数">{row.memberCount}</td>
+			{rows.length === 0 ? (
+				<p>組織はありません</p>
+			) : (
+				<table className="ui-table responsive-table organization-table">
+					<thead>
+						<tr>
+							<th>組織</th>
+							<th>所属人数</th>
 						</tr>
-					))}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{rows.map((row) => (
+							<tr key={row.id}>
+								<td data-label="組織" style={{ paddingLeft: row.depth * 20 }}>
+									{row.depth > 0 ? (
+										<span>└ {row.name}</span>
+									) : (
+										<span>└ {row.name}</span>
+									)}
+								</td>
+								<td data-label="所属人数">{row.memberCount}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
 		</>
 	);
 }

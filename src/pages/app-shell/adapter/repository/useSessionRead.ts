@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 import { facilitatorApiClient } from "../../../../adapter/repository/http/facilitatorApiClient";
+import type { PermissionKey } from "../../../../domain/entity/Permission";
+import type { TenantAccessStop } from "../../../../domain/entity/TenantAccessStop";
+import { SESSION_CHANGED_EVENT } from "../../domain/sessionChanged";
 export type Session = {
 	name: string;
 	email: string;
 	tenantName: string;
 	tenantSlug: string;
 	isSuperAdmin: boolean;
+	permissions: PermissionKey[];
+	paidSignUpEnabled: boolean;
+	tenantAccessStop: TenantAccessStop | null;
 };
 type SessionState = { session: Session | null; loading: boolean };
 export function useSessionRead(): SessionState {
@@ -14,9 +20,13 @@ export function useSessionRead(): SessionState {
 		loading: true,
 	});
 	useEffect(() => {
-		facilitatorApiClient<Session>("/me")
-			.then((session) => setState({ session, loading: false }))
-			.catch(() => setState({ session: null, loading: false }));
+		const read = () =>
+			facilitatorApiClient<Session>("/me")
+				.then((session) => setState({ session, loading: false }))
+				.catch(() => setState({ session: null, loading: false }));
+		void read();
+		window.addEventListener(SESSION_CHANGED_EVENT, read);
+		return () => window.removeEventListener(SESSION_CHANGED_EVENT, read);
 	}, []);
 	return state;
 }

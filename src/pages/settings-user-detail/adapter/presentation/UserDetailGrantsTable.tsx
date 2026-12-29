@@ -21,6 +21,7 @@ export default function UserDetailGrantsTable({
 }) {
 	return (
 		<>
+			{grants.length === 0 && <p>ロールはありません</p>}
 			<Table className="responsive-table grants-table">
 				<thead>
 					<tr>

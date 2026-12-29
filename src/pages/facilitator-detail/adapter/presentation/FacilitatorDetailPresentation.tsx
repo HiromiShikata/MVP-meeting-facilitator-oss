@@ -260,6 +260,7 @@ export default function FacilitatorDetailPresentation({
 			)}
 			{active === "lines" && (
 				<section>
+					{facilitator.lines.length === 0 && <p>話す文はありません</p>}
 					<table className="facilitator-lines-table">
 						<tbody>
 							{facilitator.lines.map((line) => (

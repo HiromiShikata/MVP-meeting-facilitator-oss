@@ -23,7 +23,7 @@ describe("role list screen contract", () => {
 		expect(screen.getByText("3")).toBeInTheDocument();
 	});
 
-	it("shows all seven permissions for SuperAdmin", async () => {
+	it("shows all eleven permissions for SuperAdmin", async () => {
 		vi.mocked(facilitatorApiClient).mockResolvedValueOnce({
 			roles: [
 				{
@@ -38,6 +38,6 @@ describe("role list screen contract", () => {
 		await waitFor(() =>
 			expect(screen.getByText("SuperAdmin")).toBeInTheDocument(),
 		);
-		expect(screen.getByText("7")).toBeInTheDocument();
+		expect(screen.getByText("11")).toBeInTheDocument();
 	});
 });

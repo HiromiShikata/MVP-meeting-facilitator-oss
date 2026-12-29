@@ -1,3 +1,4 @@
+import { LoadingStatus } from "../../components/ui";
 import { useEffect, useState } from "react";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import type { MeetingFacilitator } from "../../domain/entity/MeetingFacilitator";
@@ -21,7 +22,7 @@ export default function FacilitatorDetailPage({
 			`/facilitators/${facilitatorId}`,
 		).then(setFacilitator);
 	}, [facilitatorId]);
-	if (!facilitator) return <p>読み込み中</p>;
+	if (!facilitator) return <LoadingStatus />;
 	const save = (
 		value: MeetingFacilitator,
 		settings?: {

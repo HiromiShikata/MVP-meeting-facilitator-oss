@@ -51,6 +51,7 @@ export default function FacilitatorsPresentation({
 					＋ ファシリテーターを追加
 				</button>
 			</div>
+			{rows.length === 0 && <p>ファシリテーターはありません</p>}
 			{!mobile && (
 				<div className="facilitator-desktop-list">
 					<table className="facilitator-table">

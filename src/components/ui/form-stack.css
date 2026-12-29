@@ -1,0 +1,35 @@
+.form-stack {
+	display: grid;
+	gap: var(--space-3);
+}
+
+.form-separator {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	margin: var(--space-2) 0;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-small);
+}
+
+.form-separator::before,
+.form-separator::after {
+	content: "";
+	flex: 1;
+	border-top: 1px solid var(--color-border-strong);
+}
+
+.form-stack .link-button {
+	justify-self: start;
+}
+
+.form-rule {
+	width: 100%;
+	margin: var(--space-2) 0;
+	border: 0;
+	border-top: 1px solid var(--color-border-strong);
+}
+
+.form-stack > .ui-button {
+	justify-self: start;
+}

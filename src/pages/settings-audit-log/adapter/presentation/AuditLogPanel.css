@@ -1,0 +1,22 @@
+.audit-log-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--space-3);
+}
+
+.audit-log-filter {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.audit-log-filter .ui-label {
+	font-size: var(--font-size-small);
+	white-space: nowrap;
+}
+
+.audit-log-filter select {
+	padding: var(--space-2);
+}

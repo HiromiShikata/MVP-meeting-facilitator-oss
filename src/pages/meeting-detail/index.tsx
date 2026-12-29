@@ -1,3 +1,4 @@
+import { LoadingStatus } from "../../components/ui";
 import { useEffect, useState } from "react";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import type { MeetingMinutesContent } from "../../domain/entity/MeetingMinutesRevision";
@@ -47,7 +48,7 @@ export default function MeetingDetailPage({
 	useEffect(() => {
 		void facilitatorApiClient<Detail>(`/meetings/${meetingId}`).then(setDetail);
 	}, [meetingId]);
-	if (!detail) return <p>読み込み中</p>;
+	if (!detail) return <LoadingStatus />;
 	const save = async (content: MeetingMinutesContent, state: string) => {
 		await facilitatorApiClient(`/meetings/${meetingId}/minutes`, {
 			method: "PUT",

@@ -38,3 +38,14 @@ export const Default = {
 		onUpload: async () => "",
 	},
 };
+
+export const LinesEmpty = {
+	args: {
+		facilitator: { ...facilitator, lines: [] },
+		facilitatorId: "fac-1",
+		tab: "lines",
+		onSave: () => {},
+		onPreview: async () => undefined,
+		onUpload: async () => "",
+	},
+};

@@ -1,0 +1,40 @@
+.pricing-plan-price {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-2);
+	margin: 0;
+	color: var(--color-primary);
+}
+.pricing-plan-price strong {
+	font-size: var(--font-size-display);
+	line-height: 1.2;
+}
+.pricing-plan-name,
+.pricing-plan-tax-excluded {
+	margin: 0;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-small);
+}
+.pricing-plan-amount {
+	display: grid;
+	gap: var(--space-1);
+	padding-bottom: var(--space-3);
+	border-bottom: 1px solid var(--color-border-strong);
+}
+.pricing-plan-apply {
+	display: inline-block;
+	margin-top: var(--space-5);
+	text-decoration: none;
+}
+.pricing-plan-legal {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2) var(--space-4);
+	margin-top: var(--space-5);
+	font-size: var(--font-size-small);
+	overflow-wrap: anywhere;
+}
+.pricing-plan-feature {
+	display: inline-block;
+}

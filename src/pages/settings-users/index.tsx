@@ -67,15 +67,17 @@ export default function SettingsUsersPage({
 		<>
 			<div className="page-heading">
 				<h1>ユーザー</h1>
-				<button type="button" onClick={() => setInvite(true)}>
-					招待
-				</button>
-				<button
-					type="button"
-					onClick={() => document.getElementById("user-csv")?.click()}
-				>
-					CSV をアップロード
-				</button>
+				<div className="actions">
+					<button type="button" onClick={() => setInvite(true)}>
+						招待
+					</button>
+					<button
+						type="button"
+						onClick={() => document.getElementById("user-csv")?.click()}
+					>
+						CSV をアップロード
+					</button>
+				</div>
 				<input
 					id="user-csv"
 					type="file"

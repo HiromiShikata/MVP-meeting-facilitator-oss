@@ -308,4 +308,27 @@ describe("facilitator detail page", () => {
 			expect(request?.[1]?.body).toContain("変更した同意条件");
 		});
 	});
+
+	it("shows an empty state instead of a table with no rows when the facilitator has no lines", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(() =>
+				Promise.resolve(
+					new Response(JSON.stringify({ ...facilitator, lines: [] })),
+				),
+			),
+		);
+		history.replaceState(null, "", "/kakuu/facilitators/fac-1/lines");
+		render(
+			<FacilitatorDetailPage
+				tenantSlug="kakuu"
+				facilitatorId="fac-1"
+				tab="lines"
+			/>,
+		);
+		await waitFor(() =>
+			expect(screen.getByText("話す文はありません")).toBeInTheDocument(),
+		);
+		expect(screen.queryByRole("table")).toBeNull();
+	});
 });

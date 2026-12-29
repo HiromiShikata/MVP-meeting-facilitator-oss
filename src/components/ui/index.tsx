@@ -6,15 +6,24 @@ import { Check, ChevronDown, X } from "lucide-react";
 
 const cn = (...v: Array<string | undefined | false>) =>
 	v.filter(Boolean).join(" ");
+export type ButtonVariant = "primary" | "secondary" | "danger-outline";
 export const Button = React.forwardRef<
 	HTMLButtonElement,
-	React.ButtonHTMLAttributes<HTMLButtonElement>
->(({ className, ...p }, ref) => (
+	React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }
+>(({ className, variant = "primary", ...p }, ref) => (
 	<button
 		ref={ref}
-		className={cn("ui-button", className)}
+		className={cn("ui-button", `ui-button-${variant}`, className)}
 		{...p}
-		style={{ backgroundColor: "#1b2a41", color: "#fff", ...p.style }}
+		style={
+			variant === "primary"
+				? {
+						backgroundColor: "var(--color-primary, #1b2a41)",
+						color: "var(--color-on-primary, #ffffff)",
+						...p.style,
+					}
+				: p.style
+		}
 	/>
 ));
 Button.displayName = "Button";
@@ -114,11 +123,13 @@ export const Alert = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
 	<div role="alert" className={cn("ui-alert", className)} {...p} />
 );
+export type BadgeTone = "neutral" | "success" | "danger";
 export const Badge = ({
 	className,
+	tone = "neutral",
 	...p
-}: React.HTMLAttributes<HTMLSpanElement>) => (
-	<span className={cn("ui-badge", className)} {...p} />
+}: React.HTMLAttributes<HTMLSpanElement> & { tone?: BadgeTone }) => (
+	<span className={cn("ui-badge", `ui-badge-${tone}`, className)} {...p} />
 );
 export const Select = (p: React.SelectHTMLAttributes<HTMLSelectElement>) => (
 	<select className="ui-select" {...p} />
@@ -134,5 +145,129 @@ export const SheetTrigger = DialogTrigger;
 export const SheetContent = DialogContent;
 export const Tooltip = ({ children }: { children: React.ReactNode }) => (
 	<>{children}</>
+);
+export function SectionCard({
+	title,
+	children,
+}: {
+	title: string;
+	children: React.ReactNode;
+}) {
+	const titleId = React.useId();
+	return (
+		<Card aria-labelledby={titleId}>
+			<h2 id={titleId} className="ui-card-title">
+				{title}
+			</h2>
+			{children}
+		</Card>
+	);
+}
+export const SectionCardColumns = ({
+	children,
+}: {
+	children: React.ReactNode;
+}) => <div className="ui-card-columns">{children}</div>;
+export const LoadingStatus = () => (
+	<div role="status" className="ui-loading">
+		<span className="ui-loading-spinner" aria-hidden="true" />
+		読み込み中
+	</div>
+);
+export const LabelValueList = ({
+	items,
+	stackOnNarrow = false,
+}: {
+	items: ReadonlyArray<{ label: string; value: React.ReactNode }>;
+	stackOnNarrow?: boolean;
+}) => (
+	<dl
+		className={cn(
+			"ui-label-value-list",
+			stackOnNarrow && "ui-label-value-list-stacked",
+		)}
+	>
+		{items.map((item) => (
+			<div key={item.label} className="ui-label-value-row">
+				<dt>{item.label}</dt>
+				<dd>{item.value}</dd>
+			</div>
+		))}
+	</dl>
+);
+export function ProgressBar({
+	label,
+	value,
+	max,
+	valueText,
+	remainingText,
+}: {
+	label: string;
+	value: number;
+	max: number;
+	valueText: string;
+	remainingText?: string;
+}) {
+	const current = Math.min(Math.max(value, 0), max);
+	return (
+		<div>
+			<div className="ui-progress-caption">
+				<span>{valueText}</span>
+				{remainingText && <strong>{remainingText}</strong>}
+			</div>
+			<div
+				role="progressbar"
+				className="ui-progress-track"
+				aria-label={label}
+				aria-valuemin={0}
+				aria-valuemax={max}
+				aria-valuenow={current}
+				aria-valuetext={valueText}
+			>
+				<span
+					className="ui-progress-fill"
+					style={{ width: `${max > 0 ? (current / max) * 100 : 0}%` }}
+				/>
+			</div>
+		</div>
+	);
+}
+export const ProductBrand = ({ productName }: { productName: string }) => (
+	<div className="ui-brand">
+		<span className="ui-brand-mark" aria-hidden="true">
+			{productName.slice(0, 1)}
+		</span>
+		<strong>{productName}</strong>
+	</div>
+);
+export const PublicPageLayout = ({
+	productName,
+	width,
+	children,
+}: {
+	productName: string;
+	width: "narrow" | "wide";
+	children: React.ReactNode;
+}) => (
+	<div className="public-page">
+		<header className="public-header">
+			<ProductBrand productName={productName} />
+		</header>
+		<main className={cn("public-main", `public-main-${width}`)}>
+			{children}
+		</main>
+	</div>
+);
+export const PageHeading = ({
+	title,
+	badge,
+}: {
+	title: string;
+	badge?: React.ReactNode;
+}) => (
+	<div className="page-heading">
+		<h1>{title}</h1>
+		{badge}
+	</div>
 );
 export { ChevronDown };

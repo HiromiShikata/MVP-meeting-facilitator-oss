@@ -1,16 +1,23 @@
+import type { PermissionKey } from "../../../../domain/entity/Permission";
 export default function SidebarNavigation({
 	tenantSlug,
 	isSuperAdmin,
 	currentPath = location.pathname,
 	userHref,
 	onNavigate,
+	permissions = [],
+	paidSignUpEnabled = false,
 }: {
 	tenantSlug: string;
 	isSuperAdmin: boolean;
 	currentPath?: string;
 	userHref?: string;
 	onNavigate?: () => void;
+	permissions?: readonly PermissionKey[];
+	paidSignUpEnabled?: boolean;
 }) {
+	const paidEntryAllowed = (permission: PermissionKey) =>
+		paidSignUpEnabled && permissions.includes(permission);
 	const items = [
 		{ label: "会議", href: `/${tenantSlug}/meetings` },
 		{ label: "ファシリテーター", href: `/${tenantSlug}/facilitators` },
@@ -20,6 +27,24 @@ export default function SidebarNavigation({
 		{ label: "テナント", href: `/${tenantSlug}/settings/tenant` },
 		...(isSuperAdmin
 			? [{ label: "テナント一覧", href: "/admin/tenants" }]
+			: []),
+		...(paidEntryAllowed("manageContract")
+			? [{ label: "契約と支払い", href: `/${tenantSlug}/settings/billing` }]
+			: []),
+		...(paidEntryAllowed("exportTenantData")
+			? [
+					{
+						label: "データのエクスポート",
+						href: `/${tenantSlug}/settings/data-export`,
+					},
+				]
+			: []),
+		{ label: "セキュリティ", href: `/${tenantSlug}/settings/security` },
+		...(paidEntryAllowed("manageIdentityProvider")
+			? [{ label: "SSO", href: `/${tenantSlug}/settings/sso` }]
+			: []),
+		...(paidEntryAllowed("viewAuditLog")
+			? [{ label: "監査ログ", href: `/${tenantSlug}/settings/audit-log` }]
 			: []),
 	];
 	return (

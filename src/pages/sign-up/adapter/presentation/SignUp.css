@@ -1,0 +1,61 @@
+.sign-up-form {
+	display: grid;
+	gap: var(--space-3);
+}
+.sign-up-slug-field {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+.sign-up-slug-field .ui-input {
+	flex: 1;
+	min-width: 0;
+}
+.sign-up-slug-path {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-small);
+	white-space: nowrap;
+	overflow-wrap: anywhere;
+}
+.sign-up-legal-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	font-size: var(--font-size-small);
+}
+.sign-up-email-box {
+	margin: 0;
+	padding: var(--space-3) var(--space-4);
+	border-radius: var(--radius-md);
+	background: var(--color-surface-selected);
+	color: var(--color-primary);
+	overflow-wrap: anywhere;
+}
+.sign-up-notice {
+	margin: 0;
+	color: var(--color-success);
+}
+.sign-up-document-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-2) var(--space-3);
+	margin: 0 0 var(--space-3);
+}
+.sign-up-consent {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	margin: var(--space-3) 0;
+}
+.sign-up-consent-label {
+	display: block;
+	font-weight: 400;
+}
+.sign-up-confirm-stack .ui-card > div + div {
+	margin-top: var(--space-3);
+}
+.sign-up-confirm-stack {
+	display: grid;
+	gap: var(--space-4);
+}

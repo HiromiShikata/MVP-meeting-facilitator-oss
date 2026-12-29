@@ -1,0 +1,25 @@
+.access-stopped {
+	max-width: 560px;
+	margin: clamp(0px, 6vh, 58px) auto 0;
+}
+.access-stopped > .ui-card {
+	padding: var(--space-6) 30px 30px;
+}
+.access-stopped h1 {
+	margin: var(--space-4) 0 var(--space-2);
+	font-size: var(--font-size-title);
+}
+@media (max-width: 600px) {
+	.access-stopped > .ui-card {
+		padding: var(--space-5) 20px;
+	}
+}
+.access-stopped-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: var(--space-4);
+}
+.access-stopped-actions:empty {
+	display: none;
+}

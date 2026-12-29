@@ -13,6 +13,7 @@ describe("meeting navigation", () => {
 			"ユーザー",
 			"ロール",
 			"テナント",
+			"セキュリティ",
 		]);
 		expect(links[0]).toHaveAttribute("href", "/kakuu/meetings");
 		expect(links[1]).toHaveAttribute("href", "/kakuu/facilitators");

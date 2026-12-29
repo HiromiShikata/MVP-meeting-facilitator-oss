@@ -12,7 +12,9 @@ export default function UserListTable({
 	}[];
 	onSelect: (id: string) => void;
 }) {
-	return (
+	return rows.length === 0 ? (
+		<p>ユーザーはありません</p>
+	) : (
 		<table className="ui-table responsive-table user-list-table">
 			<thead>
 				<tr>

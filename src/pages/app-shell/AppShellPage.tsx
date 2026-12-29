@@ -1,36 +1,65 @@
 import type { ReactNode } from "react";
+import { productName } from "../../domain/productName";
 import AppShellLayout from "./adapter/presentation/AppShellLayout";
+import AppShellLoadingFrame from "./adapter/presentation/AppShellLoadingFrame";
 import { useSessionRead } from "./adapter/repository/useSessionRead";
-import type { AppRoute } from "./domain/appRoute";
+import {
+	isPaidOnlyRoute,
+	isStopExemptRoute,
+	type ShellAppRoute,
+} from "./domain/appRoute";
+import TenantAccessStoppedPage from "../tenant-access-stopped";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import MeetingsPage from "../meetings";
 import FacilitatorsPage from "../facilitators";
 import MeetingDetailPage from "../meeting-detail";
 import FacilitatorDetailPage from "../facilitator-detail";
 export type AppShellPageProps = {
-	route: Exclude<AppRoute, { screen: "login" | "invitationAccept" }>;
+	route: ShellAppRoute;
 };
 export default function AppShellPage({ route }: AppShellPageProps) {
 	const { session, loading } = useSessionRead();
-	if (loading) return <p>読み込み中</p>;
+	if (loading) return <AppShellLoadingFrame productName={productName} />;
 	if (!session) {
 		location.href = "/login";
 		return null;
 	}
-	const content =
-		route.screen === "account" ? (
+	const visibleRoute: ShellAppRoute =
+		isPaidOnlyRoute(route) && !session.paidSignUpEnabled
+			? { screen: "notFound" }
+			: route;
+	const routeContent =
+		visibleRoute.screen === "account" ? (
 			<AccountContent tenantSlug={session.tenantSlug} />
 		) : (
-			<RouteContent route={route} tenantSlug={session.tenantSlug} />
+			<RouteContent
+				route={visibleRoute}
+				tenantSlug={session.tenantSlug}
+				paidSignUpEnabled={session.paidSignUpEnabled}
+			/>
 		);
+	const content = isStopExemptRoute(visibleRoute) ? (
+		routeContent
+	) : (
+		<TenantAccessStoppedPage
+			tenantName={session.tenantName}
+			tenantSlug={session.tenantSlug}
+			permissions={session.permissions}
+			stop={session.tenantAccessStop}
+		>
+			{routeContent}
+		</TenantAccessStoppedPage>
+	);
 	return (
 		<AppShellLayout
-			productName="Facilitator"
+			productName={productName}
 			tenantName={session.tenantName}
 			userName={session.name}
 			tenantSlug={session.tenantSlug}
 			isSuperAdmin={session.isSuperAdmin}
 			userHref={`/${session.tenantSlug}/settings/users?q=&organization=`}
+			permissions={session.permissions}
+			paidSignUpEnabled={session.paidSignUpEnabled}
 			onLogout={() => {
 				void facilitatorApiClient("/logout", { method: "POST" });
 			}}
@@ -45,12 +74,11 @@ function AccountContent({ tenantSlug }: { tenantSlug: string }) {
 function RouteContent({
 	route,
 	tenantSlug,
+	paidSignUpEnabled,
 }: {
-	route: Exclude<
-		AppRoute,
-		{ screen: "login" | "invitationAccept" | "account" }
-	>;
+	route: Exclude<ShellAppRoute, { screen: "account" }>;
 	tenantSlug: string;
+	paidSignUpEnabled: boolean;
 }): ReactNode {
 	switch (route.screen) {
 		case "meetings":
@@ -91,6 +119,7 @@ function RouteContent({
 				<SettingsRoleDetailPage
 					tenantSlug={route.tenantSlug}
 					roleId={route.roleId}
+					paidSignUpEnabled={paidSignUpEnabled}
 				/>
 			);
 		case "settingsTenant":
@@ -101,11 +130,26 @@ function RouteContent({
 			return (
 				<AdminTenantDetailPage tenantSlug={tenantSlug} slug={route.slug} />
 			);
+		case "settingsBilling":
+			return <SettingsBillingPage tenantSlug={route.tenantSlug} />;
+		case "settingsDataExport":
+			return <SettingsDataExportPage />;
+		case "settingsSecurity":
+			return <SettingsSecurityPage />;
+		case "settingsSso":
+			return <SettingsSsoPage />;
+		case "settingsAuditLog":
+			return <SettingsAuditLogPage />;
 		case "notFound":
 			return <p>ページが見つかりません</p>;
 	}
 }
 import AccountPage from "../account";
+import SettingsAuditLogPage from "../settings-audit-log";
+import SettingsBillingPage from "../settings-billing";
+import SettingsDataExportPage from "../settings-data-export";
+import SettingsSecurityPage from "../settings-security";
+import SettingsSsoPage from "../settings-sso";
 import AdminTenantDetailPage from "../admin-tenant-detail";
 import AdminTenantsPage from "../admin-tenants";
 import SettingsOrganizationsPage from "../settings-organizations";

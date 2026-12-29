@@ -115,7 +115,8 @@ export default function MeetingsPresentation({
 					))}
 				</select>
 			</div>
-			{!mobile && (
+			{rows.length === 0 && <p>会議はありません</p>}
+			{rows.length > 0 && !mobile && (
 				<div className="meeting-desktop-list">
 					<table className="meeting-table">
 						<thead>
@@ -151,7 +152,7 @@ export default function MeetingsPresentation({
 					</table>
 				</div>
 			)}
-			{mobile && (
+			{rows.length > 0 && mobile && (
 				<div className="meeting-mobile-list">
 					<div className="meeting-cards">
 						{rows.map((row) => (

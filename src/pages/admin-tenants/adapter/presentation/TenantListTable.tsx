@@ -5,7 +5,9 @@ export default function TenantListTable({
 	tenants: { slug: string; companyName: string; status: string }[];
 	onSelect: (slug: string) => void;
 }) {
-	return (
+	return tenants.length === 0 ? (
+		<p>テナントはありません</p>
+	) : (
 		<table className="ui-table responsive-table tenant-list-table">
 			<thead>
 				<tr>

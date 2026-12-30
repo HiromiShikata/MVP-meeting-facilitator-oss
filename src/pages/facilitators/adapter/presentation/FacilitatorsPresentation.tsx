@@ -52,7 +52,7 @@ export default function FacilitatorsPresentation({
 				</button>
 			</div>
 			{rows.length === 0 && <p>ファシリテーターはありません</p>}
-			{!mobile && (
+			{rows.length > 0 && !mobile && (
 				<div className="facilitator-desktop-list">
 					<table className="facilitator-table">
 						<thead>

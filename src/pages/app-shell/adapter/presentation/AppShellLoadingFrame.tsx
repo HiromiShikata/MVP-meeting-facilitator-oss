@@ -7,7 +7,7 @@ export default function AppShellLoadingFrame({
 }: AppShellLoadingFrameProps) {
 	return (
 		<div className="app-shell app-shell-loading">
-			<header className="header-bar">
+			<header className="app-shell-loading-header">
 				<ProductBrand productName={productName} />
 			</header>
 			<aside aria-hidden="true" />

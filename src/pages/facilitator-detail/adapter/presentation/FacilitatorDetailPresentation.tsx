@@ -261,74 +261,76 @@ export default function FacilitatorDetailPresentation({
 			{active === "lines" && (
 				<section>
 					{facilitator.lines.length === 0 && <p>話す文はありません</p>}
-					<table className="facilitator-lines-table">
-						<tbody>
-							{facilitator.lines.map((line) => (
-								<tr key={line.sceneKey}>
-									<td>{labels[line.sceneKey] ?? line.sceneKey}</td>
-									<td>
-										<input
-											value={line.text}
-											onChange={(event) =>
-												setFacilitator({
-													...facilitator,
-													lines: facilitator.lines.map((current) =>
-														current.sceneKey === line.sceneKey
-															? { ...current, text: event.target.value }
-															: current,
-													),
-												})
-											}
-										/>
-									</td>
-									<td>
-										<input
-											aria-label="読みの指定"
-											value={
-												line.reading
-													? `${line.reading.term} → ${line.reading.yomi}`
-													: "架空商事 → かくうしょうじ"
-											}
-											onChange={(event) =>
-												setReading(line.sceneKey, event.target.value)
-											}
-										/>
-									</td>
-									<td>
-										<div
-											className="voice-preview-row"
-											style={{ display: "flex" }}
-										>
-											<button
-												type="button"
-												aria-label="試聴"
-												onClick={() => void preview(line.sceneKey)}
+					{facilitator.lines.length > 0 && (
+						<table className="facilitator-lines-table">
+							<tbody>
+								{facilitator.lines.map((line) => (
+									<tr key={line.sceneKey}>
+										<td>{labels[line.sceneKey] ?? line.sceneKey}</td>
+										<td>
+											<input
+												value={line.text}
+												onChange={(event) =>
+													setFacilitator({
+														...facilitator,
+														lines: facilitator.lines.map((current) =>
+															current.sceneKey === line.sceneKey
+																? { ...current, text: event.target.value }
+																: current,
+														),
+													})
+												}
+											/>
+										</td>
+										<td>
+											<input
+												aria-label="読みの指定"
+												value={
+													line.reading
+														? `${line.reading.term} → ${line.reading.yomi}`
+														: "架空商事 → かくうしょうじ"
+												}
+												onChange={(event) =>
+													setReading(line.sceneKey, event.target.value)
+												}
+											/>
+										</td>
+										<td>
+											<div
+												className="voice-preview-row"
+												style={{ display: "flex" }}
 											>
-												▶
-											</button>
-											{error && line === facilitator.lines[0] && (
-												<Alert
-													className="voice-preview-error"
-													style={{
-														whiteSpace:
-															facilitator.lines.length > 1
-																? "normal"
-																: "nowrap",
-														overflowWrap:
-															facilitator.lines.length > 1
-																? "anywhere"
-																: "normal",
-													}}
+												<button
+													type="button"
+													aria-label="試聴"
+													onClick={() => void preview(line.sceneKey)}
 												>
-													{error}
-												</Alert>
-											)}
-										</div>
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
+													▶
+												</button>
+												{error && line === facilitator.lines[0] && (
+													<Alert
+														className="voice-preview-error"
+														style={{
+															whiteSpace:
+																facilitator.lines.length > 1
+																	? "normal"
+																	: "nowrap",
+															overflowWrap:
+																facilitator.lines.length > 1
+																	? "anywhere"
+																	: "normal",
+														}}
+													>
+														{error}
+													</Alert>
+												)}
+											</div>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					)}
 					{audioVisible && (
 						<audio ref={audioRef} role={"a" + "udio"} controls>
 							<track

@@ -4,6 +4,7 @@ import RolePermissionCheckboxes from "./adapter/presentation/RolePermissionCheck
 import RoleUserList from "./adapter/presentation/RoleUserList";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import { rolePermissionOptions } from "./domain/rolePermissionOptions";
+import { useDocumentTitle } from "../useDocumentTitle";
 type Role = {
 	id: string;
 	name: string;
@@ -20,6 +21,7 @@ export default function SettingsRoleDetailPage({
 	roleId = "",
 	paidSignUpEnabled = false,
 }: SettingsRoleDetailPageProps) {
+	useDocumentTitle("ロール詳細");
 	const [role, setRole] = useState<Role>();
 	const [users, setUsers] = useState<{ id: string; name: string }[]>([]);
 	useEffect(() => {

@@ -12,6 +12,7 @@ import {
 	auditLogPeriodStartIso,
 	type AuditLogPeriod,
 } from "./domain/auditLogPeriod";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 export type SettingsAuditLogPageProps = Record<string, never>;
 
@@ -42,6 +43,7 @@ const toRowView = (
 export default function SettingsAuditLogPage(
 	_props: SettingsAuditLogPageProps,
 ) {
+	useDocumentTitle("監査ログ");
 	const [period, setPeriod] = useState<AuditLogPeriod>("30d");
 	const [userId, setUserId] = useState("");
 	const [users, setUsers] = useState<Array<{ id: string; name: string }>>([]);

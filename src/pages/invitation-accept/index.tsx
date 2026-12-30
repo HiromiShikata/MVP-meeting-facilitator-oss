@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button, Card, Input, Label } from "../../components/ui";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
+import { useDocumentTitle } from "../useDocumentTitle";
 export type InvitationAcceptPageProps = { token?: string };
 export default function InvitationAcceptPage({
 	token = "",
 }: InvitationAcceptPageProps) {
+	useDocumentTitle("招待を受け入れる");
 	const [password, setPassword] = useState("");
 	const [name, setName] = useState("");
 	const [error, setError] = useState("");

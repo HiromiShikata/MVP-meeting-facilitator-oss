@@ -4,6 +4,7 @@ import TwoFactorLoginForm from "./adapter/presentation/TwoFactorLoginForm";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import { PublicPageLayout } from "../../components/ui";
 import { productName } from "../../domain/productName";
+import { useDocumentTitle } from "../useDocumentTitle";
 export type LoginPageProps = Record<string, never>;
 type LoginResult = {
 	ok: true;
@@ -26,6 +27,7 @@ export default function LoginPage(_props: LoginPageProps) {
 			: null,
 	);
 	const ssoTenantSlug = new URLSearchParams(location.search).get("tenant");
+	useDocumentTitle(twoFactorStep === null ? "ログイン" : "二要素認証");
 	useEffect(() => {
 		facilitatorApiClient<{ googleLogin: boolean; paidSignUpEnabled: boolean }>(
 			"/auth/config",

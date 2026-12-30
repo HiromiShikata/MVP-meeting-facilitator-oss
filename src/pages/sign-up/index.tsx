@@ -40,6 +40,7 @@ import {
 	type SignUpDraft,
 	type SignUpStep,
 } from "./domain/SignUp";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 export type SignUpPageProps = { step: SignUpStep };
 
@@ -241,6 +242,13 @@ function SignUpConfirmationStep() {
 }
 
 export function SignUpPage({ step }: SignUpPageProps) {
+	useDocumentTitle(
+		step === "account"
+			? "申込み"
+			: step === "emailVerification"
+				? "メールアドレスの確認"
+				: "申込みの最終確認",
+	);
 	if (step === "account") return <SignUpAccountStep />;
 	if (step === "emailVerification") return <SignUpEmailVerificationStep />;
 	return <SignUpConfirmationStep />;

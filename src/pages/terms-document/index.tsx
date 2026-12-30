@@ -5,6 +5,7 @@ import TermsDocumentStatusCard from "./adapter/presentation/TermsDocumentStatusC
 import { useTermsDocumentRead } from "./adapter/repository/useTermsDocumentRead";
 import { TERMS_DOCUMENT_TITLES } from "./domain/termsDocumentCatalog";
 import type { TermsDocumentReadState } from "./domain/TermsDocumentReadState";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 export type TermsDocumentPageProps = {
 	productName: string;
@@ -15,6 +16,7 @@ export function TermsDocumentPage({
 	productName,
 	kind,
 }: TermsDocumentPageProps) {
+	useDocumentTitle(TERMS_DOCUMENT_TITLES[kind]);
 	const state = useTermsDocumentRead(kind);
 	return (
 		<PublicPageLayout productName={productName} width="wide">

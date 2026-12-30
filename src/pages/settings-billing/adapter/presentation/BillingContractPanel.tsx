@@ -107,7 +107,12 @@ export default function BillingContractPanel({
 				{historyCard}
 			</>
 		);
-	const actions = billingActionsOf(contract.status);
+	const actions = {
+		...billingActionsOf(contract.status),
+		...(contract.status === "paymentFailed"
+			? { cancel: true, withdraw: true }
+			: {}),
+	};
 	const latestFailure = history.find((payment) => payment.result === "failed");
 	const badge = statusBadge[contract.status];
 	const periodStart = contract.currentPeriodStartIso;

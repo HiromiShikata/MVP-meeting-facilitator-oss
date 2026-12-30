@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import type { MeetingFacilitator } from "../../domain/entity/MeetingFacilitator";
 import FacilitatorDetailPresentation from "./adapter/presentation/FacilitatorDetailPresentation";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 type Tab = "basic" | "lines" | "facilitation" | "meetings";
 export default function FacilitatorDetailPage({
@@ -17,6 +18,7 @@ export default function FacilitatorDetailPage({
 	const [facilitator, setFacilitator] = useState<MeetingFacilitator | null>(
 		null,
 	);
+	useDocumentTitle(facilitator?.name ?? "ファシリテーター詳細");
 	useEffect(() => {
 		void facilitatorApiClient<MeetingFacilitator>(
 			`/facilitators/${facilitatorId}`,

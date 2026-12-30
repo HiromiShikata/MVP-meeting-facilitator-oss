@@ -10,6 +10,7 @@ import UserListTable from "./adapter/presentation/UserListTable";
 import UserInviteDialog from "./adapter/presentation/UserInviteDialog";
 import CsvUploadConfirmationDialog from "../settings-organizations/adapter/presentation/CsvUploadConfirmationDialog";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
+import { useDocumentTitle } from "../useDocumentTitle";
 type Org = { id: string; name: string; parentId: string | null };
 type Role = { id: string; name: string; fixed?: string | null };
 type User = {
@@ -34,6 +35,7 @@ export type SettingsUsersPageProps = { tenantSlug: string };
 export default function SettingsUsersPage({
 	tenantSlug,
 }: SettingsUsersPageProps) {
+	useDocumentTitle("ユーザー");
 	const [users, setUsers] = useState<User[]>([]);
 	const [orgs, setOrgs] = useState<Org[]>([]);
 	const [roles, setRoles] = useState<Role[]>([]);

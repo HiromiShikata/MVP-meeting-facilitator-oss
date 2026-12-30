@@ -9,8 +9,10 @@ import { requestDataExport } from "./adapter/repository/dataExportRequests";
 import { useDataExportFilesRead } from "./adapter/repository/useDataExportFilesRead";
 import { useDataExportRead } from "./adapter/repository/useDataExportRead";
 import { dataExportStateOf } from "./domain/TenantDataExportView";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 export default function SettingsDataExportPage() {
+	useDocumentTitle("データのエクスポート");
 	const { items, failure, reload } = useDataExportRead();
 	const { billing, failure: billingFailure } = useBillingRead();
 	const me = useAppShellMe();

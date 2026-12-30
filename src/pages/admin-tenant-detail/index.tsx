@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import TenantDetailForm from "./adapter/presentation/TenantDetailForm";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
+import { useDocumentTitle } from "../useDocumentTitle";
 type Tenant = {
 	companyName: string;
 	slug: string;
@@ -11,6 +12,7 @@ export type AdminTenantDetailPageProps = { slug?: string; tenantSlug: string };
 export default function AdminTenantDetailPage({
 	slug = "",
 }: AdminTenantDetailPageProps) {
+	useDocumentTitle("テナント詳細");
 	const [tenant, setTenant] = useState<Tenant>();
 	const [stopped, setStopped] = useState(false);
 	useEffect(() => {

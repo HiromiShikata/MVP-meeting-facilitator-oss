@@ -4,6 +4,7 @@ import {
 	LoadingStatus,
 } from "../../../../components/ui";
 import "./PublicStatusPage.css";
+import { useDocumentTitle } from "../../../useDocumentTitle";
 
 export type PublicStatusPageProps = {
 	productName: string;
@@ -20,6 +21,7 @@ export default function PublicStatusPage({
 	isLoading = false,
 	link,
 }: PublicStatusPageProps) {
+	useDocumentTitle(title);
 	return (
 		<PublicPageLayout productName={productName} width="narrow">
 			<SectionCard title={title}>

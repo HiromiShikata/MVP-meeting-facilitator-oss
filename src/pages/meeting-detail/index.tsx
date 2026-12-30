@@ -5,6 +5,7 @@ import type { MeetingMinutesContent } from "../../domain/entity/MeetingMinutesRe
 import type { MeetingTranscriptLine } from "../../domain/entity/MeetingTranscriptLine";
 import { MeetingStatusLabelGet } from "../../domain/entity/MeetingStatus";
 import MeetingDetailPresentation from "./adapter/presentation/MeetingDetailPresentation";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 type Detail = {
 	meeting: {
@@ -45,6 +46,7 @@ export default function MeetingDetailPage({
 }) {
 	const [detail, setDetail] = useState<Detail | null>(null);
 	const [error, setError] = useState("");
+	useDocumentTitle(detail?.meeting.title ?? "会議詳細");
 	useEffect(() => {
 		void facilitatorApiClient<Detail>(`/meetings/${meetingId}`).then(setDetail);
 	}, [meetingId]);

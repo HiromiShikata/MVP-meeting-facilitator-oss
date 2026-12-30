@@ -14,10 +14,12 @@ import MeetingsPage from "../meetings";
 import FacilitatorsPage from "../facilitators";
 import MeetingDetailPage from "../meeting-detail";
 import FacilitatorDetailPage from "../facilitator-detail";
+import { useDocumentTitle } from "../useDocumentTitle";
 export type AppShellPageProps = {
 	route: ShellAppRoute;
 };
 export default function AppShellPage({ route }: AppShellPageProps) {
+	useDocumentTitle(route.screen === "notFound" ? "ページが見つかりません" : "");
 	const { session, loading } = useSessionRead();
 	if (loading) return <AppShellLoadingFrame productName={productName} />;
 	if (!session) {

@@ -12,6 +12,7 @@ import {
 } from "../settings-billing/adapter/repository/billingRequests";
 import { useBillingRead } from "../settings-billing/adapter/repository/useBillingRead";
 import TenantAccessStoppedScreen from "./adapter/presentation/TenantAccessStoppedScreen";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 export default function TenantAccessStoppedPage({
 	children,
@@ -26,6 +27,13 @@ export default function TenantAccessStoppedPage({
 	permissions: readonly PermissionKey[];
 	stop: TenantAccessStop | null;
 }) {
+	useDocumentTitle(
+		stop === null
+			? ""
+			: stop.kind === "ended"
+				? "契約期間が終了しました"
+				: "お支払いを確認できません",
+	);
 	if (stop === null) return <>{children}</>;
 	const deletionScheduledLabel =
 		stop.deletionScheduledAtIso === null

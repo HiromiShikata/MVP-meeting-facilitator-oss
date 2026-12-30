@@ -3,10 +3,12 @@ import PricingPlanCard from "./adapter/presentation/PricingPlanCard";
 import PricingStatusCard from "./adapter/presentation/PricingStatusCard";
 import { usePricingPlanRead } from "./adapter/repository/usePricingPlanRead";
 import type { PricingPlanReadState } from "./domain/PricingPlan";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 export type PricingPageProps = { productName: string };
 
 export function PricingPage({ productName }: PricingPageProps) {
+	useDocumentTitle("料金");
 	const state = usePricingPlanRead();
 	return (
 		<PublicPageLayout productName={productName} width="narrow">

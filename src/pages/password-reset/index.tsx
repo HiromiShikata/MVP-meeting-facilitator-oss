@@ -6,10 +6,12 @@ import {
 	confirmPasswordReset,
 	requestPasswordReset,
 } from "./adapter/repository/passwordResetApi";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 export type PasswordResetPageProps = Record<string, never>;
 
 export default function PasswordResetPage(_props: PasswordResetPageProps) {
+	useDocumentTitle("パスワードの再設定");
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [requestSent, setRequestSent] = useState(false);
 	const [completed, setCompleted] = useState(false);

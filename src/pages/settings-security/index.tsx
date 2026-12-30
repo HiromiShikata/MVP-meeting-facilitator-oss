@@ -14,6 +14,7 @@ import {
 	type TwoFactorStatus,
 } from "./adapter/repository/twoFactorApi";
 import { totpSecretFromOtpAuthUri } from "./domain/totpSecret";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 export type SettingsSecurityPageProps = Record<string, never>;
 
@@ -28,6 +29,7 @@ type LoadView =
 export default function SettingsSecurityPage(
 	_props: SettingsSecurityPageProps,
 ) {
+	useDocumentTitle("二要素認証の設定");
 	const [view, setView] = useState<LoadView>({ kind: "loading" });
 	const [setup, setSetup] = useState<Setup | null>(null);
 	const [backupCodes, setBackupCodes] = useState<string[] | null>(null);

@@ -15,6 +15,7 @@ import type {
 } from "./domain/identityProvider";
 import { oidcRedirectUrl } from "./domain/oidcRedirectUrl";
 import { samlEndpointUrls } from "./domain/samlEndpointUrls";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 export type SettingsSsoPageProps = Record<string, never>;
 
@@ -32,6 +33,7 @@ const failureKind = (error: unknown): "failed" | "forbidden" =>
 	error instanceof Error && error.message === "403" ? "forbidden" : "failed";
 
 export default function SettingsSsoPage(_props: SettingsSsoPageProps) {
+	useDocumentTitle("SSO の設定");
 	const [view, setView] = useState<LoadView>({ kind: "loading" });
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 

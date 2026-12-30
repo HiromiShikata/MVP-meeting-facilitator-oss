@@ -4,6 +4,7 @@ import RoleListTable from "./adapter/presentation/RoleListTable";
 import RoleCreateForm from "./adapter/presentation/RoleCreateForm";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import { PERMISSION_KEYS } from "../../domain/entity/Permission";
+import { useDocumentTitle } from "../useDocumentTitle";
 type Role = {
 	id: string;
 	name: string;
@@ -15,6 +16,7 @@ export type SettingsRolesPageProps = { tenantSlug: string };
 export default function SettingsRolesPage({
 	tenantSlug,
 }: SettingsRolesPageProps) {
+	useDocumentTitle("ロール");
 	const [roles, setRoles] = useState<Role[]>([]);
 	const [open, setOpen] = useState(false);
 	const [roleErrorMessage, setRoleErrorMessage] = useState<string | null>(null);

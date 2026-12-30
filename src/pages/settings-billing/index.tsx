@@ -14,12 +14,14 @@ import {
 import { useBillingRead } from "./adapter/repository/useBillingRead";
 import { checkoutReturnOf } from "./domain/BillingCheckoutReturn";
 import { billingActionsOf } from "./domain/BillingView";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 export default function SettingsBillingPage({
 	tenantSlug,
 }: {
 	tenantSlug: string;
 }) {
+	useDocumentTitle("契約と支払い");
 	const [checkoutReturn] = useState(() =>
 		checkoutReturnOf(window.location.search),
 	);

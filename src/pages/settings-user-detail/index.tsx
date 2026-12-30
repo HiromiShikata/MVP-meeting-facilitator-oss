@@ -3,6 +3,7 @@ import { Select, Label } from "../../components/ui";
 import UserDetailProfile from "./adapter/presentation/UserDetailProfile";
 import UserDetailGrantsTable from "./adapter/presentation/UserDetailGrantsTable";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 type Org = { id: string; name: string };
 type Role = { id: string; name: string; fixed?: string | null };
@@ -30,6 +31,7 @@ export type SettingsUserDetailPageProps = {
 export default function SettingsUserDetailPage({
 	userId = "",
 }: SettingsUserDetailPageProps) {
+	useDocumentTitle("ユーザー詳細");
 	const [user, setUser] = useState<User>();
 	const [orgs, setOrgs] = useState<Org[]>([]);
 	const [roles, setRoles] = useState<Role[]>([]);

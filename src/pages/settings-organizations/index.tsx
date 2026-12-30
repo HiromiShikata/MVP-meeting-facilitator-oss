@@ -3,6 +3,7 @@ import { Button, Dialog, DialogContent, Input } from "../../components/ui";
 import OrganizationTree from "./adapter/presentation/OrganizationTree";
 import CsvUploadConfirmationDialog from "./adapter/presentation/CsvUploadConfirmationDialog";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
+import { useDocumentTitle } from "../useDocumentTitle";
 type Organization = { id: string; name: string; parentId: string | null };
 type CsvError = { line: number; message: string; values: string[] };
 function Upload({
@@ -12,6 +13,7 @@ function Upload({
 	onDone: () => void;
 	existingNames: Set<string>;
 }) {
+	useDocumentTitle("組織");
 	const [open, setOpen] = useState(false);
 	const [preview, setPreview] = useState<{
 		errors: CsvError[];

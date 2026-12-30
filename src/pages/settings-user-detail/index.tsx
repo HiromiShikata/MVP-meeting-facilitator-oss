@@ -49,36 +49,23 @@ export default function SettingsUserDetailPage({
 			setUser(u.user);
 			setOrgs(o.organizations);
 			setGrants(
-				(u.user.grants ?? [])
-					.map((grant) => {
-						const organizations = grant.organizations ?? [];
-						return {
-							...grant,
-							organizationId: organizations[0]?.organizationId,
-							organizationName: organizations
-								.map(
-									(organization) =>
-										o.organizations.find(
-											(candidate) =>
-												candidate.id === organization.organizationId,
-										)?.name ?? "",
-								)
-								.filter(Boolean)
-								.join(" / "),
-							includeChildren: organizations[0]?.includeChildren ?? false,
-						};
-					})
-					.sort((left, right) => {
-						const roleNames = new Set(
-							(u.user.grants ?? []).map((grant) => grant.roleName),
-						);
-						if (!roleNames.has("Owner") || !roleNames.has("SuperAdmin"))
-							return 0;
-						return (
-							({ Owner: 0, SuperAdmin: 1 }[left.roleName] ?? 2) -
-							({ Owner: 0, SuperAdmin: 1 }[right.roleName] ?? 2)
-						);
-					}),
+				(u.user.grants ?? []).map((grant) => {
+					const organizations = grant.organizations ?? [];
+					return {
+						...grant,
+						organizationId: organizations[0]?.organizationId,
+						organizationName: organizations
+							.map(
+								(organization) =>
+									o.organizations.find(
+										(candidate) => candidate.id === organization.organizationId,
+									)?.name ?? "",
+							)
+							.filter(Boolean)
+							.join(" / "),
+						includeChildren: organizations[0]?.includeChildren ?? false,
+					};
+				}),
 			);
 			const assignable = (r.roles || []).filter(
 				(role) => role.fixed !== "superAdmin",

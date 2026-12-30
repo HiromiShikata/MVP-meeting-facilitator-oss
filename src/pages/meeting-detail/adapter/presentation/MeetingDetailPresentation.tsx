@@ -325,18 +325,6 @@ export default function MeetingDetailPresentation({
 					))}
 				</section>
 			)}
-			{tab !== "minutes" && transcript.length > 0 && (
-				<button
-					type="button"
-					onClick={() => {
-						changeTab("minutes");
-						onDraft();
-					}}
-				>
-					下書きを作る
-				</button>
-			)}
-			{tab !== "minutes" && error && <p role="alert">{error}</p>}
 			{tab === "consents" && (
 				<section>
 					<table className="responsive-table consent-table">

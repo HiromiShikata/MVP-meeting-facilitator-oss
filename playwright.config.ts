@@ -45,7 +45,7 @@ export default defineConfig({
 	globalSetup: "./e2e/global-setup.ts",
 	use: { baseURL, headless: true, viewport: { width: 390, height: 844 } },
 	webServer: {
-		command: `npm run web:build && wrangler dev --local --enable-containers=false --persist-to ${persistDir} --var BOT_API_TOKEN:test-bot-token --var MEETING_BOT_ADDRESS:meeting@kakuu.example --var MEETING_BOT_ACCOUNT:kakuu-bot --var SECRET_ENCRYPTION_KEY:${secretEncryptionKey} --var CODE_HASH_KEY:${codeHashKey} --var SES_REGION:ap-northeast-1 --var SES_ACCESS_KEY_ID:test-ses-access-id --var SES_SECRET_ACCESS_KEY:e2e-ses-secret --var MAIL_FROM_ADDRESS:no-reply@example.com --var OPERATOR_EMAIL:operator@example.com --port ${port}`,
+		command: `npm run web:build && wrangler dev --local --enable-containers=false --persist-to ${persistDir} --var BOT_API_TOKEN:test-bot-token --var MEETING_BOT_ADDRESS:meeting@kakuu.example --var MEETING_BOT_ACCOUNT:kakuu-bot --var SECRET_ENCRYPTION_KEY:${secretEncryptionKey} --var CODE_HASH_KEY:${codeHashKey} --var MAIL_SENDER:console --var SES_REGION:ap-northeast-1 --var SES_ACCESS_KEY_ID:test-ses-access-id --var SES_SECRET_ACCESS_KEY:e2e-ses-secret --var MAIL_FROM_ADDRESS:no-reply@example.com --var OPERATOR_EMAIL:operator@example.com --port ${port}`,
 		url: `${baseURL}/login`,
 		reuseExistingServer: false,
 		timeout: 120000,

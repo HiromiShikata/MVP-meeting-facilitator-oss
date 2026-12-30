@@ -46,6 +46,7 @@ import {
 	randomBase64UrlToken,
 } from "./src/adapter/identity/encoding";
 import { SesMailSender } from "./src/adapter/mail/SesMailSender";
+import { ConsoleMailSender } from "./src/adapter/mail/ConsoleMailSender";
 import { alwaysRequiredEnvironmentNames } from "./scripts/required-worker-environment.mjs";
 import { StripePaymentGateway } from "./src/adapter/gateway/StripePaymentGateway";
 import { hashToken } from "./src/domain/usecase/tokenHash";
@@ -95,6 +96,7 @@ type Bindings = {
 	GOOGLE_OAUTH_CLIENT_SECRET?: string;
 	SECRET_ENCRYPTION_KEY?: string;
 	CODE_HASH_KEY?: string;
+	MAIL_SENDER?: string;
 	SES_REGION?: string;
 	SES_ACCESS_KEY_ID?: string;
 	SES_SECRET_ACCESS_KEY?: string;
@@ -145,14 +147,17 @@ async function buildExtraDeps(
 	] = requiredEnv(env, alwaysRequiredEnvironmentNames);
 	const hashCode = await createCodeHmacHasher(codeHashKey);
 	const paid = readPaidSignUpConfig(env);
-	const mailSender = new SesMailSender({
-		fetch: (input, init) => fetch(input, init),
-		region: sesRegion,
-		accessKeyId: sesAccessKeyId,
-		secretAccessKey: sesSecretAccessKey,
-		fromAddress: mailFromAddress,
-		now: () => new Date(),
-	});
+	const mailSender =
+		env.MAIL_SENDER === "console"
+			? new ConsoleMailSender()
+			: new SesMailSender({
+					fetch: (input, init) => fetch(input, init),
+					region: sesRegion,
+					accessKeyId: sesAccessKeyId,
+					secretAccessKey: sesSecretAccessKey,
+					fromAddress: mailFromAddress,
+					now: () => new Date(),
+				});
 	const secretCipher = await createAesGcmSecretCipher(secretEncryptionKey);
 	const secretKey = await crypto.subtle.importKey(
 		"raw",

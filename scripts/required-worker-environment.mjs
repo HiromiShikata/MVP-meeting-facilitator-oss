@@ -1,5 +1,3 @@
-// The single definition of the environment values the Worker requires.
-// The Worker (worker.ts) and the production deploy check both read this list.
 export const alwaysRequiredEnvironmentNames = Object.freeze([
 	"SECRET_ENCRYPTION_KEY",
 	"CODE_HASH_KEY",
@@ -23,8 +21,6 @@ export const paidSignUpRequiredEnvironmentNames = Object.freeze([
 
 export const paidSignUpSwitchName = "PAID_SIGN_UP_ENABLED";
 
-// Returns the names missing from `registeredNames`, in definition order.
-// `paidSignUpEnabled` adds the paid sign-up names to the required set.
 export function missingRequiredEnvironmentNames({
 	registeredNames,
 	paidSignUpEnabled,

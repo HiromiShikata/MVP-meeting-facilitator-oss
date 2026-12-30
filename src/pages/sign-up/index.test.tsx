@@ -280,8 +280,6 @@ afterEach(() => {
 });
 
 describe("SignUpPage account step", () => {
-	// One row per test: a timed-out row would otherwise leave its render mounted
-	// and fail the rows that follow it.
 	const invalidAccountRows: Array<{
 		label: string;
 		values: Partial<typeof ACCOUNT>;

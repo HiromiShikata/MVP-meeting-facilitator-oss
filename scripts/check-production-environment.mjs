@@ -11,9 +11,6 @@ const requiredCredentialVariables = [
 	"CLOUDFLARE_ACCOUNT_ID",
 ];
 
-// Decides whether the paid sign-up switch is on in production.
-// A plain-text value is read directly. A secret value cannot be read back,
-// so a registered secret is treated as on, which requires the paid names.
 export function paidSignUpEnabledInProduction({
 	registeredNames,
 	plainTextValues,
@@ -29,7 +26,6 @@ export function paidSignUpEnabledInProduction({
 	return registeredNames.includes(paidSignUpSwitchName);
 }
 
-// Returns the names the Worker requires that production does not register.
 export function productionEnvironmentFindings({
 	registeredNames,
 	plainTextValues,
@@ -65,8 +61,6 @@ const cloudflareGet = async (fetchFunction, token, path) => {
 	return (await response.json()).result;
 };
 
-// Reads the registered names from the Cloudflare Worker. Only names and
-// plain-text values are kept; secret values are never requested.
 export async function readProductionEnvironment({
 	fetchFunction,
 	token,

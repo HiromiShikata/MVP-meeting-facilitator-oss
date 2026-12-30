@@ -24,7 +24,6 @@ const hmac = async (key: ArrayBuffer, text: string) => {
 	return crypto.subtle.sign("HMAC", cryptoKey, encoder.encode(text));
 };
 
-// AWS Signature Version 4 timestamps are UTC: 20260101T000000Z.
 export const amzDateOf = (now: Date): string =>
 	now.toISOString().replace(/[:-]|\.\d{3}/g, "");
 

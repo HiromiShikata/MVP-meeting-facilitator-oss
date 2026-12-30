@@ -28,8 +28,6 @@ const recordingFetch = (
 	return { fetchStub, calls };
 };
 
-// The expected signature is computed with node:crypto, independently of the
-// Web Crypto code under test, from the AWS Signature Version 4 definition.
 const expectedAuthorization = (body: string) => {
 	const amzDate = "20260102T030405Z";
 	const dateStamp = "20260102";

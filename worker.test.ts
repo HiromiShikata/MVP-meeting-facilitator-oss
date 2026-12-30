@@ -155,7 +155,6 @@ const createDatabase = () => {
 	return { raw, db: createNodeSqliteDatabase(raw) };
 };
 
-// Reads a sent message back from the SESv2 SendEmail request body.
 const mailFromSesBody = (body: string) => {
 	const request = JSON.parse(body) as {
 		Destination: { ToAddresses: string[] };

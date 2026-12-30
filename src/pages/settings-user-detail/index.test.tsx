@@ -335,4 +335,29 @@ describe("user detail screen contract", () => {
 			});
 		},
 	);
+
+	it("denies an out-of-scope user without rendering the edit form", async () => {
+		api.mockImplementation((path: string) => {
+			if (path === "/users/user-out-of-scope")
+				return Promise.reject(new Error("404"));
+			if (path === "/organizations")
+				return Promise.resolve({
+					organizations: [
+						{ id: "organization-root", name: "架空商事株式会社" },
+					],
+				});
+			return Promise.resolve({ roles: [] });
+		});
+
+		const { container } = render(
+			<SettingsUserDetailPage tenantSlug="kakuu" userId="user-out-of-scope" />,
+		);
+
+		expect(
+			await screen.findByText("このユーザーを表示する権限がありません"),
+		).toBeInTheDocument();
+		expect(container.querySelector("input")).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "保存" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "利用を停止" })).not.toBeInTheDocument();
+	});
 });

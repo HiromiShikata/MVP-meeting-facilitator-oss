@@ -609,6 +609,119 @@ describe("bot runner", () => {
 		expect(calls.some((call) => call.url.endsWith("/recording"))).toBe(false);
 	});
 
+	it("uploads recording when an external grant remains in the consent log", async () => {
+		const workDir = await mkdtemp(join(tmpdir(), "facilitator-runner-consent-grant-"));
+		await writeFile(join(workDir, "meet-recording.mp4"), "recording");
+		await writeFile(join(workDir, "ffmpeg"), "#!/bin/sh\nexit 0\n");
+		await writeFile(join(workDir, "ffprobe"), "#!/bin/sh\nprintf '1\\n'\n");
+		await chmod(join(workDir, "ffmpeg"), 0o755);
+		await chmod(join(workDir, "ffprobe"), 0o755);
+		const consentBot = join(workDir, "consent-bot.mjs");
+		await writeFile(
+			consentBot,
+			`import { writeFile } from "node:fs/promises";
+const path = process.argv[2];
+await writeFile(path, JSON.stringify({ question: "recording-and-transcription", state: { phase: "granted" }, participant: "external" }));
+await new Promise((resolve) => setTimeout(resolve, 1200));
+`,
+		);
+		const calls: { url: string; init?: RequestInit }[] = [];
+		const fetchImpl = async (url: string, init?: RequestInit) => {
+			calls.push({ url, init });
+			if (url.endsWith("/launch"))
+				return new Response(
+					JSON.stringify({
+						meetUrl: "https://meet.google.com/test",
+						account: "configured-bot",
+						hardStopAt: "2026-12-25T21:24:50Z",
+						voiceAgenda: "",
+						facilitatorConfig: {},
+					}),
+				);
+			if (url.endsWith("/recording/uploads"))
+				return new Response(
+					JSON.stringify({ uploadId: "upload-grant", partSizeBytes: 100, partCount: 1 }),
+					{ status: 201 },
+				);
+			return new Response(JSON.stringify({ partNumber: 1, etag: "etag-grant" }));
+		};
+		const originalPath = process.env.PATH ?? "";
+		process.env.PATH = `${workDir}:${originalPath}`;
+		try {
+			await runMeeting({
+				baseUrl: "http://localhost:8787",
+				token: "token",
+				meetingId: "meeting-consent-grant-timeline",
+				botCommand: ["node", consentBot, join(workDir, "voice-consent.jsonl")],
+				workDir,
+				costLimitUsd: 1,
+				fetchImpl,
+			});
+		} finally {
+			process.env.PATH = originalPath;
+		}
+		expect(calls.some((call) => call.url.endsWith("/recording/uploads"))).toBe(true);
+		expect(calls.some((call) => call.url.endsWith("/complete"))).toBe(true);
+	});
+
+	it.each([
+		{ question: "recording-and-transcription", status: "recordingAndTranscribing" },
+		{ question: "transcription", status: "transcribing" },
+	] as const)(
+		"withdrawal after an earlier consent poll prevents recording and final active status: $question",
+		async ({ question, status }) => {
+			const workDir = await mkdtemp(join(tmpdir(), "facilitator-runner-consent-withdrawal-"));
+			await writeFile(join(workDir, "meet-recording.mp4"), "recording");
+			const consentBot = join(workDir, "consent-bot.mjs");
+			await writeFile(
+				consentBot,
+				`import { appendFile, writeFile } from "node:fs/promises";
+const path = process.argv[2];
+await writeFile(path, JSON.stringify({ question: "${question}", state: { phase: "granted" }, participant: "external" }));
+await new Promise((resolve) => setTimeout(resolve, 1200));
+await appendFile(path, "\\n" + JSON.stringify({ question: "${question}", state: { phase: "refused" }, participant: "unidentified" }));
+await new Promise((resolve) => setTimeout(resolve, 1200));
+`,
+			);
+			const statuses: string[] = [];
+			const calls: string[] = [];
+			const fetchImpl = async (url: string, init?: RequestInit) => {
+				calls.push(url);
+				if (url.endsWith("/launch"))
+					return new Response(
+						JSON.stringify({
+							meetUrl: "https://meet.google.com/test",
+							account: "configured-bot",
+							hardStopAt: "2026-12-25T21:24:50Z",
+							voiceAgenda: "",
+							facilitatorConfig: {},
+						}),
+					);
+				if (url.endsWith("/recording/uploads"))
+					return new Response(
+						JSON.stringify({ uploadId: "upload-withdrawal", partSizeBytes: 100 }),
+						{ status: 201 },
+					);
+				if (url.includes("/parts/"))
+					return new Response(JSON.stringify({ partNumber: 1, etag: "etag-withdrawal" }));
+				if (url.endsWith("/status")) statuses.push(JSON.parse(String(init?.body)).status);
+				return new Response("{}", { status: 200 });
+			};
+			await runMeeting({
+				baseUrl: "http://localhost:8787",
+				token: "token",
+				meetingId: `meeting-consent-withdrawal-${question}`,
+				botCommand: ["node", consentBot, join(workDir, "voice-consent.jsonl")],
+				workDir,
+				costLimitUsd: 1,
+				fetchImpl,
+			});
+			expect(statuses).toContain(status);
+			expect.soft(statuses.at(-1)).not.toBe(status);
+			expect.soft(calls.some((url) => url.endsWith("/recording/uploads"))).toBe(false);
+		},
+	);
+
 	it.each([
 		{
 			name: "asking shows askingConsent",

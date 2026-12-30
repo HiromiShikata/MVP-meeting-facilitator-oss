@@ -97,6 +97,7 @@ label {
 .ui-checkbox {
 	width: 16px;
 	height: 16px;
+	padding: 0;
 	border: 1px solid #999;
 	background: #fff;
 	display: inline-grid;

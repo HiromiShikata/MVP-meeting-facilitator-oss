@@ -40,10 +40,16 @@ const phase = async (path) => {
 		.filter(Boolean);
 	const latest = rows.at(-1);
 	if (!latest?.state?.phase) return null;
+	const questionRows = rows.filter((row) => row.question === latest.question);
 	if (latest.state.phase === "asking") return "askingConsent";
-	if (latest.state.phase !== "granted") return null;
-	if (latest.participant !== undefined && latest.participant !== "external")
+	if (
+		questionRows.some((row) =>
+			["refused", "stop"].includes(row.state?.phase ?? ""),
+		)
+	)
 		return null;
+	if (latest.state.phase !== "granted") return null;
+	if (latest.participant !== "external") return null;
 	return latest.question === "recording-and-transcription"
 		? "recordingAndTranscribing"
 		: "transcribing";

@@ -14,6 +14,11 @@ describe("HeaderBar contract", () => {
 		);
 		const product = screen.getByText("Facilitator", { exact: true });
 		expect(product).toBeInTheDocument();
+		const header = screen.getByRole("banner");
+		const directProductBrand = Array.from(header.children).find(
+			(child) => child.tagName === "STRONG",
+		);
+		expect(directProductBrand?.textContent).toBe("Facilitator");
 		expect(
 			product.closest(
 				"button, [role=button], [class*=rounded], [class*=border]",

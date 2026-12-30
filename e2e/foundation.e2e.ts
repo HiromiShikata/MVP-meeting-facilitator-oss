@@ -57,7 +57,7 @@ test("covers every foundation screen and mobile navigation", async ({
 	await login(page);
 	await expect(page).toHaveURL(/\/kakuu\/meetings\?q=&status=&organization=/);
 	await expect(
-		page.getByText("架空商事株式会社", { exact: true }),
+		page.getByRole("banner").getByText("架空商事株式会社", { exact: true }),
 	).toBeVisible();
 	await openMobileNavigation(page);
 	await page.getByRole("link", { name: "組織", exact: true }).click();

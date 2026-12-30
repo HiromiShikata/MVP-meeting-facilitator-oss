@@ -801,6 +801,7 @@ describe("bot runner", () => {
 						JSON.stringify({
 							question: "recording-and-transcription",
 							state: { phase: "granted" },
+							participant: "external",
 						}),
 					);
 					return { exitCode: 0 };

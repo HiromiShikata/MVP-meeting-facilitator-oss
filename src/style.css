@@ -716,10 +716,12 @@ label {
 		min-width: 0;
 	}
 	.header-bar strong {
-		flex: 0 0 auto;
-		white-space: nowrap;
-		overflow: visible;
-		text-overflow: clip;
+		flex: 0 1 auto;
+		min-width: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		font-size: 18px;
 	}
 	.header-bar .account-menu {
@@ -734,10 +736,13 @@ label {
 	.header-bar span {
 		display: inline;
 	}
-	.tenant-name {
+	.header-bar > .tenant-name {
 		flex: 0 1 auto;
 		min-width: 0;
-		overflow: visible;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	table {
 		width: 100%;

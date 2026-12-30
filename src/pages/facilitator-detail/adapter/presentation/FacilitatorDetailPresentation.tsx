@@ -384,7 +384,7 @@ export default function FacilitatorDetailPresentation({
 				<section className="facilitator-detail-form">
 					<label>
 						入る会議の条件
-						<input
+						<textarea
 							aria-label="入る会議の条件"
 							className="progression-input"
 							value={meetingSettingDisplay.joinCondition}
@@ -402,7 +402,7 @@ export default function FacilitatorDetailPresentation({
 					</label>
 					<label>
 						入る時刻
-						<input
+						<textarea
 							aria-label="入る時刻"
 							className="progression-input"
 							value={meetingSettingDisplay.joinTiming}
@@ -420,7 +420,7 @@ export default function FacilitatorDetailPresentation({
 					</label>
 					<label>
 						同意の基準
-						<input
+						<textarea
 							aria-label="同意の基準"
 							className="progression-input"
 							value={meetingSettingDisplay.consentCriterion}

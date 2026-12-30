@@ -15,6 +15,7 @@ export default function TenantDetailForm({
 }) {
 	return (
 		<form
+			className="tenant-detail-form"
 			onSubmit={(event) => {
 				event.preventDefault();
 				const form = new FormData(event.currentTarget);
@@ -26,16 +27,15 @@ export default function TenantDetailForm({
 				);
 			}}
 		>
-			<div>{companyName}</div>
-			<label style={{ display: "grid" }}>
+			<label>
 				会社名
 				<input name="companyName" defaultValue={companyName} />
 			</label>
-			<label style={{ display: "grid" }}>
+			<label>
 				英字名
 				<input name="slug" defaultValue={slug} />
 			</label>
-			<label htmlFor="owner-user-id" style={{ display: "grid" }}>
+			<label htmlFor="owner-user-id">
 				Owner
 				{owners.length ? (
 					<select

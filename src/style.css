@@ -133,6 +133,7 @@ label {
 	position: fixed;
 	inset: 0;
 	background: #0004;
+	z-index: 100;
 }
 .ui-dialog {
 	position: fixed;

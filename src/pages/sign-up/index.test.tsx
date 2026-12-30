@@ -280,101 +280,85 @@ afterEach(() => {
 });
 
 describe("SignUpPage account step", () => {
-	it("blocks the mail request and says why for each invalid field", async () => {
-		const rows: Array<{
-			label: string;
-			values: Partial<typeof ACCOUNT>;
-			message: string;
-		}> = [
-			{
-				label: "empty company",
-				values: { companyName: "" },
-				message: FIELDS_EMPTY_ERROR,
-			},
-			{
-				label: "empty name",
-				values: { name: "" },
-				message: FIELDS_EMPTY_ERROR,
-			},
-			{
-				label: "short password",
-				values: { password: "Pw-7319" },
-				message: PASSWORD_ERROR,
-			},
-			{
-				label: "slug one character",
-				values: { slug: "a" },
-				message: SLUG_ERROR,
-			},
-			{
-				label: "slug underscore",
-				values: { slug: "sample_corp" },
-				message: SLUG_ERROR,
-			},
-			{
-				label: "slug uppercase",
-				values: { slug: "Sample-Corp" },
-				message: SLUG_ERROR,
-			},
-			{
-				label: "slug leading hyphen",
-				values: { slug: "-sample" },
-				message: SLUG_ERROR,
-			},
-			{
-				label: "slug trailing hyphen",
-				values: { slug: "sample-" },
-				message: SLUG_ERROR,
-			},
-			{
-				label: "slug 33 characters",
-				values: { slug: "a".repeat(33) },
-				message: SLUG_ERROR,
-			},
-			{
-				label: "address without at sign",
-				values: { email: "buyer.example.com" },
-				message: EMAIL_FORMAT_ERROR,
-			},
-			{
-				label: "address without domain",
-				values: { email: "buyer@" },
-				message: EMAIL_FORMAT_ERROR,
-			},
-		];
-		const results: Array<{
-			label: string;
-			alert: string | null;
-			mailRequests: number;
-			path: string;
-		}> = [];
-		for (const row of rows) {
-			calls = [];
-			const { unmount } = render(<SignUpHost />);
-			typeAccount(row.values);
+	// One row per test: a timed-out row would otherwise leave its render mounted
+	// and fail the rows that follow it.
+	const invalidAccountRows: Array<{
+		label: string;
+		values: Partial<typeof ACCOUNT>;
+		message: string;
+	}> = [
+		{
+			label: "empty company",
+			values: { companyName: "" },
+			message: FIELDS_EMPTY_ERROR,
+		},
+		{
+			label: "empty name",
+			values: { name: "" },
+			message: FIELDS_EMPTY_ERROR,
+		},
+		{
+			label: "short password",
+			values: { password: "Pw-7319" },
+			message: PASSWORD_ERROR,
+		},
+		{
+			label: "slug one character",
+			values: { slug: "a" },
+			message: SLUG_ERROR,
+		},
+		{
+			label: "slug underscore",
+			values: { slug: "sample_corp" },
+			message: SLUG_ERROR,
+		},
+		{
+			label: "slug uppercase",
+			values: { slug: "Sample-Corp" },
+			message: SLUG_ERROR,
+		},
+		{
+			label: "slug leading hyphen",
+			values: { slug: "-sample" },
+			message: SLUG_ERROR,
+		},
+		{
+			label: "slug trailing hyphen",
+			values: { slug: "sample-" },
+			message: SLUG_ERROR,
+		},
+		{
+			label: "slug 33 characters",
+			values: { slug: "a".repeat(33) },
+			message: SLUG_ERROR,
+		},
+		{
+			label: "address without at sign",
+			values: { email: "buyer.example.com" },
+			message: EMAIL_FORMAT_ERROR,
+		},
+		{
+			label: "address without domain",
+			values: { email: "buyer@" },
+			message: EMAIL_FORMAT_ERROR,
+		},
+	];
+
+	it.each(invalidAccountRows)(
+		"blocks the mail request and says why: $label",
+		async ({ values, message }) => {
+			render(<SignUpHost />);
+			typeAccount(values);
 			submitAccount();
 			const alert = await screen
 				.findByRole("alert")
 				.then((element) => element.textContent)
 				.catch(() => null);
-			results.push({
-				label: row.label,
-				alert,
-				mailRequests: requestCount("POST /sign-up/email"),
-				path: window.location.pathname,
-			});
-			unmount();
-			window.history.replaceState(null, "", "/signup");
-		}
-		expect(results).toEqual(
-			rows.map((row) => ({
-				label: row.label,
-				alert: row.message,
-				mailRequests: 0,
-				path: "/signup",
-			})),
-		);
-	});
+			expect(alert).toBe(message);
+			expect(requestCount("POST /sign-up/email")).toBe(0);
+			expect(window.location.pathname).toBe("/signup");
+		},
+	);
 
 	it("accepts valid slugs at the rule edges and sends one mail request", async () => {
 		const slugs = ["ab", "a".repeat(32)];

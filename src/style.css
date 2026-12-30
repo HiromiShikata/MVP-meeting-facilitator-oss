@@ -403,9 +403,6 @@ label {
 	border-bottom: 3px solid #1b2a41;
 	font-weight: 700;
 }
-.detail-tabs button[aria-label="同意"]::before {
-	content: "同意";
-}
 .meeting-detail video {
 	width: min(100%, 760px);
 	display: block;
@@ -927,14 +924,19 @@ label {
 		width: min(100%, 320px);
 	}
 	.transcript-row {
-		display: block;
+		display: grid;
+		grid-template-columns: max-content max-content;
 		font-size: 16px;
 		min-width: 0;
 		overflow-wrap: anywhere;
+		column-gap: 12px;
+		row-gap: 8px;
 	}
 	.transcript-row > * {
-		display: block;
 		min-width: 0;
+	}
+	.transcript-row > span:last-child {
+		grid-column: 1 / -1;
 	}
 	.meeting-detail {
 		margin: -16px;
@@ -950,6 +952,9 @@ label {
 	}
 	.meeting-detail .detail-tabs {
 		padding: 0 16px;
+	}
+	.facilitator-detail-form .progression-input {
+		max-width: 100%;
 	}
 }
 

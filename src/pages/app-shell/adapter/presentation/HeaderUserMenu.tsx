@@ -20,7 +20,7 @@ export default function HeaderUserMenu({
 			<button
 				className="account-trigger"
 				style={{ backgroundColor: "#1b2a41", color: "#fff" }}
-				aria-label={compact ? userName : "ユーザー"}
+				aria-label="ユーザー"
 				type="button"
 				onKeyDown={(event) => {
 					if (event.key === "Escape") setOpen(false);

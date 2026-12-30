@@ -55,7 +55,10 @@ const contractOf = (
 
 type StripeCall = { name: string; input: unknown };
 
-const fakeStripe = (failCancel = false) => {
+const fakeStripe = (
+	failCancel = false,
+	beforeCancelReturns?: () => Promise<void>,
+) => {
 	const calls: StripeCall[] = [];
 	const sessions = new Map<string, "open" | "complete" | "expired">();
 	const gateway: StripeGateway = {
@@ -76,6 +79,7 @@ const fakeStripe = (failCancel = false) => {
 		async setSubscriptionCancelAtPeriodEnd(input) {
 			calls.push({ name: "setSubscriptionCancelAtPeriodEnd", input });
 			if (failCancel) throw new Error("stripeRequestFailed:500");
+			await beforeCancelReturns?.();
 		},
 		async cancelSubscription(input) {
 			calls.push({ name: "cancelSubscription", input });
@@ -91,14 +95,22 @@ const fakeStripe = (failCancel = false) => {
 
 const setup = (
 	contracts: TenantContract[],
-	options: { agreed?: boolean; permitted?: boolean; failCancel?: boolean } = {},
+	options: {
+		agreed?: boolean;
+		permitted?: boolean;
+		failCancel?: boolean;
+		beforeCancelReturns?: () => Promise<void>;
+	} = {},
 ) => {
 	const contractRepository = new InMemoryTenantContractRepository(contracts);
 	const checkoutRepository = new InMemoryTenantCheckoutSessionRepository();
 	const paymentRepository = new InMemoryTenantPaymentRepository();
 	const usageRepository = new InMemoryTenantUsageRepository();
 	const eventRepository = new InMemoryTenantStripeEventRepository();
-	const { gateway, calls, sessions } = fakeStripe(options.failCancel);
+	const { gateway, calls, sessions } = fakeStripe(
+		options.failCancel,
+		options.beforeCancelReturns,
+	);
 	const mails: { to: string; subject: string; text: string }[] = [];
 	const operatorStates = new InMemoryOperatorErrorStateRepository();
 	let counter = 0;
@@ -385,6 +397,56 @@ describe("POST /billing/checkout", () => {
 });
 
 describe("POST /billing/cancel and /billing/cancel/withdraw", () => {
+	it.each([
+		{
+			path: "/billing/cancel",
+			contract: contractOf("tenant-a", "active"),
+		},
+		{
+			path: "/billing/cancel/withdraw",
+			contract: contractOf("tenant-a", "cancelScheduled", {
+				cancelRequestedAtIso: "2026-01-10T00:00:00.000Z",
+			}),
+		},
+	])(
+		"keeps a webhook deletion when $path saves after the webhook",
+		async ({ path, contract }) => {
+			let app: Hono;
+			const setupResult = setup([contract], {
+				beforeCancelReturns: async () => {
+					expect(
+						await deliver(
+							app,
+							subscriptionEvent(
+								`evt_interleaving_${path}`,
+								"customer.subscription.deleted",
+								nowSeconds,
+								"sub_tenant-a",
+								"tenant-a",
+							),
+						),
+					).toBe(200);
+				},
+			});
+			app = setupResult.app;
+
+			expect(
+				(
+					await app.request(
+						path,
+						authed("tenant-a", { method: "POST" }),
+					)
+				).status,
+			).toBe(200);
+			expect(
+				await setupResult.contractRepository.findByTenantId("tenant-a"),
+			).toMatchObject({
+				status: "ended",
+				deletionScheduledAtIso: "2026-05-30T00:00:00.000Z",
+			});
+		},
+	);
+
 	it("moves an active contract to cancelScheduled once and keeps it there on a repeat", async () => {
 		const { app, contractRepository, calls } = setup([
 			contractOf("tenant-a", "active"),

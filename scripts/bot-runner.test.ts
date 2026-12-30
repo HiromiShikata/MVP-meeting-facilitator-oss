@@ -647,6 +647,12 @@ describe("bot runner", () => {
 			expectedStatus: null,
 		},
 		{
+			name: "a recording grant without a participant starts nothing",
+			question: "recording-and-transcription",
+			rows: [{ phase: "granted" }],
+			expectedStatus: null,
+		},
+		{
 			name: "a refusal before an external recording grant prevents starting",
 			question: "recording-and-transcription",
 			rows: [

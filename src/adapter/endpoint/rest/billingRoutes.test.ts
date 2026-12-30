@@ -431,12 +431,8 @@ describe("POST /billing/cancel and /billing/cancel/withdraw", () => {
 			app = setupResult.app;
 
 			expect(
-				(
-					await app.request(
-						path,
-						authed("tenant-a", { method: "POST" }),
-					)
-				).status,
+				(await app.request(path, authed("tenant-a", { method: "POST" })))
+					.status,
 			).toBe(200);
 			expect(
 				await setupResult.contractRepository.findByTenantId("tenant-a"),

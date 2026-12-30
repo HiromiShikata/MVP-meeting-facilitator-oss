@@ -202,13 +202,13 @@ export class InMemoryMeetingRepository implements MeetingRepository {
 		const meeting = this.rows.get(meetingId);
 		if (
 			!meeting ||
-			(![
+			meeting.status === status ||
+			![
 				"waitingAdmission",
 				"askingConsent",
 				"recordingAndTranscribing",
 				"transcribing",
-			].includes(meeting.status) &&
-				meeting.status !== status)
+			].includes(meeting.status)
 		)
 			return "leftUnchanged" as const;
 		meeting.status = status;

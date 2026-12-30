@@ -76,7 +76,7 @@ export class D1MeetingRepository implements MeetingRepository {
 	async saveLiveStatus(meetingId: string, status: Meeting["status"]) {
 		const result = (await this.db
 			.prepare(
-				"UPDATE meetings SET status = ? WHERE id = ? AND (status IN ('waitingAdmission','askingConsent','recordingAndTranscribing','transcribing') OR status = ?)",
+				"UPDATE meetings SET status = ? WHERE id = ? AND status IN ('waitingAdmission','askingConsent','recordingAndTranscribing','transcribing') AND status <> ?",
 			)
 			.bind(status, meetingId, status)
 			.run()) as { meta: { changes: number } };

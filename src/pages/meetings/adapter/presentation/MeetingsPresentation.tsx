@@ -134,7 +134,7 @@ export default function MeetingsPresentation({
 										{row.thumbnailUrl ? (
 											<img src={row.thumbnailUrl} alt="録画サムネイル" />
 										) : (
-											"—"
+											""
 										)}
 									</td>
 									<td>{range(row)}</td>
@@ -159,7 +159,7 @@ export default function MeetingsPresentation({
 								{row.thumbnailUrl ? (
 									<img src={row.thumbnailUrl} alt="録画サムネイル" />
 								) : (
-									<span>録画なし</span>
+									<span />
 								)}
 								<span>{range(row)}</span>
 								<a href={`/${tenantSlug}/meetings/${row.id}/minutes`}>

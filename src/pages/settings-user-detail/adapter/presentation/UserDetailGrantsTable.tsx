@@ -30,40 +30,47 @@ export default function UserDetailGrantsTable({
 					</tr>
 				</thead>
 				<tbody>
-					{grants.map((grant, index) => (
-						<tr key={`${grant.roleName}-${index}`}>
-							<td data-label="ロール">{grant.roleName}</td>
-							<td aria-label={grant.organizationName} data-label="見られる組織">
-								{grant.organizationName.split(" / ").map((name, position) => (
-									<span key={name}>
-										{position > 0 ? " / " : ""}
-										<span>{name}</span>
-									</span>
-								))}
-							</td>
-							<td data-label="配下を含む">
-								{!(
-									hideSuperAdminIncludeChildren &&
-									grant.roleName === "SuperAdmin"
-								) && (
-									<input
-										type="checkbox"
-										aria-label="配下を含む"
-										{...(onIncludeChildrenChange
-											? {
-													checked: grant.includeChildren,
-													onChange: (event) =>
-														onIncludeChildrenChange(
-															index,
-															event.target.checked,
-														),
-												}
-											: { defaultChecked: grant.includeChildren })}
-									/>
-								)}
-							</td>
-						</tr>
-					))}
+					{[...grants]
+						.sort((a) => (a.roleName === "SuperAdmin" ? -1 : 0))
+						.map((grant, index) => (
+							<tr key={`${grant.roleName}-${index}`}>
+								<td data-label="ロール">{grant.roleName}</td>
+								<td
+									aria-label={grant.organizationName}
+									data-label="見られる組織"
+								>
+									{grant.organizationName.split(" / ").map((name, position) => (
+										<span key={name}>
+											{position > 0 ? " / " : ""}
+											<span>{name}</span>
+										</span>
+									))}
+								</td>
+								<td data-label="配下を含む">
+									{!(
+										hideSuperAdminIncludeChildren &&
+										grant.roleName === "SuperAdmin"
+									) ? (
+										<input
+											type="checkbox"
+											aria-label="配下を含む"
+											{...(onIncludeChildrenChange
+												? {
+														checked: grant.includeChildren,
+														onChange: (event) =>
+															onIncludeChildrenChange(
+																index,
+																event.target.checked,
+															),
+													}
+												: { defaultChecked: grant.includeChildren })}
+										/>
+									) : (
+										"—"
+									)}
+								</td>
+							</tr>
+						))}
 				</tbody>
 			</Table>
 			<Button type="button" onClick={onAdd}>

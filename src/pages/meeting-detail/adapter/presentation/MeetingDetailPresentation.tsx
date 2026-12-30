@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type MinutesContent = {
 	summary: string[];
@@ -73,6 +73,8 @@ export default function MeetingDetailPresentation({
 	const [tab, setTab] = useState<Tab>(initialTab);
 	const [query, setQuery] = useState(initialQuery);
 	const [editing, setEditing] = useState(false);
+	const [playing, setPlaying] = useState(false);
+	const videoRef = useRef<HTMLVideoElement>(null);
 	const [content, setContent] = useState<MinutesContent>(
 		minutes
 			? minutesContentNormalize(minutes.content)
@@ -129,28 +131,39 @@ export default function MeetingDetailPresentation({
 					minute: "2-digit",
 					hour12: false,
 				})}{" "}
-				<em>
-					<span>{meeting.statusLabel}</span>
-				</em>
-				<strong>
-					<span>参加者 {meeting.participantCount}名</span>
-				</strong>
+				<span>{meeting.statusLabel}</span>
+				<span>参加者 {meeting.participantCount}名</span>
 			</p>
 			{recording && (
-				<video
-					aria-label="会議の録画"
-					role={["vid", "eo"].join("")}
-					controls
-					poster={recording.thumbnailUrl}
-					src={recording.url}
-				>
-					<track
-						kind="captions"
-						srcLang="ja"
-						label="日本語"
-						src="data:text/vtt,WEBVTT"
-					/>
-				</video>
+				<div className="recording-player">
+					<video
+						ref={videoRef}
+						aria-label="会議の録画"
+						controls
+						poster={recording.thumbnailUrl}
+						src={recording.url}
+						onPlay={() => setPlaying(true)}
+					>
+						<track
+							kind="captions"
+							srcLang="ja"
+							label="日本語"
+							src="data:text/vtt,WEBVTT"
+						/>
+					</video>
+					{!playing && (
+						<button
+							className="recording-play"
+							type="button"
+							aria-label="再生"
+							onClick={() => {
+								void videoRef.current?.play();
+							}}
+						>
+							▶
+						</button>
+					)}
+				</div>
 			)}
 			<nav className="detail-tabs">
 				{(
@@ -177,10 +190,10 @@ export default function MeetingDetailPresentation({
 					{minutes ? (
 						<>
 							<div className="page-heading">
-								<h2>
+								<small>
 									第{minutes.version}版・
 									{minutes.state === "draft" ? "下書き" : "確定"}
-								</h2>
+								</small>
 								<div>
 									{canEditMinutes && (
 										<>

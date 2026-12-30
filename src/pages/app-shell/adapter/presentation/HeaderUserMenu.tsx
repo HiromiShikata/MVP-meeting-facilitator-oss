@@ -1,28 +1,31 @@
 import { useState } from "react";
 export default function HeaderUserMenu({
 	userName,
+	compact = false,
 	onAccount,
 	onLogout,
 }: {
 	userName: string;
+	compact?: boolean;
 	onAccount: () => void;
 	onLogout: () => void;
 }) {
 	const [open, setOpen] = useState(false);
 	return (
-		<div className="account-menu" style={{ marginLeft: "auto" }}>
-			<span>{userName}</span>
+		<div
+			className={`account-menu${compact ? " account-menu-compact" : ""}`}
+			style={{ marginLeft: "auto" }}
+		>
 			<button
 				className="account-trigger"
-				style={{ backgroundColor: "#1b2a41", color: "#fff" }}
+				aria-label={compact ? userName : userName}
 				type="button"
-				aria-label="ユーザー"
 				onKeyDown={(event) => {
 					if (event.key === "Escape") setOpen(false);
 				}}
 				onClick={() => setOpen(!open)}
 			>
-				▼
+				{compact ? "◉" : `${userName} ▼`}
 			</button>
 			{open && (
 				<div role="menu" className="ui-menu">

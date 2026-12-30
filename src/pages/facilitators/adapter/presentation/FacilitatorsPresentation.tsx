@@ -45,8 +45,8 @@ export default function FacilitatorsPresentation({
 	};
 	return (
 		<main>
+			<h1>ファシリテーター</h1>
 			<div className="page-heading facilitator-list-heading">
-				<h1>ファシリテーター</h1>
 				<button type="button" onClick={() => setOpen(true)}>
 					＋ ファシリテーターを追加
 				</button>
@@ -60,7 +60,6 @@ export default function FacilitatorsPresentation({
 								<th>名前</th>
 								<th>用途</th>
 								<th>招待用アドレス</th>
-								<th>入った会議</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -80,7 +79,6 @@ export default function FacilitatorsPresentation({
 									</td>
 									<td>{row.purpose}</td>
 									<td>{row.inviteEmail}</td>
-									<td>{row.joinedMeetingCount}</td>
 								</tr>
 							))}
 						</tbody>
@@ -106,7 +104,6 @@ export default function FacilitatorsPresentation({
 						)}
 						<span>{row.purpose}</span>
 						<span>{row.inviteEmail}</span>
-						<span>入った会議 {row.joinedMeetingCount}</span>
 					</article>
 				))}
 			</div>

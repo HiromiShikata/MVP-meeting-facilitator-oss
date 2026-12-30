@@ -4,10 +4,10 @@ export default function RoleUserList({
 	users: { id: string; name: string }[];
 }) {
 	return (
-		<ul>
+		<div className="role-user-list">
 			{users.map((user) => (
 				<li key={user.id}>{user.name}</li>
 			))}
-		</ul>
+		</div>
 	);
 }

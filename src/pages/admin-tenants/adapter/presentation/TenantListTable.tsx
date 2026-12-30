@@ -18,7 +18,15 @@ export default function TenantListTable({
 				{tenants.map((tenant) => (
 					<tr key={tenant.slug}>
 						<td data-label="会社名">
-							<span>{tenant.companyName}</span>
+							<a
+								href={`/admin/tenants/${tenant.slug}`}
+								onClick={(event) => {
+									event.preventDefault();
+									onSelect(tenant.slug);
+								}}
+							>
+								{tenant.companyName}
+							</a>
 						</td>
 						<td data-label="英字名">
 							<a

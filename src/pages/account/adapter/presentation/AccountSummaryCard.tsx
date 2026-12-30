@@ -1,4 +1,3 @@
-import { Card } from "../../../../components/ui";
 import { useState } from "react";
 export type AccountSummaryCardProps = {
 	name: string;
@@ -24,9 +23,7 @@ export default function AccountSummaryCard({
 	const [accountName, setAccountName] = useState(name);
 	const [accountEmail, setAccountEmail] = useState(email);
 	return (
-		<Card>
-			<h2>{name}</h2>
-			<p>{email}</p>
+		<section className="account-form">
 			<label
 				className="ui-label"
 				htmlFor="account-name"
@@ -97,6 +94,6 @@ export default function AccountSummaryCard({
 					ログアウト
 				</button>
 			</div>
-		</Card>
+		</section>
 	);
 }

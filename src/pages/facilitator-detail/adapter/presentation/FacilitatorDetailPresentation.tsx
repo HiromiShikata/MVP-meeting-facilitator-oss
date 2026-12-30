@@ -261,14 +261,6 @@ export default function FacilitatorDetailPresentation({
 			{active === "lines" && (
 				<section>
 					<table className="facilitator-lines-table">
-						<thead>
-							<tr>
-								<th>場面</th>
-								<th>文</th>
-								<th>読みの指定</th>
-								<th>試聴</th>
-							</tr>
-						</thead>
 						<tbody>
 							{facilitator.lines.map((line) => (
 								<tr key={line.sceneKey}>
@@ -308,9 +300,10 @@ export default function FacilitatorDetailPresentation({
 										>
 											<button
 												type="button"
+												aria-label="試聴"
 												onClick={() => void preview(line.sceneKey)}
 											>
-												▶ 試聴
+												▶
 											</button>
 											{error && line === facilitator.lines[0] && (
 												<Alert

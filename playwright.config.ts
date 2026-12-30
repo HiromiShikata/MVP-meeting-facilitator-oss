@@ -1,5 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,6 +34,8 @@ const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${port}`;
 process.env.E2E_BASE_URL = baseURL;
 const persistDir = mkdtempSync(join(tmpdir(), "facilitator-mvp-e2e-"));
 process.env.E2E_PERSIST_DIR = persistDir;
+const secretEncryptionKey = randomBytes(32).toString("base64url");
+const codeHashKey = randomBytes(32).toString("base64url");
 
 export default defineConfig({
 	testDir: "./e2e",
@@ -42,7 +45,7 @@ export default defineConfig({
 	globalSetup: "./e2e/global-setup.ts",
 	use: { baseURL, headless: true, viewport: { width: 390, height: 844 } },
 	webServer: {
-		command: `npm run web:build && wrangler dev --local --enable-containers=false --persist-to ${persistDir} --var BOT_API_TOKEN:test-bot-token --var MEETING_BOT_ADDRESS:meeting@kakuu.example --var MEETING_BOT_ACCOUNT:kakuu-bot --port ${port}`,
+		command: `npm run web:build && wrangler dev --local --enable-containers=false --persist-to ${persistDir} --var BOT_API_TOKEN:test-bot-token --var MEETING_BOT_ADDRESS:meeting@kakuu.example --var MEETING_BOT_ACCOUNT:kakuu-bot --var SECRET_ENCRYPTION_KEY:${secretEncryptionKey} --var CODE_HASH_KEY:${codeHashKey} --var RESEND_API_KEY:re_e2e --var MAIL_FROM_ADDRESS:no-reply@example.com --var OPERATOR_EMAIL:operator@example.com --port ${port}`,
 		url: `${baseURL}/login`,
 		reuseExistingServer: false,
 		timeout: 120000,
@@ -57,6 +60,11 @@ export default defineConfig({
 			MEETING_BOT_ADDRESS: "meeting@kakuu.example",
 			MEETING_BOT_ACCOUNT: "kakuu-bot",
 			VOICE_COST_LIMIT_USD: "0.01",
+			SECRET_ENCRYPTION_KEY: secretEncryptionKey,
+			CODE_HASH_KEY: codeHashKey,
+			RESEND_API_KEY: "re_e2e",
+			MAIL_FROM_ADDRESS: "no-reply@example.com",
+			OPERATOR_EMAIL: "operator@example.com",
 		},
 	},
 });

@@ -43,6 +43,21 @@ async function openMobileNavigation(page: import("@playwright/test").Page) {
 	).toBeVisible();
 }
 
+async function assertHeaderForViewport(page: import("@playwright/test").Page) {
+	const header = page.getByRole("banner");
+	const isPhone = (await page.evaluate(() => window.innerWidth)) === 390;
+	if (isPhone) {
+		await expect(header.locator(".tenant-name")).toBeHidden();
+		await expect(header.locator(".account-menu > span")).toBeHidden();
+		await expect(
+			header.getByRole("button", { name: "ユーザー" }),
+		).toBeVisible();
+		return;
+	}
+	await expect(header.locator(".tenant-name")).toBeVisible();
+	await expect(header.locator(".account-menu > span")).toBeVisible();
+}
+
 test("covers every foundation screen and mobile navigation", async ({
 	page,
 	browser,
@@ -56,9 +71,7 @@ test("covers every foundation screen and mobile navigation", async ({
 
 	await login(page);
 	await expect(page).toHaveURL(/\/kakuu\/meetings\?q=&status=&organization=/);
-	await expect(
-		page.getByRole("banner").getByText("架空商事株式会社", { exact: true }),
-	).toBeVisible();
+	await assertHeaderForViewport(page);
 	await openMobileNavigation(page);
 	await page.getByRole("link", { name: "組織", exact: true }).click();
 	await expect(page).toHaveURL(/\/kakuu\/settings\/organizations$/);
@@ -161,9 +174,7 @@ test("covers every foundation screen and mobile navigation", async ({
 	await expect(
 		page.getByRole("heading", { name: "Owner", exact: true }),
 	).toBeVisible();
-	await expect(
-		page.getByRole("list").getByText("青山花子", { exact: true }),
-	).toBeVisible();
+	await expect(page.getByText("青山花子", { exact: true })).toBeVisible();
 	for (const label of [
 		"会議の記録を見る",
 		"議事録を直して確定する",
@@ -343,7 +354,9 @@ test("accepts an invitation link once", async ({ page, browser }) => {
 		.getByRole("button", { name: "ログイン", exact: true })
 		.click();
 	await expect(invitationPage).not.toHaveURL(/\/login$/);
-	await expect(invitationPage.getByRole("banner")).toContainText("白石美咲");
+	await expect(
+		invitationPage.getByRole("banner").locator(".account-menu > span"),
+	).toBeHidden();
 });
 
 test("SuperAdmin views tenant management with tenant creation controls", async ({
@@ -469,9 +482,7 @@ async function assertFoundationLayout(
 	navigateTo: (label: string) => Promise<void>,
 ) {
 	await expect(page).toHaveURL(/\/kakuu\/meetings/);
-	await expect(
-		page.getByRole("banner").getByText("架空商事株式会社", { exact: true }),
-	).toBeVisible();
+	await assertHeaderForViewport(page);
 	await assertNoHorizontalOverflow(page);
 	await navigateTo("ファシリテーター");
 	await expect(
@@ -637,7 +648,7 @@ test("keeps mobile header and drawer from overlapping page content", async ({
 	await login(page);
 	await expect(page.locator(".header-bar")).toBeVisible();
 	const headerItems = page.locator(
-		".header-bar > strong, .header-bar > .tenant-name",
+		".header-bar > .mobile-navigation-trigger, .header-bar > strong, .header-bar > .account-menu",
 	);
 	const before = await headerItems.evaluateAll((elements) =>
 		elements.map((element) => {
@@ -650,7 +661,9 @@ test("keeps mobile header and drawer from overlapping page content", async ({
 			};
 		}),
 	);
-	expect(before[0].right).toBeLessThanOrEqual(before[1].left);
+	for (let index = 1; index < before.length; index += 1) {
+		expect(before[index - 1].right).toBeLessThanOrEqual(before[index].left);
+	}
 	const content = page.locator(".page-content");
 	const contentTop = (await content.boundingBox())?.y;
 	await page.getByRole("button", { name: "メニュー" }).click();
@@ -761,7 +774,7 @@ test("does not render duplicate mobile labels in foundation lists", async ({
 				Number(Boolean(explicitLabel))
 			);
 		});
-		expect(duplicateLabelCount).toBe(1);
+		expect(duplicateLabelCount).toBe(0);
 	}
 });
 
@@ -866,7 +879,7 @@ test("keeps tenant owners and a single company heading", async ({ page }) => {
 	).toBeVisible();
 	await expect(
 		page.getByRole("main").getByText("架空商事株式会社", { exact: true }),
-	).toHaveCount(1);
+	).toHaveCount(0);
 	await expect(
 		page
 			.getByRole("main")
@@ -884,9 +897,9 @@ test("keeps mobile join text and header inside the viewport", async ({
 	await page.getByRole("tab", { name: "入る会議" }).click();
 	await expect(page.getByRole("tab", { name: "入る会議" })).toBeVisible();
 	const headerItems = page.locator(
-		".header-bar > strong, .header-bar > .tenant-name",
+		".header-bar > .mobile-navigation-trigger, .header-bar > strong, .header-bar > .account-menu",
 	);
-	await expect(headerItems).toHaveCount(2);
+	await expect(headerItems).toHaveCount(3);
 	const boxes = await headerItems.evaluateAll((elements) =>
 		elements.map((element) => {
 			const box = element.getBoundingClientRect();
@@ -917,10 +930,10 @@ test("removes extra frames and repeated account summary values", async ({
 	);
 	await expect(
 		page.getByRole("row").nth(1).getByRole("cell").first(),
-	).toHaveText("Owner");
+	).toHaveText("SuperAdmin");
 	await expect(
 		page.getByRole("row").nth(2).getByRole("cell").first(),
-	).toHaveText("SuperAdmin");
+	).toHaveText("Owner");
 	await page.getByRole("button", { name: "ユーザー", exact: true }).click();
 	await page.getByRole("menuitem", { name: "自分のアカウント" }).click();
 	await expect(page.getByRole("main").locator(":scope > .ui-card")).toHaveCount(

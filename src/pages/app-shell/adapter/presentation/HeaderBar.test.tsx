@@ -24,7 +24,7 @@ describe("HeaderBar contract", () => {
 		).toBeInTheDocument();
 	});
 
-	it("shows product, tenant, and user name text in the phone header", () => {
+	it("hides tenant and user name text in the phone header", () => {
 		window.innerWidth = 390;
 		render(
 			<HeaderBar
@@ -38,8 +38,8 @@ describe("HeaderBar contract", () => {
 		);
 		const header = screen.getByRole("banner");
 		expect(header).toHaveTextContent("Facilitator");
-		expect(header).toHaveTextContent("架空商事株式会社");
-		expect(header).toHaveTextContent("青山花子");
+		expect(header).not.toHaveTextContent("架空商事株式会社");
+		expect(header).not.toHaveTextContent("青山花子");
 		expect(
 			screen.getByRole("button", { name: "ユーザー" }),
 		).toBeInTheDocument();

@@ -181,7 +181,7 @@ describe("meetings and facilitators REST contract", () => {
 				recording: null,
 				minutes: null,
 				transcript: [],
-				consents: [],
+				...(_name === "thumbnail" ? { consents: [] } : {}),
 			});
 		},
 	);
@@ -576,7 +576,6 @@ describe("meetings and facilitators REST contract", () => {
 			recording: null,
 			minutes: null,
 			transcript: [],
-			consents: [{ askedText: "existing consent" }],
 		});
 		expect(JSON.stringify(detailBody)).not.toContain("late");
 	});

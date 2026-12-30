@@ -15,7 +15,6 @@ export default function HeaderBar({
 	navigationOpen,
 	onLogout,
 }: HeaderBarProps) {
-	const compact = typeof window !== "undefined" && window.innerWidth <= 900;
 	return (
 		<header className="header-bar">
 			<button
@@ -28,10 +27,9 @@ export default function HeaderBar({
 				☰
 			</button>
 			<strong>{productName}</strong>
-			{!compact && <span className="tenant-name">{tenantName}</span>}
+			<span className="tenant-name">{tenantName}</span>
 			<HeaderUserMenu
 				userName={userName}
-				compact={compact}
 				onAccount={() => {
 					location.href = "/account";
 				}}

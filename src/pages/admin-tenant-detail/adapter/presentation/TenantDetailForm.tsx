@@ -27,6 +27,7 @@ export default function TenantDetailForm({
 				);
 			}}
 		>
+			<div>{companyName}</div>
 			<label style={{ display: "grid" }}>
 				会社名
 				<input name="companyName" defaultValue={companyName} />

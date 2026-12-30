@@ -1,22 +1,20 @@
 import { useState } from "react";
 export default function HeaderUserMenu({
 	userName,
-	compact = false,
 	onAccount,
 	onLogout,
 }: {
 	userName: string;
-	compact?: boolean;
 	onAccount: () => void;
 	onLogout: () => void;
 }) {
 	const [open, setOpen] = useState(false);
 	return (
 		<div
-			className={`account-menu${compact ? " account-menu-compact" : ""}`}
+			className="account-menu"
 			style={{ marginLeft: "auto" }}
 		>
-			{!compact && <span>{userName}</span>}
+			<span>{userName}</span>
 			<button
 				className="account-trigger"
 				style={{ backgroundColor: "#1b2a41", color: "#fff" }}
@@ -27,7 +25,7 @@ export default function HeaderUserMenu({
 				}}
 				onClick={() => setOpen(!open)}
 			>
-				{compact ? "◉" : "▼"}
+				▼
 			</button>
 			{open && (
 				<div role="menu" className="ui-menu">

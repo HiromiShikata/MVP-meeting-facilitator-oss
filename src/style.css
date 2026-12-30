@@ -880,7 +880,10 @@ label {
 		border-bottom: 0;
 	}
 	.responsive-table td[data-label]::before {
-		content: none;
+		content: attr(data-label);
+		display: inline-block;
+		font-weight: 700;
+		margin-right: 8px;
 	}
 	.grants-table td[data-label="配下を含む"] {
 		align-items: center;
@@ -902,6 +905,7 @@ label {
 		gap: 12px;
 	}
 	.voice-preview-error {
+		display: block;
 		white-space: nowrap;
 		overflow-wrap: normal;
 	}

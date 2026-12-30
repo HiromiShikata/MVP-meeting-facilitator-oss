@@ -8,6 +8,7 @@ import {
 	mailSenderOverrideNames,
 	paidSignUpEnabledInProduction,
 	productionEnvironmentFindings,
+	readProductionEnvironment,
 	workerScriptNameOf,
 } from "./check-production-environment.mjs";
 import {
@@ -151,6 +152,66 @@ describe("mailSenderOverrideNames", () => {
 			expect(
 				mailSenderOverrideNames({ registeredNames, plainTextValues }),
 			).toEqual(expected);
+		},
+	);
+});
+
+const productionAccount = {
+	token: "test-token",
+	accountId: "test-account",
+	scriptName: "facilitator-mvp",
+};
+const fetchAnswering = (status: number, body: unknown) => async () =>
+	new Response(JSON.stringify(body), {
+		status,
+		headers: { "content-type": "application/json" },
+	});
+const workerNotDeployedBody = {
+	success: false,
+	result: null,
+	errors: [
+		{ code: 10007, message: "This Worker does not exist on your account." },
+	],
+};
+
+describe("readProductionEnvironment", () => {
+	it("reads a Worker that is not deployed yet as having no registered names", async () => {
+		const production = await readProductionEnvironment({
+			fetchFunction: fetchAnswering(404, workerNotDeployedBody),
+			...productionAccount,
+		});
+		expect(production).toEqual({ registeredNames: [], plainTextValues: {} });
+	});
+
+	it("reports every always-required value as missing for a Worker that is not deployed yet", async () => {
+		const production = await readProductionEnvironment({
+			fetchFunction: fetchAnswering(404, workerNotDeployedBody),
+			...productionAccount,
+		});
+		expect(productionEnvironmentFindings(production).missing).toEqual(allAlways);
+	});
+
+	it.each([
+		{
+			status: 404,
+			body: { success: false, result: null, errors: [{ code: 10000, message: "x" }] },
+		},
+		{
+			status: 403,
+			body: { success: false, result: null, errors: [{ code: 10000, message: "x" }] },
+		},
+		{ status: 500, body: { success: false, result: null, errors: [] } },
+	])(
+		"fails with the path and status $status when the body is not the not-deployed answer",
+		async ({ status, body }) => {
+			await expect(
+				readProductionEnvironment({
+					fetchFunction: fetchAnswering(status, body),
+					...productionAccount,
+				}),
+			).rejects.toThrow(
+				`Cloudflare API /accounts/test-account/workers/scripts/facilitator-mvp/secrets failed with status ${status}`,
+			);
 		},
 	);
 });

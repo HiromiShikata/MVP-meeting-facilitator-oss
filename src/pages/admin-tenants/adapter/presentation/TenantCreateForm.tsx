@@ -10,6 +10,7 @@ export default function TenantCreateForm({
 }) {
 	return (
 		<form
+			className="tenant-create-form"
 			onSubmit={(event) => {
 				event.preventDefault();
 				const data = new FormData(event.currentTarget);

@@ -16,6 +16,7 @@ export default function UserInviteDialog({
 }) {
 	return (
 		<form
+			className="user-invite-form"
 			onSubmit={(event) => {
 				event.preventDefault();
 				const data = new FormData(event.currentTarget);

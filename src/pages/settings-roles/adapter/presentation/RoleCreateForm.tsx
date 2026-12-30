@@ -5,6 +5,7 @@ export default function RoleCreateForm({
 }) {
 	return (
 		<form
+			className="role-create-form"
 			onSubmit={(event) => {
 				event.preventDefault();
 				onSubmit({

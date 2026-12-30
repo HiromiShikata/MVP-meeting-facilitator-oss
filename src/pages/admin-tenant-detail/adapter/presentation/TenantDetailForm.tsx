@@ -59,10 +59,12 @@ export default function TenantDetailForm({
 					/>
 				)}
 			</label>
-			<button type="submit">保存</button>
-			<button type="button" onClick={onStop}>
-				利用を停止
-			</button>
+			<div className="actions">
+				<button type="submit">保存</button>
+				<button type="button" onClick={onStop}>
+					利用を停止
+				</button>
+			</div>
 		</form>
 	);
 }

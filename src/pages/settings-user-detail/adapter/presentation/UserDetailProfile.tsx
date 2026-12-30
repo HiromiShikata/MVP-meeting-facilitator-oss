@@ -10,7 +10,7 @@ export default function UserDetailProfile({
 	organizationName,
 }: UserDetailProfileProps) {
 	return (
-		<div>
+		<div className="user-detail-profile">
 			<h2 className="user-detail-name" aria-label={name} />
 			<Label htmlFor="user-detail-email">
 				メール

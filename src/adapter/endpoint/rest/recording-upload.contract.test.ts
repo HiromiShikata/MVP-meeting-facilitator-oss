@@ -710,4 +710,44 @@ describe("multipart recording upload contract", () => {
 		expect(response.status).toBe(200);
 		expect(await records.findRecording(meetingId)).toBeNull();
 	});
+
+	it("rejects every multipart recording operation after a terminal status", async () => {
+		const meetingId = "meeting-terminal-upload";
+		const app = makeApp({ meetings: [recordingMeeting(meetingId)] });
+		const created = await createUpload(app, meetingId);
+		expect(created.status).toBe(201);
+		const upload = await json(created);
+		const status = await request(app, `/api/bot/meetings/${meetingId}/status`, {
+			method: "PUT",
+			headers: { ...botHeaders, "content-type": "application/json" },
+			body: JSON.stringify({ status: "stoppedAndDeleted" }),
+		});
+		expect(status.status).toBe(200);
+		const part = await request(
+			app,
+			`/api/bot/meetings/${meetingId}/recording/uploads/${upload.uploadId}/parts/1`,
+			streamedPartUpload(new Uint8Array([1])),
+		);
+		const complete = await request(
+			app,
+			`/api/bot/meetings/${meetingId}/recording/uploads/${upload.uploadId}/complete`,
+			{
+				method: "POST",
+				headers: { ...botHeaders, "content-type": "application/json" },
+				body: JSON.stringify({ parts: [{ partNumber: 1, etag: "etag-1" }] }),
+			},
+		);
+		const thumbnail = await request(
+			app,
+			`/api/bot/meetings/${meetingId}/thumbnail`,
+			{
+				method: "PUT",
+				headers: { ...botHeaders, "content-type": "image/jpeg" },
+				body: new Uint8Array([1]),
+			},
+		);
+		expect(part.status).toBe(409);
+		expect(complete.status).toBe(409);
+		expect(thumbnail.status).toBe(409);
+	});
 });

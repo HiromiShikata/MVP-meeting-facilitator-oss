@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auth, json, login, makeApp, request, tenant } from "./testApp";
+import { InMemoryMeetingRecordRepository } from "../../../domain/usecase/testing/inMemoryRepositories";
 
 const botHeaders = (token: string): RequestInit => ({
 	headers: {
@@ -8,7 +9,194 @@ const botHeaders = (token: string): RequestInit => ({
 	},
 });
 
+function statusMeeting(id: string, status: string) {
+	return {
+		id,
+		tenantId: "tenant-kakuu",
+		organizationId: "organization-root",
+		calendarEventId: `${id}-event`,
+		title: "Status contract meeting",
+		startsAt: "2026-12-25T20:49:50Z",
+		endsAt: "2026-12-25T20:54:50Z",
+		meetUrl: "https://meet.google.com/abc-wxyz-def",
+		status,
+		facilitatorId: "facilitator",
+	};
+}
+
 describe("meeting bot error and media contract", () => {
+	it.each([
+		"askingConsent",
+		"recordingAndTranscribing",
+		"transcribing",
+		"refused",
+		"stoppedAndDeleted",
+	] as const)("accepts the bot status %s", async (status) => {
+		const id = `meeting-status-${status}`;
+		const app = makeApp({ meetings: [statusMeeting(id, "askingConsent")] });
+		const response = await request(app, `/api/bot/meetings/${id}/status`, {
+			method: "PUT",
+			...botHeaders("test-bot-token"),
+			body: JSON.stringify({ status }),
+		});
+		expect(response.status).toBe(200);
+		expect(await json(response)).toEqual({ status });
+	});
+
+	it.each([
+		["refused", "refused", 200],
+		["stoppedAndDeleted", "stoppedAndDeleted", 200],
+		["refused", "transcribing", 409],
+		["stoppedAndDeleted", "recordingAndTranscribing", 409],
+	] as const)(
+		"keeps terminal status %s when asked to set %s",
+		async (current, requested, expected) => {
+			const id = `meeting-terminal-${current}-${requested}`;
+			const app = makeApp({ meetings: [statusMeeting(id, current)] });
+			const response = await request(app, `/api/bot/meetings/${id}/status`, {
+				method: "PUT",
+				...botHeaders("test-bot-token"),
+				body: JSON.stringify({ status: requested }),
+			});
+			expect(response.status).toBe(expected);
+			if (expected === 200)
+				expect(await json(response)).toEqual({ status: current });
+		},
+	);
+
+	it.each(["refused", "stoppedAndDeleted"] as const)(
+		"accepts a final result without changing %s",
+		async (status) => {
+			const id = `meeting-final-${status}`;
+			const records = new InMemoryMeetingRecordRepository();
+			await records.seedRecording({
+				meetingId: id,
+				objectKey: `meetings/${id}/recording.mp4`,
+				thumbnailKey: `meetings/${id}/thumbnail.jpg`,
+				durationSeconds: 30,
+				sizeBytes: 3,
+			});
+			records.transcripts.set(id, [
+				{
+					meetingId: id,
+					sequence: 1,
+					spokenAt: "2026-12-25T20:50:00Z",
+					speaker: "External",
+					text: "discard",
+				},
+			]);
+			const app = makeApp(
+				{ meetings: [statusMeeting(id, status)] },
+				{ meetingRecords: records },
+			);
+			const consentRows = [
+				{
+					question: "recording-and-transcription",
+					phase: "asking",
+					participant: null,
+				},
+				{
+					question: "recording-and-transcription",
+					phase: status === "stoppedAndDeleted" ? "stop" : "refused",
+					participant: "external",
+				},
+				{ question: "transcription", phase: "asking", participant: null },
+				{
+					question: "transcription",
+					phase: "refused",
+					participant: "external",
+				},
+			];
+			const response = await request(app, `/api/bot/meetings/${id}/result`, {
+				method: "PUT",
+				...botHeaders("test-bot-token"),
+				body: JSON.stringify({
+					exitCode: 0,
+					admitted: true,
+					voiceConsentJsonl: consentRows
+						.map((row) =>
+							JSON.stringify({
+								question: row.question,
+								state: { phase: row.phase },
+								participant: row.participant,
+							}),
+						)
+						.join("\n"),
+					meetStreamJsonl: JSON.stringify({
+						timestamp: "2026-12-25T20:50:00Z",
+						speaker: "External",
+						text: "discard",
+					}),
+				}),
+			});
+			expect(response.status).toBe(200);
+			expect(await json(response)).toEqual({ status, minutesDraft: "skipped" });
+			expect(records.consents.get(id)).toHaveLength(2);
+			expect(records.findRecording(id)).resolves.toBeNull();
+			expect(records.listTranscript(id)).resolves.toEqual([]);
+			if (status === "stoppedAndDeleted")
+				expect(records.findStopRequest(id)).resolves.not.toBeNull();
+		},
+	);
+
+	it("keeps a stop status when it changes during result processing", async () => {
+		let app: ReturnType<typeof makeApp>;
+		const records = new (class extends InMemoryMeetingRecordRepository {
+			async saveConsents(
+				...args: Parameters<InMemoryMeetingRecordRepository["saveConsents"]>
+			) {
+				await super.saveConsents(...args);
+				await request(app, "/api/bot/meetings/meeting-result-race/status", {
+					method: "PUT",
+					...botHeaders("test-bot-token"),
+					body: JSON.stringify({ status: "stoppedAndDeleted" }),
+				});
+			}
+		})();
+		app = makeApp(
+			{
+				meetings: [
+					statusMeeting("meeting-result-race", "recordingAndTranscribing"),
+				],
+			},
+			{ meetingRecords: records },
+		);
+		const response = await request(
+			app,
+			"/api/bot/meetings/meeting-result-race/result",
+			{
+				method: "PUT",
+				...botHeaders("test-bot-token"),
+				body: JSON.stringify({
+					exitCode: 0,
+					admitted: true,
+					voiceConsentJsonl: [
+						JSON.stringify({
+							question: "recording-and-transcription",
+							state: { phase: "asking" },
+							participant: null,
+						}),
+						JSON.stringify({
+							question: "recording-and-transcription",
+							state: { phase: "granted" },
+							participant: "external",
+							speakerName: "External",
+						}),
+					].join("\n"),
+					meetStreamJsonl: JSON.stringify({
+						timestamp: "2026-12-25T20:50:00Z",
+						speaker: "External",
+						text: "discard",
+					}),
+				}),
+			},
+		);
+		expect(response.status).toBe(200);
+		expect(await json(response)).toEqual({
+			status: "stoppedAndDeleted",
+			minutesDraft: "skipped",
+		});
+	});
 	it("rejects every bot route for a stopped tenant", async () => {
 		const app = makeApp({ tenants: [{ ...tenant, status: "stopped" }] });
 		for (const path of [

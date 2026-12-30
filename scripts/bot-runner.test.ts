@@ -877,6 +877,113 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 		},
 	);
 
+	it.each([
+		{
+			name: "recording refusal without a transcription answer keeps asking",
+			rows: [
+				{
+					question: "recording-and-transcription",
+					phase: "refused",
+					participant: "external",
+				},
+				{ question: "transcription", phase: "asking", participant: null },
+			],
+			expectedStatus: "askingConsent",
+		},
+		{
+			name: "recording refusal and external transcription grant starts transcription",
+			rows: [
+				{
+					question: "recording-and-transcription",
+					phase: "refused",
+					participant: "external",
+				},
+				{
+					question: "transcription",
+					phase: "granted",
+					participant: "external",
+				},
+			],
+			expectedStatus: "transcribing",
+		},
+		{
+			name: "recording and transcription refusal ends the meeting refused",
+			rows: [
+				{
+					question: "recording-and-transcription",
+					phase: "refused",
+					participant: "external",
+				},
+				{
+					question: "transcription",
+					phase: "refused",
+					participant: "external",
+				},
+			],
+			expectedStatus: "refused",
+		},
+		{
+			name: "a stop ends the meeting stoppedAndDeleted",
+			rows: [
+				{
+					question: "recording-and-transcription",
+					phase: "stop",
+					participant: "external",
+				},
+			],
+			expectedStatus: "stoppedAndDeleted",
+		},
+	] as const)(
+		"reports terminal consent status: $name",
+		async ({ rows, expectedStatus }) => {
+			const workDir = await mkdtemp(
+				join(tmpdir(), "facilitator-runner-terminal-consent-"),
+			);
+			const statuses: string[] = [];
+			const fetchImpl = async (url: string, init?: RequestInit) => {
+				if (url.endsWith("/launch"))
+					return new Response(
+						JSON.stringify({
+							meetUrl: "https://meet.google.com/abc-wxyz-def",
+							account: "configured-bot",
+							hardStopAt: "2026-12-25T21:24:50Z",
+							voiceAgenda: "開始",
+							facilitatorConfig: {},
+						}),
+						{ status: 200 },
+					);
+				if (url.endsWith("/status"))
+					statuses.push(JSON.parse(String(init?.body)).status);
+				return new Response("{}", { status: 200 });
+			};
+			await runMeeting({
+				baseUrl: "http://localhost:8787",
+				token: "token",
+				meetingId: "meeting-terminal-consent",
+				botCommand: ["node", "fake-bot.mjs"],
+				workDir,
+				costLimitUsd: 1,
+				fetchImpl,
+				spawnImpl: async () => {
+					await writeFile(
+						join(workDir, "voice-consent.jsonl"),
+						rows
+							.map((row) =>
+								JSON.stringify({
+									question: row.question,
+									state: { phase: row.phase },
+									participant: row.participant,
+								}),
+							)
+							.join("\n"),
+					);
+					return { exitCode: 0 };
+				},
+			});
+			expect(statuses).toEqual([expectedStatus]);
+		},
+	);
+
 	it("reports final consent before uploading media and result after a quick bot exit", async () => {
 		const workDir = await mkdtemp(
 			join(tmpdir(), "facilitator-runner-quick-exit-"),

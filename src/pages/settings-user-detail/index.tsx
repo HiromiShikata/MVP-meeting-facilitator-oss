@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Select, Label } from "../../components/ui";
+import { Card, Select, Label } from "../../components/ui";
 import UserDetailProfile from "./adapter/presentation/UserDetailProfile";
 import UserDetailGrantsTable from "./adapter/presentation/UserDetailGrantsTable";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";

@@ -17,9 +17,22 @@ export function createTenantAuditRecorder(deps: {
 	auditLogs: TenantAuditLogRepository;
 	clock: Clock;
 	newId: () => string;
+	operatorErrorNotifier?: (error: unknown) => Promise<void>;
 }): TenantAuditRecorder {
 	return async (entry) => {
-		await TenantAuditLogRecord(deps, entry);
+		try {
+			await TenantAuditLogRecord(deps, entry);
+		} catch (error) {
+			if (deps.operatorErrorNotifier !== undefined)
+				try {
+					await deps.operatorErrorNotifier(error);
+				} catch (notificationError) {
+					console.error(
+						`operator notification failed: ${notificationError instanceof Error ? notificationError.name : "NonError"}`,
+					);
+				}
+			throw error;
+		}
 	};
 }
 

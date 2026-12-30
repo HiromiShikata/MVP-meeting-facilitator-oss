@@ -97,6 +97,7 @@ test("runs one replayed meeting through the bot and edits its visible records", 
 		page.getByRole("tab", { name: "同意", exact: true }),
 	).toHaveCount(1);
 	await assertNoHorizontalOverflow(page);
+	await page.getByRole("tab", { name: "議事録", exact: true }).click();
 	await page.getByRole("button", { name: "下書きを作る", exact: true }).click();
 	await expect(page.getByText(/生成に失敗|下書き/)).toBeVisible();
 	await page.getByRole("button", { name: "編集", exact: true }).click();

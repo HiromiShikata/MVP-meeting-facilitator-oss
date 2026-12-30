@@ -68,11 +68,17 @@ export default function SettingsUserDetailPage({
 							includeChildren: organizations[0]?.includeChildren ?? false,
 						};
 					})
-					.sort(
-						(left, right) =>
-							(({ Owner: 0, SuperAdmin: 1 })[left.roleName] ?? 2) -
-							({ Owner: 0, SuperAdmin: 1 }[right.roleName] ?? 2),
-					),
+					.sort((left, right) => {
+						const roleNames = new Set(
+							(u.user.grants ?? []).map((grant) => grant.roleName),
+						);
+						if (!roleNames.has("Owner") || !roleNames.has("SuperAdmin"))
+							return 0;
+						return (
+							({ Owner: 0, SuperAdmin: 1 }[left.roleName] ?? 2) -
+							({ Owner: 0, SuperAdmin: 1 }[right.roleName] ?? 2)
+						);
+					}),
 			);
 			const assignable = (r.roles || []).filter(
 				(role) => role.fixed !== "superAdmin",

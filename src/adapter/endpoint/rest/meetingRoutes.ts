@@ -15,7 +15,7 @@ import {
 	RECORDING_PART_SIZE_BYTES,
 } from "../../../domain/entity/MeetingRecordingUpload";
 import {
-	MeetingLiveStatuses,
+	MeetingBotReportableStatuses,
 	MeetingTerminalStatuses,
 } from "../../../domain/entity/MeetingStatus";
 const completed = (s: string) => s.startsWith("completed");
@@ -832,7 +832,11 @@ export function createMeetingRoutes(
 		if (!m) return errorResponse(c, "notFound", 404);
 		const b = await readJson(c);
 		const requestedStatus = String(b.status);
-		if (!(MeetingLiveStatuses as readonly string[]).includes(requestedStatus))
+		if (
+			!(MeetingBotReportableStatuses as readonly string[]).includes(
+				requestedStatus,
+			)
+		)
 			return errorResponse(c, "invalidStatus", 400);
 		const result = await deps.meetings.saveLiveStatus(
 			m.id,

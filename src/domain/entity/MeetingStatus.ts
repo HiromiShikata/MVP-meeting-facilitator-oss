@@ -13,7 +13,7 @@ export type MeetingStatus =
 	| "notHeld"
 	| "failed"
 	| "notJoining";
-export const MeetingLiveStatuses = [
+export const MeetingBotReportableStatuses = [
 	"askingConsent",
 	"recordingAndTranscribing",
 	"transcribing",

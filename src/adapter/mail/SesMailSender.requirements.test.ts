@@ -2,8 +2,6 @@ import { createHash, createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { SesMailSender } from "./SesMailSender";
 
-// Independent AWS Signature Version 4 calculator, written from the AWS
-// signing procedure. It does not call the product's signing code.
 type SigV4Input = {
 	method: string;
 	path: string;

@@ -53,7 +53,6 @@ describe("public pages while paid sign-up is switched off", () => {
 		async (path) => {
 			const disabled = await renderedHtmlAt(path);
 			const unknown = await renderedHtmlAt("/no-such-page");
-			// React generates a different useId per render; compare the markup without it.
 			expect(disabled.replace(/_r_[0-9a-z]+_/g, "")).toBe(
 				unknown.replace(/_r_[0-9a-z]+_/g, ""),
 			);

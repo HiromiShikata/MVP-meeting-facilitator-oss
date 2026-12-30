@@ -610,7 +610,9 @@ describe("bot runner", () => {
 	});
 
 	it("uploads recording when an external grant remains in the consent log", async () => {
-		const workDir = await mkdtemp(join(tmpdir(), "facilitator-runner-consent-grant-"));
+		const workDir = await mkdtemp(
+			join(tmpdir(), "facilitator-runner-consent-grant-"),
+		);
 		await writeFile(join(workDir, "meet-recording.mp4"), "recording");
 		await writeFile(join(workDir, "ffmpeg"), "#!/bin/sh\nexit 0\n");
 		await writeFile(join(workDir, "ffprobe"), "#!/bin/sh\nprintf '1\\n'\n");
@@ -640,10 +642,16 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 				);
 			if (url.endsWith("/recording/uploads"))
 				return new Response(
-					JSON.stringify({ uploadId: "upload-grant", partSizeBytes: 100, partCount: 1 }),
+					JSON.stringify({
+						uploadId: "upload-grant",
+						partSizeBytes: 100,
+						partCount: 1,
+					}),
 					{ status: 201 },
 				);
-			return new Response(JSON.stringify({ partNumber: 1, etag: "etag-grant" }));
+			return new Response(
+				JSON.stringify({ partNumber: 1, etag: "etag-grant" }),
+			);
 		};
 		const originalPath = process.env.PATH ?? "";
 		process.env.PATH = `${workDir}:${originalPath}`;
@@ -660,17 +668,24 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 		} finally {
 			process.env.PATH = originalPath;
 		}
-		expect(calls.some((call) => call.url.endsWith("/recording/uploads"))).toBe(true);
+		expect(calls.some((call) => call.url.endsWith("/recording/uploads"))).toBe(
+			true,
+		);
 		expect(calls.some((call) => call.url.endsWith("/complete"))).toBe(true);
 	});
 
 	it.each([
-		{ question: "recording-and-transcription", status: "recordingAndTranscribing" },
+		{
+			question: "recording-and-transcription",
+			status: "recordingAndTranscribing",
+		},
 		{ question: "transcription", status: "transcribing" },
 	] as const)(
 		"withdrawal after an earlier consent poll prevents recording and final active status: $question",
 		async ({ question, status }) => {
-			const workDir = await mkdtemp(join(tmpdir(), "facilitator-runner-consent-withdrawal-"));
+			const workDir = await mkdtemp(
+				join(tmpdir(), "facilitator-runner-consent-withdrawal-"),
+			);
 			await writeFile(join(workDir, "meet-recording.mp4"), "recording");
 			const consentBot = join(workDir, "consent-bot.mjs");
 			await writeFile(
@@ -699,12 +714,18 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 					);
 				if (url.endsWith("/recording/uploads"))
 					return new Response(
-						JSON.stringify({ uploadId: "upload-withdrawal", partSizeBytes: 100 }),
+						JSON.stringify({
+							uploadId: "upload-withdrawal",
+							partSizeBytes: 100,
+						}),
 						{ status: 201 },
 					);
 				if (url.includes("/parts/"))
-					return new Response(JSON.stringify({ partNumber: 1, etag: "etag-withdrawal" }));
-				if (url.endsWith("/status")) statuses.push(JSON.parse(String(init?.body)).status);
+					return new Response(
+						JSON.stringify({ partNumber: 1, etag: "etag-withdrawal" }),
+					);
+				if (url.endsWith("/status"))
+					statuses.push(JSON.parse(String(init?.body)).status);
 				return new Response("{}", { status: 200 });
 			};
 			await runMeeting({
@@ -718,7 +739,9 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 			});
 			expect(statuses).toContain(status);
 			expect.soft(statuses.at(-1)).not.toBe(status);
-			expect.soft(calls.some((url) => url.endsWith("/recording/uploads"))).toBe(false);
+			expect
+				.soft(calls.some((url) => url.endsWith("/recording/uploads")))
+				.toBe(false);
 		},
 	);
 

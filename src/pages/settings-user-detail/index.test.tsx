@@ -357,7 +357,11 @@ describe("user detail screen contract", () => {
 			await screen.findByText("このユーザーを表示する権限がありません"),
 		).toBeInTheDocument();
 		expect(container.querySelector("input")).not.toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: "保存" })).not.toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: "利用を停止" })).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "保存" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "利用を停止" }),
+		).not.toBeInTheDocument();
 	});
 });

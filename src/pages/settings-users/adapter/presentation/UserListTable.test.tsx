@@ -30,6 +30,10 @@ describe("UserListTable contract", () => {
 		for (const label of ["氏名", "メール", "所属", "ロール", "状態"])
 			expect(screen.getAllByText(label).length).toBeGreaterThan(0);
 		expect(screen.getByText("青山花子")).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "青山花子" })).toHaveAttribute(
+			"href",
+			"/settings/users/user-aoyama",
+		);
 		expect(screen.getByText("Owner / SuperAdmin")).toBeInTheDocument();
 		expect(screen.getByText("—")).toBeInTheDocument();
 		expect(screen.getByText("停止中")).toBeInTheDocument();

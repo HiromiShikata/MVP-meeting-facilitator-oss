@@ -16,5 +16,6 @@ describe("RoleUserList contract", () => {
 			/>,
 		);
 		expect(screen.getByText("青山花子")).toBeInTheDocument();
+		expect(screen.queryByRole("list")).not.toBeInTheDocument();
 	});
 });

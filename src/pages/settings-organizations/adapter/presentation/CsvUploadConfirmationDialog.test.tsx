@@ -20,7 +20,13 @@ describe("CSV confirmation contract", () => {
 		expect(screen.getByText("取り込む行")).toBeInTheDocument();
 		expect(screen.getByText("エラーの行")).toBeInTheDocument();
 		expect(screen.getByRole("table")).toBeInTheDocument();
-		expect(screen.getByText("3 組織が存在しません")).toBeInTheDocument();
+		expect(
+			screen.getAllByRole("columnheader").map((header) => header.textContent),
+		).toEqual(["取り込む行", "エラーの行"]);
+		expect(screen.getByText("2")).toBeInTheDocument();
+		expect(screen.getByText("開発")).toBeInTheDocument();
+		expect(screen.getByText("3")).toBeInTheDocument();
+		expect(screen.getByText(/組織が存在しません/)).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
 		fireEvent.click(screen.getByRole("button", { name: "取り込む" }));
 		expect(onCancel).toHaveBeenCalledOnce();

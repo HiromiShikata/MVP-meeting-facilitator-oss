@@ -54,6 +54,17 @@ describe("facilitator detail page", () => {
 			"入る会議",
 		]);
 		expect(screen.getAllByRole("textbox")).toHaveLength(28);
+		expect(
+			screen.getAllByRole("button", { name: "試聴" })[0],
+		).toHaveTextContent("▶");
+		expect(
+			screen.queryByRole("columnheader", { name: "場面" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen
+				.getAllByRole("textbox")
+				.every((field) => field.tagName === "INPUT"),
+		).toBe(true);
 	});
 
 	it.each(["話す文", "基本", "進行", "入る会議"])(

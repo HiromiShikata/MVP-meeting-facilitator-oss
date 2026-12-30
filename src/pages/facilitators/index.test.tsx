@@ -33,6 +33,14 @@ describe("facilitators page", () => {
 				screen.getByRole("row", { name: /ファシリテーションボット/ }),
 			).toBeInTheDocument(),
 		);
+		expect(
+			screen.queryByRole("columnheader", { name: "入った会議" }),
+		).not.toBeInTheDocument();
+		expect(screen.queryByText(/入った会議/)).not.toBeInTheDocument();
+		const addButton = screen.getByRole("button", {
+			name: /ファシリテーターを追加/,
+		});
+		expect(addButton.parentElement?.querySelector("h1")).toBeNull();
 		expect(screen.getByText("2")).toBeInTheDocument();
 		fireEvent.click(
 			screen.getByRole("button", { name: /ファシリテーターを追加/ }),

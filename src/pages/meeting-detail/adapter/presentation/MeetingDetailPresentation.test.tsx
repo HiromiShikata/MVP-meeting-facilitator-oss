@@ -29,6 +29,43 @@ describe("meeting detail summary contract", () => {
 		const participantCount = screen.getByText("参加者 2名", {
 			selector: "span",
 		});
-		expect(status.parentElement).not.toBe(participantCount.parentElement);
+		expect(status.closest("p")).toBe(participantCount.closest("p"));
+		expect(status.closest("p")).not.toContainHTML("<em");
+		expect(status.closest("p")).not.toContainHTML("<strong");
+	});
+
+	it("shows one consent tab and a play control before recording playback", () => {
+		render(
+			<MeetingDetailPresentation
+				meeting={{
+					title: "架空商事株式会社の会議",
+					startsAt: "2026-12-25T20:49:50Z",
+					endsAt: "2026-12-25T20:54:50Z",
+					statusLabel: "完了（録画と文字起こし）",
+					participantCount: 2,
+				}}
+				minutes={{
+					version: 2,
+					state: "confirmed",
+					content: {
+						summary: [],
+						decisions: [],
+						openItems: [],
+						nextActions: [],
+					},
+				}}
+				transcript={[]}
+				consents={[]}
+				canEditMinutes={false}
+				canDelete={true}
+				recording={{ thumbnailUrl: "/thumbnail", url: "/recording" }}
+				onSave={vi.fn()}
+				onDraft={vi.fn()}
+				onDelete={vi.fn()}
+			/>,
+		);
+		expect(screen.getAllByRole("tab", { name: "同意" })).toHaveLength(1);
+		expect(screen.getByRole("button", { name: "再生" })).toBeInTheDocument();
+		expect(screen.getByText("第2版・確定").tagName).toBe("SMALL");
 	});
 });

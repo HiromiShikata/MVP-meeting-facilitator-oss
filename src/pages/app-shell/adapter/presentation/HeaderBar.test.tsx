@@ -23,4 +23,25 @@ describe("HeaderBar contract", () => {
 			screen.getByText("架空商事株式会社", { exact: true }),
 		).toBeInTheDocument();
 	});
+
+	it("hides tenant and user name text in the phone header", () => {
+		window.innerWidth = 390;
+		render(
+			<HeaderBar
+				productName="Facilitator"
+				tenantName="架空商事株式会社"
+				userName="青山花子"
+				onMenu={() => {}}
+				navigationOpen={false}
+				onLogout={vi.fn()}
+			/>,
+		);
+		const header = screen.getByRole("banner");
+		expect(header).toHaveTextContent("Facilitator");
+		expect(header).not.toHaveTextContent("架空商事株式会社");
+		expect(header).not.toHaveTextContent("青山花子");
+		expect(
+			screen.getByRole("button", { name: /青山花子/ }),
+		).toBeInTheDocument();
+	});
 });

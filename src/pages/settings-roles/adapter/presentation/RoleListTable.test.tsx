@@ -27,6 +27,10 @@ describe("RoleListTable contract", () => {
 			/>,
 		);
 		expect(screen.getByText("Owner")).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Owner" })).toHaveAttribute(
+			"href",
+			"/kakuu/settings/roles/role-owner",
+		);
 		expect(
 			screen.getByRole("columnheader", { name: "ロール" }),
 		).toBeInTheDocument();

@@ -22,6 +22,9 @@ describe("TenantListTable contract", () => {
 			/>,
 		);
 		expect(screen.getByText("架空商事株式会社")).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "架空商事株式会社" }),
+		).toHaveAttribute("href", "/admin/tenants/kakuu");
 		expect(screen.getByText("kakuu")).toBeInTheDocument();
 		expect(screen.getByText("停止済み株式会社")).toBeInTheDocument();
 		expect(screen.getAllByText("—")).toHaveLength(1);

@@ -34,4 +34,29 @@ describe("UserDetailGrantsTable contract", () => {
 			screen.getByRole("button", { name: "利用を停止" }),
 		).toBeInTheDocument();
 	});
+
+	it("puts SuperAdmin first with tenant-wide scope and no descendant value", () => {
+		const { container } = render(
+			<UserDetailGrantsTable
+				grants={[
+					{
+						roleName: "Owner",
+						organizationName: "架空商事株式会社",
+						includeChildren: true,
+					},
+					{
+						roleName: "SuperAdmin",
+						organizationName: "全テナント",
+						includeChildren: false,
+					},
+				]}
+				hideSuperAdminIncludeChildren
+			/>,
+		);
+		const firstRow = container.querySelector("tbody tr");
+		expect(firstRow).not.toBeNull();
+		expect(firstRow?.querySelector("td")?.textContent).toBe("SuperAdmin");
+		expect(firstRow?.textContent).toContain("全テナント");
+		expect(firstRow?.textContent).toContain("—");
+	});
 });

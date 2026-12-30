@@ -28,6 +28,16 @@ describe("account screen contract", () => {
 		expect(
 			screen.getByRole("button", { name: "ログアウト" }),
 		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("heading", { name: "青山花子" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByText("aoyama.hanako@platform.example", { selector: "p" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { name: "自分のアカウント" })
+				.nextElementSibling,
+		).not.toHaveClass("ui-card");
 	});
 
 	it("requires the current password and sends save and logout actions", async () => {

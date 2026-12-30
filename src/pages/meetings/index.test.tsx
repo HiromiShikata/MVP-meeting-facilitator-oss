@@ -59,6 +59,36 @@ describe("meetings page", () => {
 		);
 	});
 
+	it("keeps meeting titles as navigating links and renders no recording placeholder", async () => {
+		const noRecordingMeeting = { ...meeting, thumbnailUrl: null };
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(
+				new Response(
+					JSON.stringify({
+						meetings: [noRecordingMeeting],
+						organizations: [],
+						facilitators: [],
+						canChangeFacilitator: false,
+					}),
+				),
+			),
+		);
+		history.replaceState(null, "", "/kakuu/meetings");
+		render(<MeetingsPage tenantSlug="kakuu" />);
+		await waitFor(() =>
+			expect(screen.getByText(meeting.title)).toBeInTheDocument(),
+		);
+		const title = screen.getByRole("link", { name: meeting.title });
+		expect(title).toHaveAttribute("href", "/kakuu/meetings/meeting-a6/minutes");
+		expect(title.tagName).toBe("A");
+		expect(screen.queryByText("録画なし")).not.toBeInTheDocument();
+		const row = title.closest("tr");
+		expect(row).not.toBeNull();
+		expect(row?.querySelector("img")).toBeNull();
+		expect(row?.querySelector("td")?.textContent?.trim()).toBe("");
+	});
+
 	it("sends status and facilitator changes", async () => {
 		const fetchMock = await renderMeetings();
 		fireEvent.change(screen.getByLabelText("すべての状態"), {

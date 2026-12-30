@@ -47,15 +47,16 @@ export default function SettingsUsersPage({
 			if (search.has(key)) filters.set(key, search.get(key) || "");
 		}
 		const userPath = filters.toString() ? `/users?${filters}` : "/users";
-		return Promise.all([
+		void Promise.all([
 			facilitatorApiClient<{ users: User[] }>(userPath),
 			facilitatorApiClient<{ organizations: Org[] }>("/organizations"),
-			facilitatorApiClient<{ roles: Role[] }>("/roles"),
-		]).then(([u, o, r]) => {
+		]).then(([u, o]) => {
 			setUsers(u.users || []);
 			setOrgs(o.organizations || []);
-			setRoles(r.roles || []);
 		});
+		void facilitatorApiClient<{ roles: Role[] }>("/roles")
+			.then((r) => setRoles(r.roles || []))
+			.catch(() => setRoles([]));
 	};
 	useEffect(() => {
 		void load();
@@ -90,6 +91,7 @@ export default function SettingsUsersPage({
 				/>
 			</div>
 			<UserListTable
+				tenantSlug={tenantSlug}
 				rows={users.map((user) => ({
 					...user,
 					organizationName:

@@ -1,6 +1,7 @@
 export default function UserListTable({
 	rows,
 	onSelect,
+	tenantSlug,
 }: {
 	rows: {
 		id: string;
@@ -11,6 +12,7 @@ export default function UserListTable({
 		status: string;
 	}[];
 	onSelect: (id: string) => void;
+	tenantSlug?: string;
 }) {
 	return rows.length === 0 ? (
 		<p>ユーザーはありません</p>
@@ -30,7 +32,7 @@ export default function UserListTable({
 					<tr key={row.id}>
 						<td data-label="氏名">
 							<a
-								href={`/settings/users/${row.id}`}
+								href={`${tenantSlug ? `/${tenantSlug}` : ""}/settings/users/${row.id}`}
 								onClick={(event) => {
 									event.preventDefault();
 									onSelect(row.id);

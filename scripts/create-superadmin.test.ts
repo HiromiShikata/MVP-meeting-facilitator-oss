@@ -80,6 +80,18 @@ const initializeDatabase = async (databasePath: string, email?: string) => {
 	database.close();
 };
 
+const initializeExistingSuperAdminDatabase = async (
+	databasePath: string,
+	email: string,
+) => {
+	await initializeDatabase(databasePath, email);
+	const database = new DatabaseSync(databasePath);
+	database.exec(
+		"INSERT INTO user_role_grants (user_id, tenant_id, role_id) VALUES ('existing-user', 'tenant-1', 'super-admin');",
+	);
+	database.close();
+};
+
 const writeFakeNpx = async (directory: string) => {
 	const fakeNpx = join(directory, "npx");
 	await writeFile(
@@ -150,7 +162,7 @@ const readUserAndGrantCounts = (databasePath: string, email: string) => {
 };
 
 it.each(["local", "remote"] as const)(
-	"creates and reruns a SuperAdmin with the %s wrangler result shape",
+	"creates a SuperAdmin with the %s wrangler result shape",
 	async (mode) => {
 		const directory = await mkdtemp(join(tmpdir(), "facilitator-superadmin-"));
 		const databasePath = join(directory, "database.sqlite");
@@ -159,18 +171,37 @@ it.each(["local", "remote"] as const)(
 
 		try {
 			await runCreateSuperadmin(directory, databasePath, mode);
-			const firstRunCounts = readUserAndGrantCounts(
-				databasePath,
-				"admin@example.test",
-			);
-			await runCreateSuperadmin(directory, databasePath, mode);
-			const rerunCounts = readUserAndGrantCounts(
-				databasePath,
-				"admin@example.test",
-			);
+			expect(
+				readUserAndGrantCounts(databasePath, "admin@example.test"),
+			).toEqual({
+				user_count: 1,
+				grant_count: 1,
+			});
+		} finally {
+			await rm(directory, { recursive: true, force: true });
+		}
+	},
+);
 
-			expect(firstRunCounts).toEqual({ user_count: 1, grant_count: 1 });
-			expect(rerunCounts).toEqual({ user_count: 1, grant_count: 1 });
+it.each(["local", "remote"] as const)(
+	"succeeds for an existing SuperAdmin without duplicates with the %s wrangler result shape",
+	async (mode) => {
+		const directory = await mkdtemp(join(tmpdir(), "facilitator-superadmin-"));
+		const databasePath = join(directory, "database.sqlite");
+		await initializeExistingSuperAdminDatabase(
+			databasePath,
+			"admin@example.test",
+		);
+		await writeFakeNpx(directory);
+
+		try {
+			await runCreateSuperadmin(directory, databasePath, mode);
+			expect(
+				readUserAndGrantCounts(databasePath, "admin@example.test"),
+			).toEqual({
+				user_count: 1,
+				grant_count: 1,
+			});
 		} finally {
 			await rm(directory, { recursive: true, force: true });
 		}

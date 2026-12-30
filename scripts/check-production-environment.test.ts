@@ -1,0 +1,132 @@
+import { execFile } from "node:child_process";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { describe, expect, it } from "vitest";
+import {
+	paidSignUpEnabledInProduction,
+	productionEnvironmentFindings,
+	workerScriptNameOf,
+} from "./check-production-environment.mjs";
+import {
+	alwaysRequiredEnvironmentNames,
+	paidSignUpRequiredEnvironmentNames,
+} from "./required-worker-environment.mjs";
+
+const execFileAsync = promisify(execFile);
+const allAlways = [...alwaysRequiredEnvironmentNames];
+const allPaid = [...paidSignUpRequiredEnvironmentNames];
+
+describe("paidSignUpEnabledInProduction", () => {
+	it.each([
+		{ value: "true", expected: true },
+		{ value: "1", expected: true },
+		{ value: "false", expected: false },
+		{ value: "0", expected: false },
+		{ value: "", expected: false },
+	])(
+		"reads the plain-text switch value $value as $expected",
+		({ value, expected }) => {
+			expect(
+				paidSignUpEnabledInProduction({
+					registeredNames: ["PAID_SIGN_UP_ENABLED"],
+					plainTextValues: { PAID_SIGN_UP_ENABLED: value },
+				}),
+			).toBe(expected);
+		},
+	);
+
+	it("treats a registered secret switch, whose value cannot be read, as on", () => {
+		expect(
+			paidSignUpEnabledInProduction({
+				registeredNames: ["PAID_SIGN_UP_ENABLED"],
+				plainTextValues: {},
+			}),
+		).toBe(true);
+	});
+
+	it("treats an unregistered switch as off", () => {
+		expect(
+			paidSignUpEnabledInProduction({
+				registeredNames: [],
+				plainTextValues: {},
+			}),
+		).toBe(false);
+	});
+
+	it("rejects a switch value the Worker would also reject", () => {
+		expect(() =>
+			paidSignUpEnabledInProduction({
+				registeredNames: [],
+				plainTextValues: { PAID_SIGN_UP_ENABLED: "yes" },
+			}),
+		).toThrow(
+			'PAID_SIGN_UP_ENABLED must be "true", "1", "false", "0" or empty',
+		);
+	});
+});
+
+describe("productionEnvironmentFindings", () => {
+	it.each([
+		{
+			name: "passes when every always-required name is registered and paid sign-up is off",
+			registeredNames: allAlways,
+			plainTextValues: {},
+			expectedMissing: [],
+		},
+		{
+			name: "names the missing always-required value",
+			registeredNames: allAlways.filter((n) => n !== "SES_REGION"),
+			plainTextValues: {},
+			expectedMissing: ["SES_REGION"],
+		},
+		{
+			name: "names every missing paid value when the plain-text switch is on",
+			registeredNames: [...allAlways, "PAID_SIGN_UP_ENABLED"],
+			plainTextValues: { PAID_SIGN_UP_ENABLED: "true" },
+			expectedMissing: allPaid,
+		},
+		{
+			name: "passes with the paid values registered and the switch on",
+			registeredNames: [...allAlways, "PAID_SIGN_UP_ENABLED", ...allPaid],
+			plainTextValues: { PAID_SIGN_UP_ENABLED: "true" },
+			expectedMissing: [],
+		},
+	])("$name", ({ registeredNames, plainTextValues, expectedMissing }) => {
+		expect(
+			productionEnvironmentFindings({ registeredNames, plainTextValues })
+				.missing,
+		).toEqual(expectedMissing);
+	});
+});
+
+describe("workerScriptNameOf", () => {
+	it.each([
+		{
+			toml: 'name = "facilitator-mvp"\nmain = "worker.ts"\n',
+			expected: "facilitator-mvp",
+		},
+		{ toml: '[assets]\nname = "other"\n', expected: null },
+	])("reads the top-level worker name from $toml", ({ toml, expected }) => {
+		if (expected === null) expect(() => workerScriptNameOf(toml)).toThrow();
+		else expect(workerScriptNameOf(toml)).toBe(expected);
+	});
+});
+
+describe("check-production-environment command", () => {
+	it("stops before any network call and names the missing credentials", async () => {
+		const directory = await mkdtemp(join(tmpdir(), "facilitator-env-check-"));
+		const path = join(directory, "wrangler.toml");
+		await writeFile(path, 'name = "facilitator-mvp"\n');
+		const failure = await execFileAsync(
+			"node",
+			["scripts/check-production-environment.mjs", path],
+			{ env: { PATH: process.env.PATH ?? "" } },
+		).catch((error: { code: number; stderr: string }) => error);
+		expect(failure.code).toBe(1);
+		expect(failure.stderr).toContain(
+			"Missing required values: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID",
+		);
+	});
+});

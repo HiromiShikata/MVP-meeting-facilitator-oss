@@ -1,5 +1,6 @@
 import {
 	chmod,
+	copyFile,
 	mkdtemp,
 	readdir,
 	readFile,
@@ -11,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 
 const execFileAsync = promisify(execFile);
 
@@ -61,7 +62,11 @@ const splitSqlStatements = (sql) => {
 	return statements;
 };
 
-const initializeDatabase = async (databasePath: string, email?: string) => {
+const migratedDatabaseTemplate = (async () => {
+	const directory = await mkdtemp(
+		join(tmpdir(), "facilitator-superadmin-template-"),
+	);
+	const databasePath = join(directory, "migrated.sqlite");
 	const database = new DatabaseSync(databasePath);
 	const migrationNames = (await readdir(join(process.cwd(), "migrations")))
 		.filter((name) => name.endsWith(".sql"))
@@ -70,6 +75,22 @@ const initializeDatabase = async (databasePath: string, email?: string) => {
 		database.exec(
 			await readFile(join(process.cwd(), "migrations", migrationName), "utf8"),
 		);
+	database.close();
+	return { directory, databasePath };
+})();
+
+beforeAll(async () => {
+	await migratedDatabaseTemplate;
+});
+
+afterAll(async () => {
+	const { directory } = await migratedDatabaseTemplate;
+	await rm(directory, { recursive: true, force: true });
+});
+
+const initializeDatabase = async (databasePath: string, email?: string) => {
+	await copyFile((await migratedDatabaseTemplate).databasePath, databasePath);
+	const database = new DatabaseSync(databasePath);
 	database.exec(
 		"INSERT INTO tenants (id, company_name, slug, created_at) VALUES ('tenant-1', 'Example Tenant', 'configured-tenant', '2026-01-01T00:00:00.000Z'); INSERT INTO roles (id, tenant_id, name, fixed, permissions_json) VALUES ('super-admin', 'tenant-1', 'SuperAdmin', 'superAdmin', '[]');",
 	);

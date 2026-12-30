@@ -134,7 +134,7 @@ describe("meetings and facilitators REST contract", () => {
 			}),
 		],
 	] as const)(
-		"rejects an in-transit %s after DELETE and leaves all records absent",
+		"rejects in-transit %s after DELETE, except the final result, and leaves all records absent",
 		async (_name, path, contentType, payload) => {
 			const { app, cookie, objects } = await deleteRaceFixture();
 			let deleteStatus: number | undefined;
@@ -165,7 +165,12 @@ describe("meetings and facilitators REST contract", () => {
 				duplex: "half",
 			} as RequestInit & { duplex: "half" });
 			expect(deleteStatus).toBe(204);
-			expect(response.status).toBe(409);
+			expect(response.status).toBe(_name === "result" ? 200 : 409);
+			if (_name === "result")
+				expect(await json(response)).toEqual({
+					status: "stoppedAndDeleted",
+					minutesDraft: "skipped",
+				});
 			expect(objects.size).toBe(0);
 			const detail = await request(
 				app,
@@ -399,7 +404,7 @@ describe("meetings and facilitators REST contract", () => {
 		}
 	});
 
-	it("deletes records, stops a running bot, and rejects all late bot writes", async () => {
+	it("deletes records, stops a running bot, accepts the late final result, and rejects other late writes", async () => {
 		const stop = vi.fn().mockResolvedValue(undefined);
 		const records = new InMemoryMeetingRecordRepository();
 		await records.seedRecording({
@@ -542,19 +547,24 @@ describe("meetings and facilitators REST contract", () => {
 				})
 			).status,
 		).toBe(409);
-		expect(
-			(
-				await request(app, "/api/bot/meetings/meeting-running/result", {
-					method: "PUT",
-					headers: botHeaders,
-					body: JSON.stringify({
-						admitted: true,
-						exitCode: 0,
-						voiceConsentJsonl: null,
-					}),
-				})
-			).status,
-		).toBe(409);
+		const lateResult = await request(
+			app,
+			"/api/bot/meetings/meeting-running/result",
+			{
+				method: "PUT",
+				headers: botHeaders,
+				body: JSON.stringify({
+					admitted: true,
+					exitCode: 0,
+					voiceConsentJsonl: null,
+				}),
+			},
+		);
+		expect(lateResult.status).toBe(200);
+		expect(await json(lateResult)).toEqual({
+			status: "stoppedAndDeleted",
+			minutesDraft: "skipped",
+		});
 		expect(objects.size).toBe(0);
 		const detail = await request(
 			app,

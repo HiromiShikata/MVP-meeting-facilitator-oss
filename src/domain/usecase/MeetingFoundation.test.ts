@@ -188,7 +188,11 @@ describe("meeting foundation domain contract", () => {
 			facilitatorId: null,
 		} as never;
 		const deps = {
-			meetings: { save: async () => undefined },
+			meetings: {
+				save: async () => undefined,
+				saveLiveStatus: async () => "saved" as const,
+				findById: async () => meeting,
+			},
 			meetingRecords: {
 				findRecording: async () => null,
 				findRecordingUpload: async () => ({

@@ -132,10 +132,10 @@ describe("meeting bot error and media contract", () => {
 			expect(response.status).toBe(200);
 			expect(await json(response)).toEqual({ status, minutesDraft: "skipped" });
 			expect(records.consents.get(id)).toHaveLength(2);
-			expect(records.findRecording(id)).resolves.toBeNull();
-			expect(records.listTranscript(id)).resolves.toEqual([]);
+			expect(await records.findRecording(id)).toBeNull();
+			expect(await records.listTranscript(id)).toEqual([]);
 			if (status === "stoppedAndDeleted")
-				expect(records.findStopRequest(id)).resolves.not.toBeNull();
+				expect(await records.findStopRequest(id)).not.toBeNull();
 		},
 	);
 
@@ -196,6 +196,56 @@ describe("meeting bot error and media contract", () => {
 			status: "stoppedAndDeleted",
 			minutesDraft: "skipped",
 		});
+	});
+	it("keeps a failed status when it changes during result processing", async () => {
+		const meeting = statusMeeting(
+			"meeting-failed-race",
+			"recordingAndTranscribing",
+		);
+		const records = new (class extends InMemoryMeetingRecordRepository {
+			async saveConsents(
+				...args: Parameters<InMemoryMeetingRecordRepository["saveConsents"]>
+			) {
+				await super.saveConsents(...args);
+				meeting.status = "failed";
+			}
+		})();
+		const app = makeApp({ meetings: [meeting] }, { meetingRecords: records });
+		const response = await request(
+			app,
+			"/api/bot/meetings/meeting-failed-race/result",
+			{
+				method: "PUT",
+				...botHeaders("test-bot-token"),
+				body: JSON.stringify({
+					exitCode: 0,
+					admitted: true,
+					voiceConsentJsonl: [
+						JSON.stringify({
+							question: "recording-and-transcription",
+							state: { phase: "asking" },
+							participant: null,
+						}),
+						JSON.stringify({
+							question: "recording-and-transcription",
+							state: { phase: "granted" },
+							participant: "external",
+						}),
+					].join("\n"),
+					meetStreamJsonl: JSON.stringify({
+						timestamp: "2026-12-25T20:50:00Z",
+						speaker: "External",
+						text: "discard",
+					}),
+				}),
+			},
+		);
+		expect(response.status).toBe(200);
+		expect(await json(response)).toEqual({
+			status: "failed",
+			minutesDraft: "skipped",
+		});
+		expect(await records.listMinutesRevisions(meeting.id)).toEqual([]);
 	});
 	it("rejects every bot route for a stopped tenant", async () => {
 		const app = makeApp({ tenants: [{ ...tenant, status: "stopped" }] });

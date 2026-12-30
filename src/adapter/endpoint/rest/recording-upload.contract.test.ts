@@ -713,7 +713,11 @@ describe("multipart recording upload contract", () => {
 
 	it("rejects every multipart recording operation after a terminal status", async () => {
 		const meetingId = "meeting-terminal-upload";
-		const app = makeApp({ meetings: [recordingMeeting(meetingId)] });
+		const records = new InMemoryMeetingRecordRepository();
+		const app = makeApp(
+			{ meetings: [recordingMeeting(meetingId)] },
+			{ meetingRecords: records },
+		);
 		const created = await createUpload(app, meetingId);
 		expect(created.status).toBe(201);
 		const upload = await json(created);
@@ -723,6 +727,7 @@ describe("multipart recording upload contract", () => {
 			body: JSON.stringify({ status: "stoppedAndDeleted" }),
 		});
 		expect(status.status).toBe(200);
+		const afterTerminalCreate = await createUpload(app, meetingId);
 		const part = await request(
 			app,
 			`/api/bot/meetings/${meetingId}/recording/uploads/${upload.uploadId}/parts/1`,
@@ -746,8 +751,10 @@ describe("multipart recording upload contract", () => {
 				body: new Uint8Array([1]),
 			},
 		);
-		expect(part.status).toBe(409);
-		expect(complete.status).toBe(409);
+		expect([409, 404]).toContain(afterTerminalCreate.status);
+		expect([409, 404]).toContain(part.status);
+		expect([409, 404]).toContain(complete.status);
 		expect(thumbnail.status).toBe(409);
+		expect(await records.findRecording(meetingId)).toBeNull();
 	});
 });

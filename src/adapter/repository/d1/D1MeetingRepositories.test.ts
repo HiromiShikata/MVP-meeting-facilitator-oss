@@ -547,6 +547,48 @@ describe("meeting conditional D1 operations", () => {
 		},
 	);
 
+	it.each([
+		["waitingAdmission", "transcribing", "saved"],
+		["askingConsent", "transcribing", "saved"],
+		["recordingAndTranscribing", "transcribing", "saved"],
+		["transcribing", "transcribing", "saved"],
+		["refused", "refused", "saved"],
+		["stoppedAndDeleted", "stoppedAndDeleted", "saved"],
+		["refused", "stoppedAndDeleted", "leftUnchanged"],
+		["stoppedAndDeleted", "refused", "leftUnchanged"],
+		["completedRecordingAndTranscript", "refused", "leftUnchanged"],
+		["scheduled", "refused", "leftUnchanged"],
+	] as const)(
+		"saveLiveStatus handles %s receiving %s as %s",
+		async (currentStatus, requestedStatus, expected) => {
+			const { database, repositoryDatabase } = createDatabase();
+			try {
+				const meetings = new D1MeetingRepository(repositoryDatabase);
+				const meeting = {
+					id: `live-status-${currentStatus}-${requestedStatus}`,
+					tenantId: "tenant-a",
+					organizationId: "organization-a",
+					calendarEventId: `event-${currentStatus}-${requestedStatus}`,
+					title: "Status",
+					startsAt: "2026-12-25T20:00:00Z",
+					endsAt: "2026-12-25T21:00:00Z",
+					meetUrl: "https://meet.google.com/status",
+					status: currentStatus,
+					facilitatorId: null,
+				};
+				await meetings.save(meeting);
+				expect(await meetings.saveLiveStatus(meeting.id, requestedStatus)).toBe(
+					expected,
+				);
+				expect((await meetings.findById(meeting.id))?.status).toBe(
+					expected === "saved" ? requestedStatus : currentStatus,
+				);
+			} finally {
+				database.close();
+			}
+		},
+	);
+
 	it("saveFromInvitation inserts a new meeting", async () => {
 		const { database, repositoryDatabase } = createDatabase();
 		try {

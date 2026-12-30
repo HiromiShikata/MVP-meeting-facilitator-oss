@@ -45,7 +45,8 @@ import {
 	pkceS256Challenge,
 	randomBase64UrlToken,
 } from "./src/adapter/identity/encoding";
-import { ResendMailSender } from "./src/adapter/mail/ResendMailSender";
+import { SesMailSender } from "./src/adapter/mail/SesMailSender";
+import { alwaysRequiredEnvironmentNames } from "./scripts/required-worker-environment.mjs";
 import { StripePaymentGateway } from "./src/adapter/gateway/StripePaymentGateway";
 import { hashToken } from "./src/domain/usecase/tokenHash";
 import { hashPassword } from "./src/domain/entity/UserPassword";
@@ -94,7 +95,9 @@ type Bindings = {
 	GOOGLE_OAUTH_CLIENT_SECRET?: string;
 	SECRET_ENCRYPTION_KEY?: string;
 	CODE_HASH_KEY?: string;
-	RESEND_API_KEY?: string;
+	SES_REGION?: string;
+	SES_ACCESS_KEY_ID?: string;
+	SES_SECRET_ACCESS_KEY?: string;
 	MAIL_FROM_ADDRESS?: string;
 	OPERATOR_EMAIL?: string;
 	PAID_SIGN_UP_ENABLED?: string;
@@ -114,11 +117,11 @@ type Bindings = {
 };
 type AssetRequest = Parameters<Fetcher["fetch"]>[0];
 
-const requiredEnv = (env: Bindings, names: (keyof Bindings)[]): string[] => {
-	const missing = names.filter((name) => !env[name]);
+const requiredEnv = (env: Bindings, names: readonly string[]): string[] => {
+	const missing = names.filter((name) => !env[name as keyof Bindings]);
 	if (missing.length > 0)
 		throw new Error(`missing environment values: ${missing.join(", ")}`);
-	return names.map((name) => env[name] as string);
+	return names.map((name) => env[name as keyof Bindings] as string);
 };
 
 const sixDigitCode = () =>
@@ -134,22 +137,21 @@ async function buildExtraDeps(
 	const [
 		secretEncryptionKey,
 		codeHashKey,
-		resendApiKey,
+		sesRegion,
+		sesAccessKeyId,
+		sesSecretAccessKey,
 		mailFromAddress,
 		operatorEmail,
-	] = requiredEnv(env, [
-		"SECRET_ENCRYPTION_KEY",
-		"CODE_HASH_KEY",
-		"RESEND_API_KEY",
-		"MAIL_FROM_ADDRESS",
-		"OPERATOR_EMAIL",
-	]);
+	] = requiredEnv(env, alwaysRequiredEnvironmentNames);
 	const hashCode = await createCodeHmacHasher(codeHashKey);
 	const paid = readPaidSignUpConfig(env);
-	const mailSender = new ResendMailSender({
+	const mailSender = new SesMailSender({
 		fetch: (input, init) => fetch(input, init),
-		apiKey: resendApiKey,
+		region: sesRegion,
+		accessKeyId: sesAccessKeyId,
+		secretAccessKey: sesSecretAccessKey,
 		fromAddress: mailFromAddress,
+		now: () => new Date(),
 	});
 	const secretCipher = await createAesGcmSecretCipher(secretEncryptionKey);
 	const secretKey = await crypto.subtle.importKey(

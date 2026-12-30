@@ -155,10 +155,27 @@ const createDatabase = () => {
 	return { raw, db: createNodeSqliteDatabase(raw) };
 };
 
+// Reads a sent message back from the SESv2 SendEmail request body.
+const mailFromSesBody = (body: string) => {
+	const request = JSON.parse(body) as {
+		Destination: { ToAddresses: string[] };
+		Content: {
+			Simple: { Subject: { Data: string }; Body: { Text: { Data: string } } };
+		};
+	};
+	return {
+		to: request.Destination.ToAddresses[0],
+		subject: request.Content.Simple.Subject.Data,
+		text: request.Content.Simple.Body.Text.Data,
+	};
+};
+
 const requiredSecrets = {
 	SECRET_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64url"),
 	CODE_HASH_KEY: Buffer.alloc(32, 3).toString("base64url"),
-	RESEND_API_KEY: "resend-test-key",
+	SES_REGION: "ap-northeast-1",
+	SES_ACCESS_KEY_ID: "AKIAEXAMPLETESTKEY",
+	SES_SECRET_ACCESS_KEY: "ses-test-secret",
 	MAIL_FROM_ADDRESS: "from@example.test",
 	OPERATOR_EMAIL: "ops@example.test",
 };
@@ -276,7 +293,7 @@ describe("scheduled daily work", () => {
 		vi.stubGlobal(
 			"fetch",
 			async (_input: unknown, init?: { body?: string }) => {
-				mails.push(JSON.parse(init?.body ?? "{}"));
+				mails.push(mailFromSesBody(init?.body ?? "{}"));
 				return new Response("{}", { status: 200 });
 			},
 		);
@@ -359,7 +376,7 @@ describe("scheduled daily work", () => {
 		vi.stubGlobal(
 			"fetch",
 			async (_input: unknown, init?: { body?: string }) => {
-				mails.push(JSON.parse(init?.body ?? "{}"));
+				mails.push(mailFromSesBody(init?.body ?? "{}"));
 				return new Response("{}", { status: 200 });
 			},
 		);

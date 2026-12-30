@@ -1,4 +1,5 @@
 import type { Plan } from "../../domain/entity/Plan";
+import { paidSignUpRequiredEnvironmentNames } from "../../../scripts/required-worker-environment.mjs";
 
 export type PaidSignUpEnvironment = Partial<
 	Record<
@@ -21,17 +22,6 @@ export type PaidSignUpConfig = {
 	stripeWebhookSecret: string;
 	plans: Plan[];
 };
-
-const REQUIRED_NAMES = [
-	"APP_BASE_URL",
-	"STRIPE_SECRET_KEY",
-	"STRIPE_WEBHOOK_SECRET",
-	"PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN",
-	"PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN",
-	"PAID_PLAN_INCLUDED_MEETING_MINUTES",
-	"PAID_PLAN_STRIPE_PRICE_ID",
-	"PAID_PLAN_STRIPE_TAX_RATE_ID",
-] as const;
 
 const PAID_PLAN_ID = "standard";
 
@@ -88,7 +78,9 @@ export function readPaidSignUpConfig(
 	env: PaidSignUpEnvironment,
 ): PaidSignUpConfig | null {
 	if (!isPaidSignUpEnabled(env)) return null;
-	const missing = REQUIRED_NAMES.filter((name) => !env[name]);
+	const missing = paidSignUpRequiredEnvironmentNames.filter(
+		(name) => !env[name as keyof PaidSignUpEnvironment],
+	);
 	if (missing.length > 0)
 		throw new Error(
 			`PAID_SIGN_UP_ENABLED is set but these values are missing: ${missing.join(", ")}`,

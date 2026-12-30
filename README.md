@@ -33,7 +33,9 @@ Required. When one is missing, the Worker fails with an error that names every m
 
 - `SECRET_ENCRYPTION_KEY`: base64url AES-GCM key that encrypts stored secrets.
 - `CODE_HASH_KEY`: base64url 32-byte HMAC-SHA256 key that hashes 6-digit codes (sign-up verification and password reset).
-- `RESEND_API_KEY`: Resend API key used to send mail.
+- `SES_REGION`: AWS region of the Amazon SES account that sends mail, such as `ap-northeast-1`.
+- `SES_ACCESS_KEY_ID`: access key ID of an IAM user allowed to call `ses:SendEmail`.
+- `SES_SECRET_ACCESS_KEY`: secret access key paired with `SES_ACCESS_KEY_ID`.
 - `MAIL_FROM_ADDRESS`: sender address for outgoing mail.
 - `OPERATOR_EMAIL`: operator address that receives error notifications.
 

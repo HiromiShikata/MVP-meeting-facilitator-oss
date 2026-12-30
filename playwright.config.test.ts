@@ -4,7 +4,9 @@ import playwrightConfig from "./playwright.config";
 const requiredEnvironmentKeys = [
 	"SECRET_ENCRYPTION_KEY",
 	"CODE_HASH_KEY",
-	"RESEND_API_KEY",
+	"SES_REGION",
+	"SES_ACCESS_KEY_ID",
+	"SES_SECRET_ACCESS_KEY",
 	"MAIL_FROM_ADDRESS",
 	"OPERATOR_EMAIL",
 ] as const;

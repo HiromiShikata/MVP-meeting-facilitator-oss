@@ -20,6 +20,20 @@ const WEBHOOK_SECRET = "whsec_example";
 const PRODUCT = "meeting-facilitator";
 
 export type SentMail = { to: string; subject: string; text: string };
+
+const sesRequestToMail = (body: string): SentMail => {
+	const request = JSON.parse(body) as {
+		Destination: { ToAddresses: string[] };
+		Content: {
+			Simple: { Subject: { Data: string }; Body: { Text: { Data: string } } };
+		};
+	};
+	return {
+		to: request.Destination.ToAddresses[0] as string,
+		subject: request.Content.Simple.Subject.Data,
+		text: request.Content.Simple.Body.Text.Data,
+	};
+};
 export type StripeSessionStatus = "open" | "complete";
 
 const base64UrlKey = () => randomBytes(32).toString("base64url");
@@ -110,7 +124,9 @@ export function createPaidSaasHarness() {
 		ASSETS: { fetch: async () => new Response("asset") },
 		SECRET_ENCRYPTION_KEY: base64UrlKey(),
 		CODE_HASH_KEY: base64UrlKey(),
-		RESEND_API_KEY: "re_example",
+		SES_REGION: "ap-northeast-1",
+		SES_ACCESS_KEY_ID: "AKIAEXAMPLEHARNESS",
+		SES_SECRET_ACCESS_KEY: "example-ses-secret",
 		MAIL_FROM_ADDRESS: "no-reply@example.com",
 		OPERATOR_EMAIL,
 		BOT_API_TOKEN: "bot-example",
@@ -127,9 +143,9 @@ export function createPaidSaasHarness() {
 
 	const fetchFake = async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = new URL(input instanceof Request ? input.url : String(input));
-		if (url.hostname === "api.resend.com") {
-			mails.push(JSON.parse(String(init?.body)) as SentMail);
-			return jsonResponse({ id: `mail-${mails.length}` });
+		if (/^email\.[a-z0-9-]+\.amazonaws\.com$/.test(url.hostname)) {
+			mails.push(sesRequestToMail(String(init?.body)));
+			return jsonResponse({ MessageId: `mail-${mails.length}` });
 		}
 		if (url.hostname === "api.stripe.com") {
 			if (stripeDown) throw new Error("connect ECONNREFUSED 203.0.113.9:443");

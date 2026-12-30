@@ -19,6 +19,20 @@ const base64UrlKey = () => randomBytes(32).toString("base64url");
 
 type SentMail = { to: string; subject: string; text: string };
 
+const sesRequestToMail = (body: string): SentMail => {
+	const request = JSON.parse(body) as {
+		Destination: { ToAddresses: string[] };
+		Content: {
+			Simple: { Subject: { Data: string }; Body: { Text: { Data: string } } };
+		};
+	};
+	return {
+		to: request.Destination.ToAddresses[0] as string,
+		subject: request.Content.Simple.Subject.Data,
+		text: request.Content.Simple.Body.Text.Data,
+	};
+};
+
 class FakeRecordingBucket {
 	readonly objects = new Map<string, Uint8Array>();
 	async put(key: string, value: ArrayBuffer | ArrayBufferView | string) {
@@ -84,7 +98,9 @@ const paidEnv = (db: unknown, bucket: FakeRecordingBucket) => ({
 	ASSETS: { fetch: async () => new Response("asset") },
 	SECRET_ENCRYPTION_KEY: base64UrlKey(),
 	CODE_HASH_KEY: base64UrlKey(),
-	RESEND_API_KEY: "re_e2e",
+	SES_REGION: "ap-northeast-1",
+	SES_ACCESS_KEY_ID: "test-ses-access-id",
+	SES_SECRET_ACCESS_KEY: "e2e-ses-secret",
 	MAIL_FROM_ADDRESS: "no-reply@facilitator.example.test",
 	OPERATOR_EMAIL: "operator@facilitator.example.test",
 	BOT_API_TOKEN: "bot-e2e",
@@ -105,9 +121,9 @@ function installFakeNetwork(
 ) {
 	const fake = async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = new URL(input instanceof Request ? input.url : String(input));
-		if (url.hostname === "api.resend.com") {
-			mails.push(JSON.parse(String(init?.body)) as SentMail);
-			return jsonResponse({ id: `mail-${mails.length}` });
+		if (/^email\.[a-z0-9-]+\.amazonaws\.com$/.test(url.hostname)) {
+			mails.push(sesRequestToMail(String(init?.body)));
+			return jsonResponse({ MessageId: `mail-${mails.length}` });
 		}
 		if (url.hostname === "api.stripe.com") {
 			stripeCalls.push({ path: url.pathname, body: String(init?.body ?? "") });

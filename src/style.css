@@ -526,6 +526,20 @@ label {
 .image-upload-row {
 	display: flex;
 }
+.image-upload-row > div {
+	display: grid;
+	grid-template-columns: 200px minmax(0, 1fr);
+	grid-template-rows: auto auto;
+	column-gap: 44px;
+	align-items: center;
+}
+.image-upload-row .image-preview {
+	grid-row: 1 / 3;
+}
+.image-upload-row .image-upload-label,
+.image-upload-row .upload-button {
+	grid-column: 2;
+}
 .image-preview {
 	border: 1px solid #aaa;
 	width: 100px;
@@ -1025,7 +1039,8 @@ label {
 .meeting-table a,
 .facilitator-table a,
 .ui-table a,
-.meeting-card a {
+.meeting-card a,
+.facilitator-card a {
 	color: inherit;
 	text-decoration: none;
 }

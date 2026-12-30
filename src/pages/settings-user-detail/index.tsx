@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Card, Select, Label } from "../../components/ui";
+import { Select, Label } from "../../components/ui";
 import UserDetailProfile from "./adapter/presentation/UserDetailProfile";
 import UserDetailGrantsTable from "./adapter/presentation/UserDetailGrantsTable";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
@@ -49,23 +49,30 @@ export default function SettingsUserDetailPage({
 			setUser(u.user);
 			setOrgs(o.organizations);
 			setGrants(
-				(u.user.grants ?? []).map((grant) => {
-					const organizations = grant.organizations ?? [];
-					return {
-						...grant,
-						organizationId: organizations[0]?.organizationId,
-						organizationName: organizations
-							.map(
-								(organization) =>
-									o.organizations.find(
-										(candidate) => candidate.id === organization.organizationId,
-									)?.name ?? "",
-							)
-							.filter(Boolean)
-							.join(" / "),
-						includeChildren: organizations[0]?.includeChildren ?? false,
-					};
-				}),
+				(u.user.grants ?? [])
+					.map((grant) => {
+						const organizations = grant.organizations ?? [];
+						return {
+							...grant,
+							organizationId: organizations[0]?.organizationId,
+							organizationName: organizations
+								.map(
+									(organization) =>
+										o.organizations.find(
+											(candidate) =>
+												candidate.id === organization.organizationId,
+										)?.name ?? "",
+								)
+								.filter(Boolean)
+								.join(" / "),
+							includeChildren: organizations[0]?.includeChildren ?? false,
+						};
+					})
+					.sort(
+						(left, right) =>
+							(({ Owner: 0, SuperAdmin: 1 })[left.roleName] ?? 2) -
+							({ Owner: 0, SuperAdmin: 1 }[right.roleName] ?? 2),
+					),
 			);
 			const assignable = (r.roles || []).filter(
 				(role) => role.fixed !== "superAdmin",
@@ -141,7 +148,7 @@ export default function SettingsUserDetailPage({
 	return (
 		<>
 			<h1>ユーザー詳細</h1>
-			<Card>
+			<div>
 				{user && (
 					<UserDetailProfile
 						name={user.name}
@@ -227,7 +234,7 @@ export default function SettingsUserDetailPage({
 					</>
 				)}
 				{error && <p role="alert">{error}</p>}
-			</Card>
+			</div>
 		</>
 	);
 }

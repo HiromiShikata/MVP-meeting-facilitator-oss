@@ -80,8 +80,10 @@ export function createUserRoutes(
 		const grants = await grantView(user.id);
 		const roles = await deps.roles.listByTenant(tenantId);
 		const rolePriority = (roleId: string) => {
-			const fixed = roles.find((role) => role.id === roleId)?.fixed;
-			return fixed === "owner" ? 0 : fixed === "superAdmin" ? 1 : 2;
+			const role = roles.find((item) => item.id === roleId);
+			if (role?.fixed === "owner" || role?.name === "Owner") return 0;
+			if (role?.fixed === "superAdmin" || role?.name === "SuperAdmin") return 1;
+			return 2;
 		};
 		grants.sort(
 			(left, right) => rolePriority(left.roleId) - rolePriority(right.roleId),

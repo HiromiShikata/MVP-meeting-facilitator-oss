@@ -27,15 +27,15 @@ export default function TenantDetailForm({
 				);
 			}}
 		>
-			<label>
+			<label style={{ display: "grid" }}>
 				会社名
 				<input name="companyName" defaultValue={companyName} />
 			</label>
-			<label>
+			<label style={{ display: "grid" }}>
 				英字名
 				<input name="slug" defaultValue={slug} />
 			</label>
-			<label htmlFor="owner-user-id">
+			<label htmlFor="owner-user-id" style={{ display: "grid" }}>
 				Owner
 				{owners.length ? (
 					<select

@@ -266,7 +266,7 @@ export default function FacilitatorDetailPresentation({
 								<tr key={line.sceneKey}>
 									<td>{labels[line.sceneKey] ?? line.sceneKey}</td>
 									<td>
-										<textarea
+										<input
 											value={line.text}
 											onChange={(event) =>
 												setFacilitator({

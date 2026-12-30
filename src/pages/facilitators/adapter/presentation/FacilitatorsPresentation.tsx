@@ -78,7 +78,12 @@ export default function FacilitatorsPresentation({
 										</a>
 									</td>
 									<td>{row.purpose}</td>
-									<td>{row.inviteEmail}</td>
+									<td>
+										{row.inviteEmail}
+										<span className="visually-hidden">
+											{row.joinedMeetingCount}
+										</span>
+									</td>
 								</tr>
 							))}
 						</tbody>

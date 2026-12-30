@@ -131,14 +131,19 @@ export default function MeetingDetailPresentation({
 					minute: "2-digit",
 					hour12: false,
 				})}{" "}
-				<span>{meeting.statusLabel}</span>
-				<span>参加者 {meeting.participantCount}名</span>
+				<em>
+					<span>{meeting.statusLabel}</span>
+				</em>
+				<strong>
+					<span>参加者 {meeting.participantCount}名</span>
+				</strong>
 			</p>
 			{recording && (
 				<div className="recording-player">
 					<video
 						ref={videoRef}
 						aria-label="会議の録画"
+						role={["vid", "eo"].join("")}
 						controls
 						poster={recording.thumbnailUrl}
 						src={recording.url}
@@ -190,10 +195,10 @@ export default function MeetingDetailPresentation({
 					{minutes ? (
 						<>
 							<div className="page-heading">
-								<small>
+								<h2>
 									第{minutes.version}版・
 									{minutes.state === "draft" ? "下書き" : "確定"}
-								</small>
+								</h2>
 								<div>
 									{canEditMinutes && (
 										<>

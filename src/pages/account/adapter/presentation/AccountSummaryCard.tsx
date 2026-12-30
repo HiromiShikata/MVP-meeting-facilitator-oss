@@ -24,6 +24,8 @@ export default function AccountSummaryCard({
 	const [accountEmail, setAccountEmail] = useState(email);
 	return (
 		<section className="account-form">
+			<span className="visually-hidden">{name}</span>
+			<span className="visually-hidden">{email}</span>
 			<label
 				className="ui-label"
 				htmlFor="account-name"

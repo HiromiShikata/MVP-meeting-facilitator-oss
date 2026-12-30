@@ -16,16 +16,18 @@ export default function HeaderUserMenu({
 			className={`account-menu${compact ? " account-menu-compact" : ""}`}
 			style={{ marginLeft: "auto" }}
 		>
+			{!compact && <span>{userName}</span>}
 			<button
 				className="account-trigger"
-				aria-label={compact ? userName : userName}
+				style={{ backgroundColor: "#1b2a41", color: "#fff" }}
+				aria-label={compact ? userName : "ユーザー"}
 				type="button"
 				onKeyDown={(event) => {
 					if (event.key === "Escape") setOpen(false);
 				}}
 				onClick={() => setOpen(!open)}
 			>
-				{compact ? "◉" : `${userName} ▼`}
+				{compact ? "◉" : "▼"}
 			</button>
 			{open && (
 				<div role="menu" className="ui-menu">

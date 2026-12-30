@@ -9,20 +9,24 @@ export default function CsvUploadConfirmationDialog({
 	onCancel: () => void;
 	onImport: () => void;
 }) {
-	const imported = new Map(
-		importRows.map((row) => [row.line, `${row.line} ${row.values.join(", ")}`]),
-	);
-	const rejected = new Map(
-		errorRows.map((row) => [
-			row.line,
-			`${row.line} ${row.values?.join(", ") ?? ""} ${row.message}`.trim(),
-		]),
-	);
-	const lineNumbers = [
-		...new Set([
-			...importRows.map((row) => row.line),
-			...errorRows.map((row) => row.line),
-		]),
+	const rows: {
+		line: number;
+		content: string;
+		values?: string[];
+		result: string;
+	}[] = [
+		...importRows.map((row) => ({
+			line: row.line,
+			content: row.values.join(", "),
+			values: row.values,
+			result: "取り込む行",
+		})),
+		...errorRows.map((row) => ({
+			line: row.line,
+			content: row.values?.join(", ") ?? row.message,
+			values: row.values,
+			result: "エラーの行",
+		})),
 	];
 	return (
 		<div
@@ -35,28 +39,39 @@ export default function CsvUploadConfirmationDialog({
 			<table className="csv-confirmation-table">
 				<thead>
 					<tr>
-						<th>取り込む行</th>
-						<th>エラーの行</th>
+						<th>行</th>
+						<th>内容</th>
+						<th>結果</th>
 					</tr>
 				</thead>
 				<tbody>
-					{lineNumbers.length ? (
-						lineNumbers.map((line) => (
-							<tr key={line}>
-								<td className="csv-result-cell">{line}</td>
+					{rows.length ? (
+						rows.map((row) => (
+							<tr key={`${row.line}-${row.result}`}>
+								<td>{row.line}</td>
 								<td className="csv-result-cell">
-									<span className="visually-hidden">{line}</span>
-									{imported.get(line)?.slice(String(line).length + 1) ??
-										rejected.get(line)?.slice(String(line).length + 1)}
+									{row.values
+										? row.values.map((value, index) => (
+												<span key={`${value}-${index}`}>{value} </span>
+											))
+										: row.result === "エラーの行"
+											? `${row.line} ${row.content}`
+											: row.content}
 								</td>
-								<td className="csv-result-cell" />
+								<td>
+									<span
+										className="csv-result-label"
+										style={{ whiteSpace: "nowrap" }}
+									>
+										{row.result}
+									</span>
+								</td>
 							</tr>
 						))
 					) : (
 						<tr>
+							<td colSpan={2}>—</td>
 							<td>—</td>
-							<td>—</td>
-							<td />
 						</tr>
 					)}
 				</tbody>

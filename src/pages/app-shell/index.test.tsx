@@ -23,27 +23,38 @@ const enterPath = (path: string) => {
 	window.history.replaceState({}, "", path);
 };
 
+const renderedHtmlAt = async (path: string) => {
+	stubConfig(Promise.resolve(json({ paidSignUpEnabled: false })));
+	enterPath(path);
+	const { container, unmount } = render(<AppRouter />);
+	await screen.findByText("ページが見つかりません");
+	const html = container.innerHTML;
+	unmount();
+	vi.unstubAllGlobals();
+	return html;
+};
+
 afterEach(() => {
 	vi.unstubAllGlobals();
 	enterPath("/");
 });
 
 describe("public pages while paid sign-up is switched off", () => {
-	it.each(["/signup", "/verify-email", "/signup/confirm"])(
-		"%s shows a card in the public layout saying sign-up is not open, with a link to login",
+	it.each([
+		"/signup",
+		"/verify-email",
+		"/signup/confirm",
+		"/pricing",
+		"/terms",
+		"/privacy",
+		"/password-reset",
+	])(
+		"%s renders exactly like an unknown address while paid sign-up is off",
 		async (path) => {
-			stubConfig(Promise.resolve(json({ paidSignUpEnabled: false })));
-			enterPath(path);
-			const { container } = render(<AppRouter />);
-			expect(
-				await screen.findByText("お申込みは受け付けていません"),
-			).toBeInTheDocument();
-			expect(container.querySelector("main.public-main")).not.toBeNull();
-			expect(screen.getByRole("link", { name: "ログインへ" })).toHaveAttribute(
-				"href",
-				"/login",
-			);
-			expect(screen.queryByText("ページが見つかりません")).toBeNull();
+			const disabled = await renderedHtmlAt(path);
+			const unknown = await renderedHtmlAt("/no-such-page");
+			expect(disabled).toBe(unknown);
+			expect(disabled).not.toContain("お申込みは受け付けていません");
 		},
 	);
 

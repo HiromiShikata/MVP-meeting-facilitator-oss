@@ -15,7 +15,7 @@ const extraWithPaidSignUp = (enabled: boolean): FacilitatorExtraDeps =>
 		plans: [],
 	}) as never;
 
-describe("auth config reports whether paid sign-up is enabled", () => {
+describe("auth config reports paidSignUpEnabled only while paid sign-up is enabled", () => {
 	it.each([
 		[false, false],
 		[true, true],
@@ -26,7 +26,9 @@ describe("auth config reports whether paid sign-up is enabled", () => {
 				makeApp({}, { extra: extraWithPaidSignUp(enabled) }),
 				"/api/auth/config",
 			);
-			expect((await json(response)).paidSignUpEnabled).toBe(expected);
+			expect((await json(response)).paidSignUpEnabled).toBe(
+				expected ? true : undefined,
+			);
 		},
 	);
 });

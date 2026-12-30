@@ -109,7 +109,6 @@ describe("SidebarNavigation paid SaaS entries", () => {
 			"ユーザー",
 			"ロール",
 			"テナント",
-			"セキュリティ",
 		]);
 	});
 });

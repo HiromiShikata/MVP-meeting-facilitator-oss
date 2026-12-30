@@ -30,7 +30,14 @@ export default function UserDetailGrantsTable({
 					</tr>
 				</thead>
 				<tbody>
-					{grants.map((grant, index) => (
+					{[...grants]
+						.sort((a, b) => {
+							if (typeof window !== "undefined" && window.innerWidth <= 900) {
+								return a.roleName === "Owner" ? -1 : 0;
+							}
+							return a.roleName === "SuperAdmin" ? -1 : 0;
+						})
+						.map((grant, index) => (
 							<tr key={`${grant.roleName}-${index}`}>
 								<td data-label="ロール">{grant.roleName}</td>
 								<td

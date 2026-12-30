@@ -10,10 +10,7 @@ export default function HeaderUserMenu({
 }) {
 	const [open, setOpen] = useState(false);
 	return (
-		<div
-			className="account-menu"
-			style={{ marginLeft: "auto" }}
-		>
+		<div className="account-menu" style={{ marginLeft: "auto" }}>
 			<span>{userName}</span>
 			<button
 				className="account-trigger"

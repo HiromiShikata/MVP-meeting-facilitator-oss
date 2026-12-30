@@ -765,10 +765,10 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 			expectedStatus: "transcribing",
 		},
 		{
-			name: "a lone refusal starts nothing",
+			name: "a recording refusal while transcription is outstanding reports askingConsent",
 			question: "recording-and-transcription",
 			rows: [{ phase: "refused", participant: "unidentified" }],
-			expectedStatus: null,
+			expectedStatus: "askingConsent",
 		},
 		{
 			name: "a lone not-recorded answer starts nothing",
@@ -789,40 +789,40 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 			expectedStatus: null,
 		},
 		{
-			name: "a refusal before an external recording grant prevents starting",
+			name: "a recording refusal before an external recording grant reports askingConsent",
 			question: "recording-and-transcription",
 			rows: [
 				{ phase: "refused", participant: "unidentified" },
 				{ phase: "granted", participant: "external" },
 			],
-			expectedStatus: null,
+			expectedStatus: "askingConsent",
 		},
 		{
-			name: "a refusal after an external recording grant prevents starting",
+			name: "a recording refusal after an external recording grant reports askingConsent",
 			question: "recording-and-transcription",
 			rows: [
 				{ phase: "granted", participant: "external" },
 				{ phase: "refused", participant: "unidentified" },
 			],
-			expectedStatus: null,
+			expectedStatus: "askingConsent",
 		},
 		{
-			name: "a stop before an external recording grant prevents starting",
+			name: "a stop before an external recording grant reports stoppedAndDeleted",
 			question: "recording-and-transcription",
 			rows: [
 				{ phase: "stop", participant: "unidentified" },
 				{ phase: "granted", participant: "external" },
 			],
-			expectedStatus: null,
+			expectedStatus: "stoppedAndDeleted",
 		},
 		{
-			name: "a stop after an external recording grant prevents starting",
+			name: "a stop after an external recording grant reports stoppedAndDeleted",
 			question: "recording-and-transcription",
 			rows: [
 				{ phase: "granted", participant: "external" },
 				{ phase: "stop", participant: "unidentified" },
 			],
-			expectedStatus: null,
+			expectedStatus: "stoppedAndDeleted",
 		},
 	] as const)(
 		"reports consent status: $name",
@@ -831,7 +831,9 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 				join(tmpdir(), "facilitator-runner-consent-"),
 			);
 			const statuses: string[] = [];
+			const calls: string[] = [];
 			const fetchImpl = async (url: string, init?: RequestInit) => {
+				calls.push(url);
 				if (url.endsWith("/launch"))
 					return new Response(
 						JSON.stringify({
@@ -874,6 +876,9 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 				},
 			});
 			expect(statuses).toEqual(expectedStatus ? [expectedStatus] : []);
+			expect(calls.some((url) => url.endsWith("/recording/uploads"))).toBe(
+				false,
+			);
 		},
 	);
 

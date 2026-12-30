@@ -132,7 +132,7 @@ label {
 .ui-overlay {
 	position: fixed;
 	inset: 0;
-	background: #0006;
+	background: #0004;
 }
 .ui-dialog {
 	position: fixed;
@@ -140,7 +140,8 @@ label {
 	top: 50%;
 	transform: translate(-50%, -50%);
 	background: #fff;
-	border: 1px solid #111;
+	border: 1px solid #aaa;
+	border-radius: 8px;
 	padding: 24px;
 	width: min(520px, calc(100% - 32px));
 	display: grid;

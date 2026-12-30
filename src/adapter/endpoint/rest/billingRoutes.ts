@@ -227,10 +227,17 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 			stripeSessionId: session.id,
 		});
 		if (!attached) return errorJson(context, "checkoutInProgress", 409);
-		await deps.contracts.save({
+		const nextContract = {
 			...(existing ?? emptyContract(caller.tenant.id)),
 			planId: plan.id,
-		});
+		};
+		if (existing) {
+			const saved = await deps.contracts.saveIfLastStripeEventIs(
+				nextContract,
+				existing.lastStripeEventAtIso,
+			);
+			if (!saved) return errorJson(context, "checkoutInProgress", 409);
+		} else await deps.contracts.save(nextContract);
 		return context.json({ url: session.url });
 	});
 
@@ -252,14 +259,22 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 			cancelAtPeriodEnd: true,
 			idempotencyKey: deps.newId(),
 		});
-		await deps.contracts.save({
-			...contract,
-			status:
-				contract.status === "paymentFailed"
-					? "paymentFailed"
-					: "cancelScheduled",
-			cancelRequestedAtIso: deps.clock.nowIso(),
-		});
+		const saved = await deps.contracts.saveIfLastStripeEventIs(
+			{
+				...contract,
+				status:
+					contract.status === "paymentFailed"
+						? "paymentFailed"
+						: "cancelScheduled",
+				cancelRequestedAtIso: deps.clock.nowIso(),
+			},
+			contract.lastStripeEventAtIso,
+		);
+		if (!saved) {
+			const latest = await deps.contracts.findByTenantId(tenantId);
+			if (latest?.status === "ended") return context.json({ status: "ended" });
+			return errorJson(context, "contractConflict", 409);
+		}
 		if (deps.tenantAudit)
 			await deps.tenantAudit(
 				tenantAuditEntry(context, {
@@ -294,11 +309,20 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 			cancelAtPeriodEnd: false,
 			idempotencyKey: deps.newId(),
 		});
-		await deps.contracts.save({
-			...contract,
-			status: contract.status === "paymentFailed" ? "paymentFailed" : "active",
-			cancelRequestedAtIso: null,
-		});
+		const saved = await deps.contracts.saveIfLastStripeEventIs(
+			{
+				...contract,
+				status:
+					contract.status === "paymentFailed" ? "paymentFailed" : "active",
+				cancelRequestedAtIso: null,
+			},
+			contract.lastStripeEventAtIso,
+		);
+		if (!saved) {
+			const latest = await deps.contracts.findByTenantId(tenantId);
+			if (latest?.status === "ended") return context.json({ status: "ended" });
+			return errorJson(context, "contractConflict", 409);
+		}
 		if (deps.tenantAudit)
 			await deps.tenantAudit(
 				tenantAuditEntry(context, {

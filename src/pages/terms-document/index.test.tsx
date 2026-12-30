@@ -65,6 +65,7 @@ describe("terms document page kind selection", () => {
 			stubTermsFetch(() => jsonResponse({ versions: allVersions() }));
 			render(<TermsDocumentPage productName={PRODUCT_NAME} kind={kind} />);
 			expect(await screen.findByText(body)).toBeInTheDocument();
+			expect(document.title).toBe(title);
 			expect(
 				screen.getByRole("heading", { level: 2, name: title }),
 			).toBeInTheDocument();

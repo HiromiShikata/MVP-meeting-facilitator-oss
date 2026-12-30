@@ -880,3 +880,21 @@ describe("SignUpPage password handling", () => {
 		expectNoPasswordLeak();
 	});
 });
+
+describe("SignUpPage titles", () => {
+	it("sets the title from each screen heading", async () => {
+		render(<SignUpHost />);
+		await screen.findByRole("button", { name: ACCOUNT_SUBMIT });
+		expect(document.title).toBe("申込み");
+
+		await reachVerification();
+		expect(document.title).toBe("メールアドレスの確認");
+
+		enterCode(CODE);
+		await waitFor(() => {
+			expect(window.location.pathname).toBe("/signup/confirm");
+		});
+		await screen.findByText(/41,800円/);
+		expect(document.title).toBe("申込みの最終確認");
+	});
+});

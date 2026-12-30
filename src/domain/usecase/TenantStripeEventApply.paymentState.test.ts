@@ -45,7 +45,7 @@ const paymentFailed = (id = "evt_failed"): TenantStripeEvent => ({
 	tenantId: "tenant-a",
 	subscriptionId: "sub_a",
 	invoiceId: `in_${id}`,
-	amountDueYen: 33000,
+	amountDueYen: 1100,
 });
 
 const subscriptionUpdated = (
@@ -70,7 +70,7 @@ const invoicePaid = (): TenantStripeEvent => ({
 	tenantId: "tenant-a",
 	subscriptionId: "sub_a",
 	invoiceId: "in_paid",
-	amountDueYen: 33000,
+	amountDueYen: 1100,
 	periodStartIso: periodEndIso,
 	periodEndIso: "2026-03-01T00:00:00.000Z",
 });
@@ -109,7 +109,7 @@ const apply = async (events: TenantStripeEvent[]) => {
 const plan: Plan = {
 	id: "standard",
 	monthlyAmountExcludingTaxYen: 30000,
-	monthlyAmountIncludingTaxYen: 33000,
+	monthlyAmountIncludingTaxYen: 1100,
 	includedMeetingMinutes: 60,
 	billingPeriod: "monthly",
 	stripePriceId: "price_standard",

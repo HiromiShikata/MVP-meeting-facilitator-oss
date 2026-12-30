@@ -79,7 +79,7 @@ describe("settings billing page: status, badge and offered actions", () => {
 		{
 			status: "paymentFailed",
 			badge: "支払い失敗",
-			offered: ["支払い方法・領収書"],
+			offered: ["支払い方法・領収書", "解約する", "解約を取り消す"],
 		},
 		{
 			status: "awaitingPayment",
@@ -138,6 +138,15 @@ describe("settings billing page: status, badge and offered actions", () => {
 		render(<SettingsBillingPage tenantSlug="kakuu" />);
 		await screen.findByText("データ削除予定");
 		expect(screen.getByText("2027年5月1日")).toBeInTheDocument();
+	});
+
+	it("sets the billing screen title from its heading", async () => {
+		stubRoutes({
+			"GET /api/billing": () => billingWith(contract()),
+		});
+		render(<SettingsBillingPage tenantSlug="kakuu" />);
+		await screen.findByText("契約中");
+		expect(document.title).toBe("契約と支払い");
 	});
 });
 

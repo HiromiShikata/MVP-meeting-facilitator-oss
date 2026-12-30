@@ -11,7 +11,7 @@ const contract: BillingContract = {
 	cancelRequestedAtIso: "2026-12-10T00:00:00Z",
 	deletionScheduledAtIso: null,
 	includedMeetingMinutes: 1800,
-	monthlyAmountIncludingTaxYen: 33000,
+	monthlyAmountIncludingTaxYen: 1100,
 	monthlyAmountExcludingTaxYen: 30000,
 	usedMeetingMinutes: 0,
 	remainingMeetingMinutes: 1800,
@@ -26,7 +26,7 @@ describe("BillingContractPanel payment state", () => {
 					{
 						stripeInvoiceId: "in_failed",
 						result: "failed",
-						amountIncludingTaxYen: 33000,
+						amountIncludingTaxYen: 1100,
 						occurredAtIso: "2026-12-20T00:00:00Z",
 					},
 				]}

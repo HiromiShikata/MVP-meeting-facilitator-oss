@@ -14,7 +14,7 @@ describe("BillingContractPanel receipt copy", () => {
 					cancelRequestedAtIso: null,
 					deletionScheduledAtIso: null,
 					includedMeetingMinutes: 1800,
-					monthlyAmountIncludingTaxYen: 33000,
+					monthlyAmountIncludingTaxYen: 1100,
 					monthlyAmountExcludingTaxYen: 30000,
 					usedMeetingMinutes: 1224,
 					remainingMeetingMinutes: 576,

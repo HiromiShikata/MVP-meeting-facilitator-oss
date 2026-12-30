@@ -86,6 +86,24 @@ describe("pricing page plan amounts", () => {
 	);
 });
 
+describe("pricing page title", () => {
+	it("sets the title from the screen heading", async () => {
+		stubPlanFetch(() =>
+			Promise.resolve(
+				planResponse({
+					including: 54780,
+					excluding: 49800,
+					tax: 4980,
+					minutes: 2550,
+				}),
+			),
+		);
+		render(<PricingPage productName={PRODUCT_NAME} />);
+		await screen.findByText("54,780円");
+		expect(document.title).toBe("料金");
+	});
+});
+
 describe("pricing page plan details", () => {
 	it("shows the unlimited users row, the feature row and the sign-up and legal links", async () => {
 		stubPlanFetch(() =>

@@ -51,18 +51,22 @@ export default function SettingsUserDetailPage({
 			setGrants(
 				(u.user.grants ?? []).map((grant) => {
 					const organizations = grant.organizations ?? [];
+					const organizationName = organizations
+						.map(
+							(organization) =>
+								o.organizations.find(
+									(candidate) => candidate.id === organization.organizationId,
+								)?.name ?? "",
+						)
+						.filter(Boolean)
+						.join(" / ");
 					return {
 						...grant,
 						organizationId: organizations[0]?.organizationId,
-						organizationName: organizations
-							.map(
-								(organization) =>
-									o.organizations.find(
-										(candidate) => candidate.id === organization.organizationId,
-									)?.name ?? "",
-							)
-							.filter(Boolean)
-							.join(" / "),
+						organizationName:
+							organizationName ||
+							grant.organizationName ||
+							(grant.roleName === "SuperAdmin" ? "全テナント" : ""),
 						includeChildren: organizations[0]?.includeChildren ?? false,
 					};
 				}),

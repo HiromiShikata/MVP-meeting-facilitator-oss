@@ -64,8 +64,8 @@ label {
 }
 .permission-row input[type="checkbox"] {
 	appearance: none;
-	width: 24px;
-	height: 24px;
+	width: 13px;
+	height: 13px;
 	margin: 0 16px 0 0;
 	padding: 0;
 	border: 1px solid #111;
@@ -77,10 +77,10 @@ label {
 }
 .permission-row input[type="checkbox"]::before {
 	content: "";
-	width: 12px;
-	height: 7px;
-	border-left: 3px solid #fff;
-	border-bottom: 3px solid #fff;
+	width: 7px;
+	height: 4px;
+	border-left: 2px solid #fff;
+	border-bottom: 2px solid #fff;
 	transform: rotate(-45deg) scale(0);
 }
 .permission-row input[type="checkbox"]:checked {
@@ -726,6 +726,22 @@ label {
 	border-radius: 8px;
 	font: inherit;
 	resize: vertical;
+}
+.grants-table input[type="checkbox"] {
+	accent-color: #111;
+	width: 13px;
+	height: 13px;
+}
+.grants-table + .ui-button {
+	margin-top: 16px;
+}
+.grants-table + .ui-button + .actions {
+	margin-top: 16px;
+}
+.role-user-list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
 }
 :where(.ui-card input) {
 	width: 100%;

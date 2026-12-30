@@ -160,6 +160,8 @@ describe("stored paid permissions work again once paid sign-up is on", () => {
 		const session = await login(app);
 		const me = await json(await request(app, "/api/me", auth(session.cookie)));
 		expect(me.permissions).toContain("manageContract");
-		expect((await updateRole(app, storedRole.id, ["manageContract"])).status).toBe(200);
+		expect(
+			(await updateRole(app, storedRole.id, ["manageContract"])).status,
+		).toBe(200);
 	});
 });

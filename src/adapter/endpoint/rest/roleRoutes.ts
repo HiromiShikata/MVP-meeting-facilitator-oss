@@ -6,6 +6,7 @@ import { errorResponse, readJson } from "./auth";
 import {
 	PERMISSION_KEYS,
 	type PermissionKey,
+	isPaidServicePermissionKey,
 } from "../../../domain/entity/Permission";
 import { RoleReachAuthorize } from "../../../domain/usecase/GrantChangeAuthorize";
 import { grantActorOf } from "./grantAuthorization";
@@ -13,13 +14,16 @@ import type { FacilitatorDeps } from "./restTypes";
 export function createRoleRoutes(
 	deps: FacilitatorDeps,
 	auth: ReturnType<typeof import("./auth").createAuth>,
+	paidSignUpEnabled: boolean,
 ) {
 	const routes = new Hono();
 	const allowed = (value: unknown): value is PermissionKey =>
 		typeof value === "string" &&
 		(
 			[
-				...PERMISSION_KEYS,
+				...PERMISSION_KEYS.filter(
+					(key) => paidSignUpEnabled || !isPaidServicePermissionKey(key),
+				),
 				"inviteAndManageUsers",
 				"manageOrganizations",
 			] as string[]
@@ -132,14 +136,18 @@ export function createRoleRoutes(
 		const permissions = Array.isArray(body.permissions) ? body.permissions : [];
 		if (permissions.some((value) => !allowed(value)))
 			return errorResponse(context, "unknownPermission");
+		const submitted = permissions.map(String) as PermissionKey[];
+		const retained = paidSignUpEnabled
+			? []
+			: role.permissions.filter(
+					(key) => isPaidServicePermissionKey(key) && !submitted.includes(key),
+				);
+		const nextPermissions = [...submitted, ...retained];
 		const editReach = await RoleReachAuthorize({
 			actor: await grantActorOf(deps, auth, current),
 			roles: [
 				{ fixed: null, permissions: role.permissions },
-				{
-					fixed: null,
-					permissions: permissions.map(String) as PermissionKey[],
-				},
+				{ fixed: null, permissions: nextPermissions },
 			],
 		});
 		if (!editReach.ok) return errorResponse(context, "forbidden");
@@ -148,7 +156,7 @@ export function createRoleRoutes(
 			{
 				tenantId: current.tenant.id,
 				roleId: role.id,
-				permissions: permissions.map(String),
+				permissions: nextPermissions.map(String),
 			},
 		);
 		if (!result.ok) return errorResponse(context, result.reason);

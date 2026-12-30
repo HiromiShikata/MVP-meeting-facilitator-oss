@@ -188,17 +188,27 @@ describe("readProductionEnvironment", () => {
 			fetchFunction: fetchAnswering(404, workerNotDeployedBody),
 			...productionAccount,
 		});
-		expect(productionEnvironmentFindings(production).missing).toEqual(allAlways);
+		expect(productionEnvironmentFindings(production).missing).toEqual(
+			allAlways,
+		);
 	});
 
 	it.each([
 		{
 			status: 404,
-			body: { success: false, result: null, errors: [{ code: 10000, message: "x" }] },
+			body: {
+				success: false,
+				result: null,
+				errors: [{ code: 10000, message: "x" }],
+			},
 		},
 		{
 			status: 403,
-			body: { success: false, result: null, errors: [{ code: 10000, message: "x" }] },
+			body: {
+				success: false,
+				result: null,
+				errors: [{ code: 10000, message: "x" }],
+			},
 		},
 		{ status: 500, body: { success: false, result: null, errors: [] } },
 	])(

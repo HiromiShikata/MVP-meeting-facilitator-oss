@@ -62,15 +62,21 @@ export const workerScriptNameOf = (wranglerToml) => {
 	return match[1];
 };
 
+const workerNotDeployedCode = 10007;
+
 const cloudflareGet = async (fetchFunction, token, path) => {
 	const response = await fetchFunction(`${cloudflareApiBase}${path}`, {
 		headers: { authorization: `Bearer ${token}` },
 	});
-	if (!response.ok)
-		throw new Error(
-			`Cloudflare API ${path} failed with status ${response.status}`,
-		);
-	return (await response.json()).result;
+	if (response.ok) return (await response.json()).result;
+	if (response.status === 404) {
+		const body = await response.json().catch(() => null);
+		if (body?.errors?.some((error) => error.code === workerNotDeployedCode))
+			return null;
+	}
+	throw new Error(
+		`Cloudflare API ${path} failed with status ${response.status}`,
+	);
 };
 
 export async function readProductionEnvironment({
@@ -92,7 +98,7 @@ export async function readProductionEnvironment({
 		if (binding.type === "plain_text")
 			plainTextValues[binding.name] = binding.text ?? "";
 	const registeredNames = [
-		...secrets.map((secret) => secret.name),
+		...(secrets ?? []).map((secret) => secret.name),
 		...bindings.map((binding) => binding.name),
 	];
 	return { registeredNames, plainTextValues };

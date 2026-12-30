@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import {
 	PERMISSION_KEYS,
 	type PermissionKey,
+	isPaidServicePermissionKey,
 } from "../../../domain/entity/Permission";
 import { OperatorErrorNotify } from "../../../domain/usecase/OperatorErrorNotify";
 import { TenantAccessStopFind } from "../../../domain/usecase/TenantAccessStopFind";
@@ -165,10 +166,14 @@ export function createFacilitatorApp(
 	app.get("/api/me", async (context) => {
 		const current = await auth.requireAuth(context);
 		if (!current) return errorResponse(context, "invalidCredentials", 401);
+		const paidSignUpEnabled = extra?.paidSignUp != null;
 		const permissions: PermissionKey[] = [];
 		for (const key of PERMISSION_KEYS)
-			if (await auth.permitted(current, key)) permissions.push(key);
-		const paidSignUpEnabled = extra?.paidSignUp != null;
+			if (
+				(paidSignUpEnabled || !isPaidServicePermissionKey(key)) &&
+				(await auth.permitted(current, key))
+			)
+				permissions.push(key);
 		const contract =
 			extra && paidSignUpEnabled
 				? await extra.contracts.findByTenantId(current.tenant.id)
@@ -192,7 +197,10 @@ export function createFacilitatorApp(
 	});
 	app.route("/api/users", createUserRoutes(deps, auth));
 	app.route("/api/organizations", createOrganizationRoutes(deps, auth));
-	app.route("/api/roles", createRoleRoutes(deps, auth));
+	app.route(
+		"/api/roles",
+		createRoleRoutes(deps, auth, extra?.paidSignUp != null),
+	);
 	app.route("/api/admin", createAdminRoutes(deps, auth));
 	app.route("/api/invitations", createInvitationRoutes(deps, recordAudit));
 	app.route("/api/tenant", createTenantRoutes(deps, auth));

@@ -19,6 +19,9 @@ export const PAID_SERVICE_PERMISSION_KEYS = [
 	"viewAuditLog",
 ] as const satisfies readonly (typeof PERMISSION_KEYS)[number][];
 
+export const isPaidServicePermissionKey = (key: PermissionKey): boolean =>
+	(PAID_SERVICE_PERMISSION_KEYS as readonly PermissionKey[]).includes(key);
+
 export type PermissionKey =
 	| (typeof PERMISSION_KEYS)[number]
 	| "inviteAndManageUsers"

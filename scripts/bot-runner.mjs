@@ -94,8 +94,9 @@ export async function runMeeting({
 	let lastPhase = null;
 	const reportConsent = async () => {
 		const current = await phase(join(workDir, "voice-consent.jsonl"));
-		if (current && current !== lastPhase) {
-			lastPhase = current;
+		const reportedPhase = current ?? (lastPhase ? "askingConsent" : null);
+		if (reportedPhase && reportedPhase !== lastPhase) {
+			lastPhase = reportedPhase;
 			recordingPermitted = current === "recordingAndTranscribing";
 			for (let attempt = 0; attempt < 3; attempt += 1) {
 				try {
@@ -106,7 +107,7 @@ export async function runMeeting({
 						{
 							method: "PUT",
 							headers: { "content-type": "application/json" },
-							body: JSON.stringify({ status: current }),
+							body: JSON.stringify({ status: reportedPhase }),
 						},
 					);
 					break;

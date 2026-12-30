@@ -51,13 +51,17 @@ export function MeetingVoiceConsentParse(jsonl: string): Array<{
 				asking.state?.askedAtMs ?? asking.recordedAtMs ?? 0,
 			).toISOString(),
 		};
-		const decided = rs
-			.filter((r) =>
-				["granted", "refused", "not-recorded", "stop"].includes(
-					r.state?.phase ?? "",
-				),
-			)
-			.at(-1);
+		const decidedRows = rs.filter((r) =>
+			["granted", "refused", "not-recorded", "stop"].includes(
+				r.state?.phase ?? "",
+			),
+		);
+		const decided =
+			decidedRows
+				.filter(
+					(r) => r.state?.phase === "refused" || r.state?.phase === "stop",
+				)
+				.at(-1) ?? decidedRows.at(-1);
 		const answer: MeetingConsentAnswer | null = decided
 			? {
 					id: crypto.randomUUID(),

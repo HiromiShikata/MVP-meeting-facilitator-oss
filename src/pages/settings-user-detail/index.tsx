@@ -39,6 +39,7 @@ export default function SettingsUserDetailPage({
 	const [draftOrganizationId, setDraftOrganizationId] = useState("");
 	const [draftIncludeChildren, setDraftIncludeChildren] = useState(false);
 	const [error, setError] = useState("");
+	const [denied, setDenied] = useState(false);
 
 	const load = () =>
 		Promise.all([
@@ -76,9 +77,13 @@ export default function SettingsUserDetailPage({
 			);
 			setRoles(assignable);
 			setDraftRoleId((current) => current || assignable[0]?.id || "");
-		});
+		})
+			.catch(() => {
+				setDenied(true);
+			});
 
 	useEffect(() => {
+		setDenied(false);
 		void load();
 	}, [userId]);
 
@@ -141,6 +146,17 @@ export default function SettingsUserDetailPage({
 			setError(caught instanceof Error ? caught.message : "requestFailed");
 		}
 	};
+
+	if (denied) {
+		return (
+			<>
+				<h1>ユーザー詳細</h1>
+				<Card>
+					<p>このユーザーを表示する権限がありません</p>
+				</Card>
+			</>
+		);
+	}
 
 	return (
 		<>

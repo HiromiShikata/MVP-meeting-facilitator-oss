@@ -90,44 +90,29 @@ export async function MeetingResultReceive(
 		transcriptReceived: transcript.length > 0,
 		recordingReceived: input.recordingReceived || recording !== null,
 	});
-	let statusSave: "saved" | "leftUnchanged";
-	if (deps.meetings.saveLiveStatus) {
-		statusSave = await deps.meetings.saveLiveStatus(input.meeting.id, status);
-	} else {
-		await deps.meetings.save({ ...input.meeting, status });
-		statusSave = "saved";
-	}
-	const currentMeeting = deps.meetings.findById
-		? await deps.meetings.findById(input.meeting.id)
-		: input.meeting;
-	const effectiveStatus = currentMeeting?.status ?? input.meeting.status;
-	if (
-		statusSave === "leftUnchanged" &&
-		(effectiveStatus === "refused" || effectiveStatus === "stoppedAndDeleted")
-	) {
-		if (effectiveStatus === "stoppedAndDeleted")
+	const statusSave = await deps.meetings.saveLiveStatus(input.meeting.id, status);
+	const currentMeeting = await deps.meetings.findById(input.meeting.id);
+	if (!currentMeeting)
+		throw new Error(`Meeting not found: ${input.meeting.id}`);
+	const currentStatus = currentMeeting.status;
+	if (currentStatus === "refused" || currentStatus === "stoppedAndDeleted") {
+		if (currentStatus === "stoppedAndDeleted")
 			await deps.meetingRecords.saveStopRequest(input.meeting.id, {
 				meetingId: input.meeting.id,
 				requestedAt: deps.clock.nowIso(),
 			});
 		await MeetingRecordsDelete(deps, input.meeting.id);
-		return { status: effectiveStatus, minutesDraft: "skipped" as const };
+		return { status: currentStatus, minutesDraft: "skipped" as const };
 	}
-	if (status === "stoppedAndDeleted") {
-		await deps.meetingRecords.saveStopRequest(input.meeting.id, {
-			meetingId: input.meeting.id,
-			requestedAt: deps.clock.nowIso(),
-		});
-		await MeetingRecordsDelete(deps, input.meeting.id);
-		return { status: effectiveStatus, minutesDraft: "skipped" as const };
-	}
+	if (statusSave === "leftUnchanged")
+		return { status: currentStatus, minutesDraft: "skipped" as const };
 	if (!status.startsWith("completed"))
-		return { status: effectiveStatus, minutesDraft: "skipped" as const };
+		return { status: currentStatus, minutesDraft: "skipped" as const };
 	const existing = await deps.meetingRecords.listMinutesRevisions(
 		input.meeting.id,
 	);
 	if (existing.length)
-		return { status: effectiveStatus, minutesDraft: "skipped" as const };
+		return { status: currentStatus, minutesDraft: "skipped" as const };
 	try {
 		const content = await deps.minutesDraftGenerator.generate({
 			meetingTitle: input.meeting.title,
@@ -139,12 +124,12 @@ export async function MeetingResultReceive(
 			state: "draft",
 			userId: null,
 		});
-		return { status: effectiveStatus, minutesDraft: "created" as const };
+		return { status: currentStatus, minutesDraft: "created" as const };
 	} catch (error) {
 		console.error("Meeting minutes draft generation failed", {
 			meetingId: input.meeting.id,
 			error,
 		});
-		return { status: effectiveStatus, minutesDraft: "failed" as const };
+		return { status: currentStatus, minutesDraft: "failed" as const };
 	}
 }

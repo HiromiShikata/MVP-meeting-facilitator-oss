@@ -14,6 +14,10 @@ import {
 	MAX_RECORDING_SIZE_BYTES,
 	RECORDING_PART_SIZE_BYTES,
 } from "../../../domain/entity/MeetingRecordingUpload";
+import {
+	MeetingLiveStatuses,
+	MeetingTerminalStatuses,
+} from "../../../domain/entity/MeetingStatus";
 const completed = (s: string) => s.startsWith("completed");
 const readRequestBytes = async (request: Request, maximumBytes: number) => {
 	const declared = request.headers.get("content-length");
@@ -828,22 +832,8 @@ export function createMeetingRoutes(
 		if (!m) return errorResponse(c, "notFound", 404);
 		const b = await readJson(c);
 		const requestedStatus = String(b.status);
-		if (
-			!(
-				[
-					"askingConsent",
-					"recordingAndTranscribing",
-					"transcribing",
-					"refused",
-					"stoppedAndDeleted",
-				] as string[]
-			).includes(requestedStatus)
-		)
+		if (!(MeetingLiveStatuses as readonly string[]).includes(requestedStatus))
 			return errorResponse(c, "invalidStatus", 400);
-		const terminalStatus =
-			m.status === "refused" || m.status === "stoppedAndDeleted";
-		if (terminalStatus && m.status !== requestedStatus)
-			return errorResponse(c, "conflict", 409);
 		const result = await deps.meetings.saveLiveStatus(
 			m.id,
 			requestedStatus as typeof m.status,
@@ -853,8 +843,7 @@ export function createMeetingRoutes(
 		if (result === "leftUnchanged" && currentMeeting.status !== requestedStatus)
 			return errorResponse(c, "conflict", 409);
 		if (
-			requestedStatus === "refused" ||
-			requestedStatus === "stoppedAndDeleted"
+			(MeetingTerminalStatuses as readonly string[]).includes(requestedStatus)
 		)
 			await MeetingRecordsDelete(
 				{

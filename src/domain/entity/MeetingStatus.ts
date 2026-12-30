@@ -13,6 +13,17 @@ export type MeetingStatus =
 	| "notHeld"
 	| "failed"
 	| "notJoining";
+export const MeetingLiveStatuses = [
+	"askingConsent",
+	"recordingAndTranscribing",
+	"transcribing",
+	"refused",
+	"stoppedAndDeleted",
+] as const satisfies readonly MeetingStatus[];
+export const MeetingTerminalStatuses = [
+	"refused",
+	"stoppedAndDeleted",
+] as const;
 const labels: Record<MeetingStatus, string> = {
 	scheduled: "予定",
 	waitingAdmission: "入室待ち",

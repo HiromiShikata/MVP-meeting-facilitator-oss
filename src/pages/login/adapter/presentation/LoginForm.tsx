@@ -12,7 +12,7 @@ export type LoginFormProps = {
 	errorMessage: string | null;
 	googleLogin: boolean;
 	ssoTenantSlug?: string | null;
-	signUpEnabled?: boolean;
+	paidSignUpEnabled?: boolean;
 };
 
 export default function LoginForm({
@@ -20,10 +20,10 @@ export default function LoginForm({
 	errorMessage,
 	googleLogin,
 	ssoTenantSlug = null,
-	signUpEnabled = false,
+	paidSignUpEnabled = false,
 }: LoginFormProps) {
 	const ssoPath =
-		ssoTenantSlug === null
+		ssoTenantSlug === null || !paidSignUpEnabled
 			? null
 			: `/api/sso/${encodeURIComponent(ssoTenantSlug)}/start`;
 	return (
@@ -58,8 +58,10 @@ export default function LoginForm({
 					placeholder="パスワード"
 					required
 				/>
-				<a href="/password-reset">パスワードを忘れた場合</a>
-				{signUpEnabled && <a href="/signup">新規登録</a>}
+				{paidSignUpEnabled && (
+					<a href="/password-reset">パスワードを忘れた場合</a>
+				)}
+				{paidSignUpEnabled && <a href="/signup">新規登録</a>}
 				{errorMessage && <Alert>{errorMessage}</Alert>}
 				<Button type="submit">ログイン</Button>
 				{(googleLogin || ssoPath !== null) && (

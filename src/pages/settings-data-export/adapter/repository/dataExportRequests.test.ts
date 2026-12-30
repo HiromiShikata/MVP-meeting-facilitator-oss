@@ -112,7 +112,7 @@ describe("dataExportRequests", () => {
 					identity: {},
 					accountSecurity: {},
 					operatorErrors: {},
-					paidSignUp: null,
+					paidSignUp: { signUp: {}, billing: {} },
 					audit: {
 						auditLogs: new InMemoryTenantAuditLogRepository(),
 						dataExports: new InMemoryTenantDataExportRepository(),

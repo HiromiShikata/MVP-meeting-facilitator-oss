@@ -106,7 +106,7 @@ const setup = async (protocol: "openIdConnect" | "saml") => {
 		contracts: new InMemoryTenantContractRepository([]),
 		usages: new InMemoryTenantUsageRepository([]),
 		plans: [],
-		paidSignUp: null,
+		paidSignUp: { signUp: {}, billing: {} },
 	} as never as FacilitatorExtraDeps;
 	const app = makeApp({}, { extra });
 	return { app, samlGateway };

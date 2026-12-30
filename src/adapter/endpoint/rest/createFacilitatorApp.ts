@@ -168,9 +168,11 @@ export function createFacilitatorApp(
 		const permissions: PermissionKey[] = [];
 		for (const key of PERMISSION_KEYS)
 			if (await auth.permitted(current, key)) permissions.push(key);
-		const contract = extra
-			? await extra.contracts.findByTenantId(current.tenant.id)
-			: null;
+		const paidSignUpEnabled = extra?.paidSignUp != null;
+		const contract =
+			extra && paidSignUpEnabled
+				? await extra.contracts.findByTenantId(current.tenant.id)
+				: null;
 		return context.json({
 			id: current.user.id,
 			name: current.user.name,
@@ -180,8 +182,12 @@ export function createFacilitatorApp(
 			tenantSlug: current.tenant.slug,
 			isSuperAdmin: await auth.isSuperAdmin(current),
 			permissions,
-			paidSignUpEnabled: extra?.paidSignUp != null,
-			tenantAccessStop: TenantAccessStopFind(contract),
+			...(paidSignUpEnabled
+				? {
+						paidSignUpEnabled: true,
+						tenantAccessStop: TenantAccessStopFind(contract),
+					}
+				: {}),
 		});
 	});
 	app.route("/api/users", createUserRoutes(deps, auth));

@@ -1,4 +1,8 @@
-import { paidSignUpRouteGate, parseAppRoute } from "./domain/appRoute";
+import {
+	isPublicAppRoute,
+	parseAppRoute,
+	paidSignUpRouteGate,
+} from "./domain/appRoute";
 import { usePaidSignUpEnabled } from "./adapter/repository/usePaidSignUpEnabled";
 import AppShellPage from "./AppShellPage";
 import { useSessionRead } from "./adapter/repository/useSessionRead";
@@ -25,29 +29,23 @@ export function AppRouter() {
 	if (route.screen === "login") return <LoginPage />;
 	if (route.screen === "invitationAccept")
 		return <InvitationAcceptPage token={route.token} />;
-	const signUpGate = paidSignUpRouteGate(route, paidSignUpEnabled);
-	const loginLink = { href: "/login", label: "ログインへ" };
-	if (signUpGate === "loading")
-		return (
-			<PublicStatusPage productName={productName} title="新規登録" isLoading />
-		);
-	if (signUpGate === "notFound")
+	if (route.screen === "notFound") return <UnknownAddressPage />;
+	if (!isPublicAppRoute(route)) return <AppShellPage route={route} />;
+	const gate = paidSignUpRouteGate(route, paidSignUpEnabled);
+	if (gate === "loading")
 		return (
 			<PublicStatusPage
 				productName={productName}
-				title="新規登録"
-				message="お申込みは受け付けていません"
-				link={loginLink}
+				title="読み込み中"
+				isLoading
 			/>
 		);
-	if (route.screen === "notFound") return <UnknownAddressPage />;
+	if (gate === "notFound") return <UnknownAddressPage />;
 	if (route.screen === "pricing")
 		return <PricingPage productName={productName} />;
 	if (route.screen === "signUp") return <SignUpPage step={route.step} />;
 	if (route.screen === "passwordReset") return <PasswordResetPage />;
-	if (route.screen === "termsDocument")
-		return <TermsDocumentPage productName={productName} kind={route.kind} />;
-	return <AppShellPage route={route} />;
+	return <TermsDocumentPage productName={productName} kind={route.kind} />;
 }
 
 function UnknownAddressPage() {

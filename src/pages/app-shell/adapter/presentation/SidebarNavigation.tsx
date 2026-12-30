@@ -39,7 +39,9 @@ export default function SidebarNavigation({
 					},
 				]
 			: []),
-		{ label: "セキュリティ", href: `/${tenantSlug}/settings/security` },
+		...(paidSignUpEnabled
+			? [{ label: "セキュリティ", href: `/${tenantSlug}/settings/security` }]
+			: []),
 		...(paidEntryAllowed("manageIdentityProvider")
 			? [{ label: "SSO", href: `/${tenantSlug}/settings/sso` }]
 			: []),

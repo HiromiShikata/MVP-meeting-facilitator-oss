@@ -21,8 +21,22 @@ export function useSessionRead(): SessionState {
 	});
 	useEffect(() => {
 		const read = () =>
-			facilitatorApiClient<Session>("/me")
-				.then((session) => setState({ session, loading: false }))
+			facilitatorApiClient<
+				Omit<Session, "paidSignUpEnabled" | "tenantAccessStop"> & {
+					paidSignUpEnabled?: boolean;
+					tenantAccessStop?: TenantAccessStop | null;
+				}
+			>("/me")
+				.then((body) =>
+					setState({
+						session: {
+							...body,
+							paidSignUpEnabled: body.paidSignUpEnabled === true,
+							tenantAccessStop: body.tenantAccessStop ?? null,
+						},
+						loading: false,
+					}),
+				)
 				.catch(() => setState({ session: null, loading: false }));
 		void read();
 		window.addEventListener(SESSION_CHANGED_EVENT, read);

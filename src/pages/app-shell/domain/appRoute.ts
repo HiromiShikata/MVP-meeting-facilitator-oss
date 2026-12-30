@@ -194,11 +194,26 @@ export function parseAppRoute(pathname: string, search: string): AppRoute {
 	return { screen: "notFound" };
 }
 export type PaidSignUpRouteGate = "loading" | "notFound" | "show";
+
+export function isPublicAppRoute(route: AppRoute): route is PublicAppRoute {
+	switch (route.screen) {
+		case "login":
+		case "invitationAccept":
+		case "pricing":
+		case "signUp":
+		case "passwordReset":
+		case "termsDocument":
+			return true;
+		default:
+			return false;
+	}
+}
+
 export function paidSignUpRouteGate(
 	route: AppRoute,
 	paidSignUpEnabled: boolean | null,
 ): PaidSignUpRouteGate {
-	if (route.screen !== "signUp") return "show";
+	if (!isPaidOnlyRoute(route)) return "show";
 	if (paidSignUpEnabled === null) return "loading";
 	return paidSignUpEnabled ? "show" : "notFound";
 }
@@ -214,8 +229,13 @@ export function isStopExemptRoute(route: AppRoute): boolean {
 }
 export function isPaidOnlyRoute(route: AppRoute): boolean {
 	switch (route.screen) {
+		case "signUp":
+		case "pricing":
+		case "passwordReset":
+		case "termsDocument":
 		case "settingsBilling":
 		case "settingsDataExport":
+		case "settingsSecurity":
 		case "settingsSso":
 		case "settingsAuditLog":
 			return true;
@@ -223,6 +243,7 @@ export function isPaidOnlyRoute(route: AppRoute): boolean {
 			return false;
 	}
 }
+
 export function buildAppPath(route: AppRoute): string {
 	switch (route.screen) {
 		case "login":

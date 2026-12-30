@@ -5,7 +5,12 @@ import LoginForm from "./LoginForm";
 describe("LoginForm entry points", () => {
 	it("links to the password reset page", () => {
 		render(
-			<LoginForm onSubmit={vi.fn()} errorMessage={null} googleLogin={false} />,
+			<LoginForm
+				onSubmit={vi.fn()}
+				errorMessage={null}
+				googleLogin={false}
+				paidSignUpEnabled={true}
+			/>,
 		);
 		expect(
 			screen.getByRole("link", { name: "パスワードを忘れた場合" }),
@@ -19,6 +24,7 @@ describe("LoginForm entry points", () => {
 				errorMessage={null}
 				googleLogin={false}
 				ssoTenantSlug="example-tenant"
+				paidSignUpEnabled={true}
 			/>,
 		);
 		expect(

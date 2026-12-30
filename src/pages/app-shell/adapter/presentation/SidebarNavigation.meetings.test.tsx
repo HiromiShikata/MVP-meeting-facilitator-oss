@@ -4,7 +4,13 @@ import SidebarNavigation from "./SidebarNavigation";
 
 describe("meeting navigation", () => {
 	it("places meetings and facilitators above organization", () => {
-		render(<SidebarNavigation tenantSlug="kakuu" isSuperAdmin={false} />);
+		render(
+			<SidebarNavigation
+				tenantSlug="kakuu"
+				isSuperAdmin={false}
+				paidSignUpEnabled={true}
+			/>,
+		);
 		const links = screen.getAllByRole("link");
 		expect(links.map((link) => link.textContent)).toEqual([
 			"会議",

@@ -18,7 +18,6 @@ describe("auth REST contract", () => {
 		expect(disabled.status).toBe(200);
 		expect(await json(disabled)).toEqual({
 			googleLogin: false,
-			paidSignUpEnabled: false,
 		});
 		const partial = await request(
 			makeApp(
@@ -35,7 +34,6 @@ describe("auth REST contract", () => {
 		);
 		expect(await json(partial)).toEqual({
 			googleLogin: false,
-			paidSignUpEnabled: false,
 		});
 
 		const configured = await request(
@@ -54,7 +52,6 @@ describe("auth REST contract", () => {
 		expect(configured.status).toBe(200);
 		expect(await json(configured)).toEqual({
 			googleLogin: true,
-			paidSignUpEnabled: false,
 		});
 	});
 

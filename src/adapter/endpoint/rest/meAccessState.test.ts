@@ -98,7 +98,7 @@ describe("GET /api/me reports whether paid sign-up is enabled", () => {
 		"paidSignUpEnabled is %s when the paid flag state is %s",
 		async (expected, enabled) => {
 			const me = await meOf(auditorApp(extraWith([], enabled)));
-			expect(me.paidSignUpEnabled).toBe(expected);
+			expect(me.paidSignUpEnabled).toBe(expected ? true : undefined);
 		},
 	);
 });
@@ -130,7 +130,7 @@ describe("GET /api/me reports the tenant's access stop", () => {
 		],
 	] as const)("reports the stop for %s", async (_label, contract, expected) => {
 		const me = await meOf(
-			auditorApp(extraWith(contract ? [contract] : [], false)),
+			auditorApp(extraWith(contract ? [contract] : [], true)),
 		);
 		expect(me.tenantAccessStop).toEqual(expected);
 	});

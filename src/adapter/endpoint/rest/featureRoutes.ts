@@ -24,6 +24,8 @@ export function mountFeatureRoutes(
 	extra: FacilitatorExtraDeps,
 	auth: ReturnType<typeof createAuth>,
 ) {
+	const paid = extra.paidSignUp;
+	if (paid === null || paid === undefined) return;
 	const recordAudit = createTenantAuditRecorder({
 		auditLogs: extra.audit.auditLogs,
 		clock: deps.clock,
@@ -98,82 +100,78 @@ export function mountFeatureRoutes(
 		}),
 	);
 
-	if (extra.paidSignUp) {
-		const paid = extra.paidSignUp;
-		app.route("/api", createPlanRoutes({ plans: extra.plans }));
-		app.route(
-			"/api",
-			createSignUpRoutes({
-				auth,
-				clock: deps.clock,
-				sessions: deps.sessions,
-				verifications: paid.signUp.verifications,
-				tenants: deps.tenants,
-				signUpWriter: paid.signUp.signUpWriter,
-				termsDocumentVersions: paid.signUp.termsDocumentVersions,
-				userTermsDocumentVersions: paid.signUp.userTermsDocumentVersions,
-				contracts: {
-					start: (tenantId) =>
-						TenantContractStart({ contracts: extra.contracts }, tenantId),
-				},
-				mailSender: paid.signUp.mailSender,
-				newId: paid.signUp.newId,
-				newCode: paid.signUp.newCode,
-				newTenantId: paid.signUp.newTenantId,
-				newUserId: paid.signUp.newUserId,
-				newSessionToken: deps.newSessionToken,
-				hashToken: deps.hashToken,
-				hashCode: extra.hashCode,
-				hashPassword: deps.hashPassword,
-			}),
-		);
+	app.route("/api", createPlanRoutes({ plans: extra.plans }));
+	app.route(
+		"/api",
+		createSignUpRoutes({
+			auth,
+			clock: deps.clock,
+			sessions: deps.sessions,
+			verifications: paid.signUp.verifications,
+			tenants: deps.tenants,
+			signUpWriter: paid.signUp.signUpWriter,
+			termsDocumentVersions: paid.signUp.termsDocumentVersions,
+			userTermsDocumentVersions: paid.signUp.userTermsDocumentVersions,
+			contracts: {
+				start: (tenantId) =>
+					TenantContractStart({ contracts: extra.contracts }, tenantId),
+			},
+			mailSender: paid.signUp.mailSender,
+			newId: paid.signUp.newId,
+			newCode: paid.signUp.newCode,
+			newTenantId: paid.signUp.newTenantId,
+			newUserId: paid.signUp.newUserId,
+			newSessionToken: deps.newSessionToken,
+			hashToken: deps.hashToken,
+			hashCode: extra.hashCode,
+			hashPassword: deps.hashPassword,
+		}),
+	);
 
-		app.route(
-			"/api",
-			createBillingRoutes(
-				{
-					tenantAudit: recordAudit,
-					contracts: extra.contracts,
-					checkouts: paid.billing.checkouts,
-					payments: paid.billing.payments,
-					usages: extra.usages,
-					plans: extra.plans,
-					stripe: paid.billing.stripe,
-					clock: deps.clock,
-					newId: paid.billing.newId,
-					userHasAgreedCurrentTerms: (userId) =>
-						userHasAgreedCurrentTerms(
-							{
-								termsDocumentVersions: paid.signUp.termsDocumentVersions,
-								userTermsDocumentVersions:
-									paid.signUp.userTermsDocumentVersions,
-							},
-							userId,
-							deps.clock.nowIso(),
-						),
-					requirePermission: async (context, key) =>
-						auth.permitted(await auth.authenticate(context), key),
-					appBaseUrl: paid.billing.appBaseUrl,
-				},
-				auth,
-			),
-		);
-
-		app.route(
-			"/api",
-			createStripeWebhookRoutes({
+	app.route(
+		"/api",
+		createBillingRoutes(
+			{
 				tenantAudit: recordAudit,
-				webhookSecret: paid.billing.webhookSecret,
 				contracts: extra.contracts,
 				checkouts: paid.billing.checkouts,
 				payments: paid.billing.payments,
-				stripeEvents: paid.billing.stripeEvents,
+				usages: extra.usages,
+				plans: extra.plans,
 				stripe: paid.billing.stripe,
-				operatorErrors: extra.operatorErrors,
 				clock: deps.clock,
-			}),
-		);
-	}
+				newId: paid.billing.newId,
+				userHasAgreedCurrentTerms: (userId) =>
+					userHasAgreedCurrentTerms(
+						{
+							termsDocumentVersions: paid.signUp.termsDocumentVersions,
+							userTermsDocumentVersions: paid.signUp.userTermsDocumentVersions,
+						},
+						userId,
+						deps.clock.nowIso(),
+					),
+				requirePermission: async (context, key) =>
+					auth.permitted(await auth.authenticate(context), key),
+				appBaseUrl: paid.billing.appBaseUrl,
+			},
+			auth,
+		),
+	);
+
+	app.route(
+		"/api",
+		createStripeWebhookRoutes({
+			tenantAudit: recordAudit,
+			webhookSecret: paid.billing.webhookSecret,
+			contracts: extra.contracts,
+			checkouts: paid.billing.checkouts,
+			payments: paid.billing.payments,
+			stripeEvents: paid.billing.stripeEvents,
+			stripe: paid.billing.stripe,
+			operatorErrors: extra.operatorErrors,
+			clock: deps.clock,
+		}),
+	);
 
 	app.route(
 		"/api",

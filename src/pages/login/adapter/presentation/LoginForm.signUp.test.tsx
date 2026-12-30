@@ -9,7 +9,7 @@ describe("LoginForm sign-up entry point", () => {
 				onSubmit={vi.fn()}
 				errorMessage={null}
 				googleLogin={false}
-				signUpEnabled={true}
+				paidSignUpEnabled={true}
 			/>,
 		);
 		expect(screen.getByRole("link", { name: "新規登録" })).toHaveAttribute(
@@ -24,7 +24,7 @@ describe("LoginForm sign-up entry point", () => {
 				onSubmit={vi.fn()}
 				errorMessage={null}
 				googleLogin={false}
-				signUpEnabled={false}
+				paidSignUpEnabled={false}
 			/>,
 		);
 		expect(

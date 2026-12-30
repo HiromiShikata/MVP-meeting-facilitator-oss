@@ -125,7 +125,7 @@ export function createAuthRoutes(deps: AuthRouteDeps) {
 	routes.get("/auth/config", (context) =>
 		context.json({
 			googleLogin: isGoogleConfigured(deps),
-			paidSignUpEnabled: deps.paidSignUpEnabled,
+			...(deps.paidSignUpEnabled ? { paidSignUpEnabled: true } : {}),
 		}),
 	);
 

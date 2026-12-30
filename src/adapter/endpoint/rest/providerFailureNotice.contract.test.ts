@@ -72,7 +72,7 @@ const extraWith = (
 		contracts: new InMemoryTenantContractRepository([]),
 		usages: new InMemoryTenantUsageRepository([]),
 		plans: [],
-		paidSignUp: null,
+		paidSignUp: { signUp: {}, billing: {} },
 	}) as never as FacilitatorExtraDeps;
 
 const googleCallback = (query: string) => ({

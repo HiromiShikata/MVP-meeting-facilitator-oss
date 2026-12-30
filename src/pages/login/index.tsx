@@ -18,7 +18,7 @@ const enterSession = async () => {
 export default function LoginPage(_props: LoginPageProps) {
 	const [error, setError] = useState<string | null>(null);
 	const [googleLogin, setGoogleLogin] = useState(false);
-	const [signUpEnabled, setSignUpEnabled] = useState(false);
+	const [paidSignUpEnabled, setPaidSignUpEnabled] = useState(false);
 	const [twoFactorStep, setTwoFactorStep] = useState<{
 		challengeToken: string | null;
 	} | null>(() =>
@@ -27,27 +27,28 @@ export default function LoginPage(_props: LoginPageProps) {
 			: null,
 	);
 	const ssoTenantSlug = new URLSearchParams(location.search).get("tenant");
-	useDocumentTitle(twoFactorStep === null ? "ログイン" : "二要素認証");
+	const twoFactorShown = twoFactorStep !== null && paidSignUpEnabled;
+	useDocumentTitle(twoFactorShown ? "二要素認証" : "ログイン");
 	useEffect(() => {
-		facilitatorApiClient<{ googleLogin: boolean; paidSignUpEnabled: boolean }>(
+		facilitatorApiClient<{ googleLogin: boolean; paidSignUpEnabled?: boolean }>(
 			"/auth/config",
 		)
 			.then((config) => {
 				setGoogleLogin(config.googleLogin);
-				setSignUpEnabled(config.paidSignUpEnabled);
+				setPaidSignUpEnabled(config.paidSignUpEnabled === true);
 			})
 			.catch(() => {
 				setGoogleLogin(false);
-				setSignUpEnabled(false);
+				setPaidSignUpEnabled(false);
 			});
 	}, []);
 	return (
 		<PublicPageLayout productName={productName} width="narrow">
-			{twoFactorStep === null ? (
+			{!twoFactorShown ? (
 				<LoginForm
 					errorMessage={error}
 					googleLogin={googleLogin}
-					signUpEnabled={signUpEnabled}
+					paidSignUpEnabled={paidSignUpEnabled}
 					ssoTenantSlug={ssoTenantSlug}
 					onSubmit={async (value) => {
 						try {

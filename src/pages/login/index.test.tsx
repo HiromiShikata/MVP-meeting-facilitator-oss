@@ -44,7 +44,8 @@ describe("LoginPage contract", () => {
 	});
 	it("shows the two-factor code form after Google sign-in and finishes with the code only", async () => {
 		vi.mocked(facilitatorApiClient).mockImplementation(async (path) => {
-			if (path === "/auth/config") return { googleLogin: true };
+			if (path === "/auth/config")
+				return { googleLogin: true, paidSignUpEnabled: true };
 			if (path === "/login/two-factor") return { ok: true };
 			if (path === "/me") return { tenantSlug: "kakuu-ws" };
 			throw new Error(`unexpected path: ${path}`);

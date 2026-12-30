@@ -72,7 +72,7 @@ const extraWithAudit = (
 		},
 		hashCode: async (value: string) => `code:${value}`,
 		operatorErrors: {},
-		paidSignUp: null,
+		paidSignUp: { signUp: {}, billing: {} },
 		contracts: new InMemoryTenantContractRepository([]),
 		usages: new InMemoryTenantUsageRepository(),
 		plans: [],

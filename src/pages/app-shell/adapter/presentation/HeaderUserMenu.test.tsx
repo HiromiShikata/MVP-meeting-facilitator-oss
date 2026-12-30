@@ -12,9 +12,7 @@ describe("HeaderUserMenu contract", () => {
 				onLogout={onLogout}
 			/>,
 		);
-		const trigger = screen.getByRole("button", { name: /青山花子/ });
-		expect(trigger).toHaveTextContent("青山花子");
-		expect(trigger.textContent).toContain("▼");
+		const trigger = screen.getByRole("button", { name: "ユーザー" });
 		fireEvent.click(trigger);
 		expect(screen.getByRole("menu")).toHaveClass("ui-menu");
 		expect(

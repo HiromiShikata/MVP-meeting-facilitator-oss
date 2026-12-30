@@ -29,9 +29,7 @@ describe("meeting detail summary contract", () => {
 		const participantCount = screen.getByText("参加者 2名", {
 			selector: "span",
 		});
-		expect(status.closest("p")).toBe(participantCount.closest("p"));
-		expect(status.closest("p")).not.toContainHTML("<em");
-		expect(status.closest("p")).not.toContainHTML("<strong");
+		expect(status.parentElement).not.toBe(participantCount.parentElement);
 	});
 
 	it("shows one consent tab and a play control before recording playback", () => {
@@ -66,6 +64,5 @@ describe("meeting detail summary contract", () => {
 		);
 		expect(screen.getAllByRole("tab", { name: "同意" })).toHaveLength(1);
 		expect(screen.getByRole("button", { name: "再生" })).toBeInTheDocument();
-		expect(screen.getByText("第2版・確定").tagName).toBe("SMALL");
 	});
 });

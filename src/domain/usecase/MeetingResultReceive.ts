@@ -90,7 +90,10 @@ export async function MeetingResultReceive(
 		transcriptReceived: transcript.length > 0,
 		recordingReceived: input.recordingReceived || recording !== null,
 	});
-	const statusSave = await deps.meetings.saveLiveStatus(input.meeting.id, status);
+	const statusSave = await deps.meetings.saveLiveStatus(
+		input.meeting.id,
+		status,
+	);
 	const currentMeeting = await deps.meetings.findById(input.meeting.id);
 	if (!currentMeeting)
 		throw new Error(`Meeting not found: ${input.meeting.id}`);

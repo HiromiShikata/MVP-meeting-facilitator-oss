@@ -52,7 +52,7 @@ export class D1UserRepository implements UserRepository {
 	async listByTenant(tenantId: string) {
 		const r = await this.db
 			.prepare(
-				"SELECT id, tenant_id, name, email, organization_id, status, password_hash FROM users WHERE tenant_id = ? ORDER BY id",
+				"SELECT id, tenant_id, name, email, organization_id, status, password_hash FROM users WHERE tenant_id = ? ORDER BY created_at, id",
 			)
 			.bind(tenantId)
 			.all<Row>();

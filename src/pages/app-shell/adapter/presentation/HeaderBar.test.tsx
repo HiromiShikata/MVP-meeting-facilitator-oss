@@ -41,7 +41,7 @@ describe("HeaderBar contract", () => {
 		expect(header).not.toHaveTextContent("架空商事株式会社");
 		expect(header).not.toHaveTextContent("青山花子");
 		expect(
-			screen.getByRole("button", { name: /青山花子/ }),
+			screen.getByRole("button", { name: "ユーザー" }),
 		).toBeInTheDocument();
 	});
 });

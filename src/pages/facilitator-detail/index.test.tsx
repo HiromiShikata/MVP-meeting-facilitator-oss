@@ -139,7 +139,7 @@ describe("facilitator detail page", () => {
 		).not.toBeNull();
 	});
 
-	it("renders meeting settings as labeled text inputs", async () => {
+	it("renders meeting settings as labeled multi-line textareas", async () => {
 		const defaultMeetingSettings = {
 			...facilitator,
 			joinCondition: "always",
@@ -165,15 +165,16 @@ describe("facilitator detail page", () => {
 		await waitFor(() =>
 			expect(screen.getByText("入る会議")).toBeInTheDocument(),
 		);
-		expect(screen.getByRole("textbox", { name: "入る会議の条件" })).toHaveValue(
-			"このアドレスがカレンダーの招待に入っている会議",
-		);
-		expect(screen.getByRole("textbox", { name: "入る時刻" })).toHaveValue(
-			"開始時刻ちょうど。主催者が入るまで待つ",
-		);
-		expect(screen.getByRole("textbox", { name: "同意の基準" })).toHaveValue(
-			"社外の参加者のうち1人が許可し、誰も断らない",
-		);
+		const fields = [
+			["入る会議の条件", "このアドレスがカレンダーの招待に入っている会議"],
+			["入る時刻", "開始時刻ちょうど。主催者が入るまで待つ"],
+			["同意の基準", "社外の参加者のうち1人が許可し、誰も断らない"],
+		] as const;
+		for (const [label, value] of fields) {
+			const field = screen.getByRole("textbox", { name: label });
+			expect(field.tagName).toBe("TEXTAREA");
+			expect(field).toHaveValue(value);
+		}
 	});
 
 	it("keeps an empty purpose editable and sends edited line and facilitation values", async () => {

@@ -7,8 +7,8 @@ describe("user detail grants layout", () => {
 		render(<UserDetailGrantsTable grants={[]} onAdd={vi.fn()} />);
 		const add = screen.getByRole("button", { name: "ロールを追加" });
 		const save = screen.getByRole("button", { name: "保存" });
-		expect(add.parentElement).toHaveClass("form-stack");
 		expect(save.parentElement).toHaveClass("actions");
+		expect(add.parentElement).not.toHaveClass("actions");
 		expect(save.parentElement?.parentElement).toBe(add.parentElement);
 	});
 });

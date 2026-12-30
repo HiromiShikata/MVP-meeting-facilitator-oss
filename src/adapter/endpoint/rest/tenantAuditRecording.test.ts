@@ -23,6 +23,7 @@ import {
 } from "../../../domain/usecase/testing/tenantContractInMemoryRepositories";
 import type { FacilitatorExtraDeps } from "./featureDeps";
 import { tenantAuditActionFor } from "./tenantAuditMiddleware";
+import { createTenantAuditRecorder } from "./tenantAuditRecorder";
 import {
 	auth,
 	json,
@@ -179,6 +180,37 @@ describe("tenant audit log records every traced action", () => {
 		const { response } = await login(app);
 		expect(response.status).toBe(500);
 		expect(sessions.size).toBe(sessionCountBefore);
+	});
+
+	it("notifies the operator with the audit recording error details", async () => {
+		const auditLogs = new InMemoryTenantAuditLogRepository();
+		const errorMessage = "audit insert failed for test";
+		auditLogs.append = async () => {
+			throw new Error(errorMessage);
+		};
+		const notificationMessages: string[] = [];
+		const recorder = createTenantAuditRecorder({
+			auditLogs,
+			clock: new FixedClock(nowIso),
+			newId: () => "audit-1",
+			operatorErrorNotifier: async (error: unknown) => {
+				if (error instanceof Error)
+					notificationMessages.push(`${error.name}: ${error.message}`);
+			},
+		} as never);
+
+		await expect(
+			recorder({
+				tenantId: tenant.id,
+				userId: aoyama.id,
+				action: "signIn",
+				targetType: "user",
+				targetId: aoyama.id,
+				clientIp: null,
+			}),
+		).rejects.toThrow(errorMessage);
+		expect(notificationMessages[0]).toContain(errorMessage);
+		expect(notificationMessages[0]).toContain("Error");
 	});
 
 	it("shows the recorded sign-in on the audit log screen for the tenant and period", async () => {

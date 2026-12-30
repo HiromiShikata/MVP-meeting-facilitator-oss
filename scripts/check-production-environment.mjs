@@ -26,6 +26,13 @@ export function paidSignUpEnabledInProduction({
 	return registeredNames.includes(paidSignUpSwitchName);
 }
 
+export function mailSenderOverrideNames({ registeredNames, plainTextValues }) {
+	return ["MAIL_SENDER"].filter(
+		(name) =>
+			registeredNames.includes(name) || Object.hasOwn(plainTextValues, name),
+	);
+}
+
 export function productionEnvironmentFindings({
 	registeredNames,
 	plainTextValues,
@@ -34,8 +41,13 @@ export function productionEnvironmentFindings({
 		registeredNames,
 		plainTextValues,
 	});
+	const mailSenderOverride = mailSenderOverrideNames({
+		registeredNames,
+		plainTextValues,
+	});
 	return {
 		paidSignUpEnabled,
+		mailSenderOverride,
 		missing: missingRequiredEnvironmentNames({
 			registeredNames,
 			paidSignUpEnabled,
@@ -109,6 +121,12 @@ const main = async (argv, environment) => {
 		scriptName,
 	});
 	const findings = productionEnvironmentFindings(production);
+	if (findings.mailSenderOverride.length > 0) {
+		console.error(
+			`Production Worker ${scriptName} must not set ${findings.mailSenderOverride.join(", ")}: the mail switch only serves end-to-end runs`,
+		);
+		return 1;
+	}
 	if (findings.missing.length > 0) {
 		console.error(
 			`Production Worker ${scriptName} is missing these values: ${findings.missing.join(", ")}`,

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import {
+	mailSenderOverrideNames,
 	paidSignUpEnabledInProduction,
 	productionEnvironmentFindings,
 	workerScriptNameOf,
@@ -129,4 +130,27 @@ describe("check-production-environment command", () => {
 			"Missing required values: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID",
 		);
 	});
+});
+
+describe("mailSenderOverrideNames", () => {
+	it.each([
+		{ registeredNames: [], plainTextValues: {}, expected: [] },
+		{
+			registeredNames: ["MAIL_SENDER"],
+			plainTextValues: {},
+			expected: ["MAIL_SENDER"],
+		},
+		{
+			registeredNames: [],
+			plainTextValues: { MAIL_SENDER: "console" },
+			expected: ["MAIL_SENDER"],
+		},
+	])(
+		"reports MAIL_SENDER when production registers it: $expected",
+		({ registeredNames, plainTextValues, expected }) => {
+			expect(
+				mailSenderOverrideNames({ registeredNames, plainTextValues }),
+			).toEqual(expected);
+		},
+	);
 });

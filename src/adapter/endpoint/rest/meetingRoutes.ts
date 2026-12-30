@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { botTokenMatches, errorResponse, readJson } from "./auth";
 import type { FacilitatorDeps } from "./restTypes";
-import type { FacilitatorExtraDeps } from "./featureDeps";
+import { paidDepsOf, type FacilitatorExtraDeps } from "./featureDeps";
 import { MeetingBotLaunchAdmit } from "../../../domain/usecase/MeetingBotLaunchAdmit";
 import { MeetingInvitationStore } from "../../../domain/usecase/MeetingInvitationStore";
 import { MeetingCaptionLinesParse } from "../../../domain/usecase/MeetingCaptionLinesParse";
@@ -57,6 +57,7 @@ export function createMeetingRoutes(
 	extra?: FacilitatorExtraDeps,
 ) {
 	const r = new Hono();
+	const paidOn = extra !== undefined && paidDepsOf(extra) !== null;
 	const current = async (
 		c: Parameters<typeof auth.requireAuth>[0],
 		permission:
@@ -156,7 +157,9 @@ export function createMeetingRoutes(
 					null)
 				: null;
 		if (!tenant) return errorResponse(c, "notFound", 404);
-		if (meeting && meeting.tenantId !== tenant.id)
+		if (!paidOn && tenant.status === "stopped")
+			return errorResponse(c, "forbidden", 403);
+		if (paidOn && meeting && meeting.tenantId !== tenant.id)
 			return errorResponse(c, "notFound", 404);
 		return null;
 	};
@@ -802,7 +805,8 @@ export function createMeetingRoutes(
 			(await deps.tenants.findById?.(meeting.tenantId)) ??
 			(await deps.tenants.list()).find((t) => t.id === meeting.tenantId) ??
 			null;
-		if (tenant?.status === "stopped") return errorResponse(c, "forbidden", 403);
+		if (paidOn && tenant?.status === "stopped")
+			return errorResponse(c, "forbidden", 403);
 		if (!["scheduled", "waitingAdmission"].includes(meeting.status))
 			return errorResponse(c, "conflict", 409);
 		const facilitator = meeting.facilitatorId

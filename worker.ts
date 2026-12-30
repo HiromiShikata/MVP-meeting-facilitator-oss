@@ -1,7 +1,12 @@
 import type { D1Database, Fetcher, R2Bucket } from "@cloudflare/workers-types";
 import { createFacilitatorApp } from "./src/adapter/endpoint/rest/createFacilitatorApp";
 import type { FacilitatorDeps } from "./src/adapter/endpoint/rest/restTypes";
-import type { FacilitatorExtraDeps } from "./src/adapter/endpoint/rest/featureDeps";
+import {
+	paidDepsOf,
+	type FacilitatorCoreDeps,
+	type FacilitatorExtraDeps,
+	type FacilitatorPaidDeps,
+} from "./src/adapter/endpoint/rest/featureDeps";
 import { D1UserRepository } from "./src/adapter/repository/d1/D1UserRepository";
 import { D1SessionRepository } from "./src/adapter/repository/d1/D1SessionRepository";
 import { D1InvitationRepository } from "./src/adapter/repository/d1/D1InvitationRepository";
@@ -56,6 +61,7 @@ import { MeetingRetentionPurge } from "./src/domain/usecase/MeetingRetentionPurg
 import {
 	readPaidPlans,
 	readPaidSignUpConfig,
+	type PaidSignUpConfig,
 } from "./src/adapter/config/paidSignUpConfig";
 import { createCodeHmacHasher } from "./src/adapter/identity/codeHmac";
 import { D1UserTwoFactorDisableAttemptRepository } from "./src/adapter/repository/d1/D1UserTwoFactorDisableAttemptRepository";
@@ -132,10 +138,25 @@ const sixDigitCode = () =>
 		"0",
 	);
 
-async function buildExtraDeps(
+function buildCoreDeps(
 	env: Bindings,
 	database: D1RepositoryDatabase,
-): Promise<FacilitatorExtraDeps> {
+): FacilitatorCoreDeps {
+	return {
+		contracts: new D1TenantContractRepository(database),
+		usages: new D1TenantUsageRepository(database),
+		meetingMinuteReservations: new D1TenantMeetingMinuteReservationRepository(
+			database,
+		),
+		plans: readPaidPlans(env),
+	};
+}
+
+async function buildPaidDeps(
+	env: Bindings,
+	database: D1RepositoryDatabase,
+	paid: PaidSignUpConfig,
+): Promise<FacilitatorPaidDeps> {
 	const [
 		secretEncryptionKey,
 		codeHashKey,
@@ -146,7 +167,6 @@ async function buildExtraDeps(
 		operatorEmail,
 	] = requiredEnv(env, alwaysRequiredEnvironmentNames);
 	const hashCode = await createCodeHmacHasher(codeHashKey);
-	const paid = readPaidSignUpConfig(env);
 	const mailSender =
 		env.MAIL_SENDER === "console"
 			? new ConsoleMailSender()
@@ -167,43 +187,40 @@ async function buildExtraDeps(
 		["encrypt", "decrypt"],
 	);
 	const sessions = new D1SessionRepository(env.DB);
-	const contracts = new D1TenantContractRepository(database);
 	const termsDocumentVersions = new D1TermsDocumentVersionRepository(database);
 	const userTermsDocumentVersions = new D1UserTermsDocumentVersionRepository(
 		database,
 	);
-	const paidSignUp: PaidSignUpDeps | null = paid
-		? {
-				signUp: {
-					verifications: new D1UserEmailVerificationRepository(database),
-					termsDocumentVersions,
-					userTermsDocumentVersions,
-					signUpWriter: new D1TenantSignUpWriter(
-						env.DB as unknown as ConstructorParameters<
-							typeof D1TenantSignUpWriter
-						>[0],
-					),
-					mailSender,
-					newId: () => crypto.randomUUID(),
-					newCode: sixDigitCode,
-					newTenantId: () => `tenant-${crypto.randomUUID()}`,
-					newUserId: () => `user-${crypto.randomUUID()}`,
-				},
-				billing: {
-					payments: new D1TenantPaymentRepository(database),
-					stripeEvents: new D1TenantStripeEventRepository(database),
-					checkouts: new D1TenantCheckoutSessionRepository(database),
-					stripe: new StripePaymentGateway({
-						fetch: (input, init) => fetch(input, init),
-						secretKey: paid.stripeSecretKey,
-						taxRateId: paid.plans[0]?.stripeTaxRateId,
-					}),
-					webhookSecret: paid.stripeWebhookSecret,
-					newId: () => crypto.randomUUID(),
-					appBaseUrl: paid.appBaseUrl,
-				},
-			}
-		: null;
+	const paidSignUp: PaidSignUpDeps = {
+		signUp: {
+			verifications: new D1UserEmailVerificationRepository(database),
+			termsDocumentVersions,
+			userTermsDocumentVersions,
+			signUpWriter: new D1TenantSignUpWriter(
+				env.DB as unknown as ConstructorParameters<
+					typeof D1TenantSignUpWriter
+				>[0],
+			),
+			mailSender,
+			newId: () => crypto.randomUUID(),
+			newCode: sixDigitCode,
+			newTenantId: () => `tenant-${crypto.randomUUID()}`,
+			newUserId: () => `user-${crypto.randomUUID()}`,
+		},
+		billing: {
+			payments: new D1TenantPaymentRepository(database),
+			stripeEvents: new D1TenantStripeEventRepository(database),
+			checkouts: new D1TenantCheckoutSessionRepository(database),
+			stripe: new StripePaymentGateway({
+				fetch: (input, init) => fetch(input, init),
+				secretKey: paid.stripeSecretKey,
+				taxRateId: paid.plans[0]?.stripeTaxRateId,
+			}),
+			webhookSecret: paid.stripeWebhookSecret,
+			newId: () => crypto.randomUUID(),
+			appBaseUrl: paid.appBaseUrl,
+		},
+	};
 	return {
 		identity: {
 			identityProviders: new D1TenantIdentityProviderRepository(database),
@@ -235,12 +252,6 @@ async function buildExtraDeps(
 			),
 		},
 		hashCode,
-		contracts,
-		usages: new D1TenantUsageRepository(database),
-		meetingMinuteReservations: new D1TenantMeetingMinuteReservationRepository(
-			database,
-		),
-		plans: paid?.plans ?? [],
 		paidSignUp,
 		audit: {
 			auditLogs: new D1TenantAuditLogRepository(database),
@@ -255,6 +266,16 @@ async function buildExtraDeps(
 			operatorEmail,
 		},
 	};
+}
+
+async function buildExtraDeps(
+	env: Bindings,
+	database: D1RepositoryDatabase,
+): Promise<FacilitatorExtraDeps> {
+	const core = buildCoreDeps(env, database);
+	const paid = readPaidSignUpConfig(env);
+	if (paid === null) return core;
+	return { ...core, ...(await buildPaidDeps(env, database, paid)) };
 }
 
 const handler = {
@@ -324,6 +345,7 @@ const handler = {
 				: new Date(controller.scheduledTime);
 		if (controller.cron === "0 3 * * *") {
 			const extra = await buildExtraDeps(env, database);
+			const paid = paidDepsOf(extra);
 			const nowIso = new Date().toISOString();
 			await ScheduledDailyWork({
 				parts: [
@@ -335,7 +357,7 @@ const handler = {
 								tenants: new D1TenantRepository(env.DB),
 								meetingRecords: new D1MeetingRecordRepository(database),
 								objectStorage: new R2ObjectStorage(env.RECORDINGS),
-							}).run(new Date()),
+							}).run(scheduledDate),
 					},
 					{
 						name: "TenantDataPurge",
@@ -343,8 +365,8 @@ const handler = {
 							TenantDataPurge({
 								listTenantIdsDueForDeletion: (at) =>
 									extra.contracts.listTenantIdsDueForDeletion(at),
-								tenantData: extra.audit.tenantData,
-								objectStorage: extra.audit.objectStorage,
+								tenantData: new D1TenantDataRepository(database),
+								objectStorage: new R2ObjectStorage(env.RECORDINGS),
 								userEmailVerifications: new D1UserEmailVerificationRepository(
 									database,
 								),
@@ -360,13 +382,19 @@ const handler = {
 							}),
 					},
 				],
-				reportPartFailure: (partName, error) =>
-					OperatorScheduledPartFailureNotify(extra.operatorErrors, {
-						partName,
-						error,
-					}),
-				summary: () =>
-					OperatorErrorDailySummaryFlush(extra.operatorErrors, { nowIso }),
+				reportPartFailure: async (partName, error) => {
+					if (paid)
+						await OperatorScheduledPartFailureNotify(paid.operatorErrors, {
+							partName,
+							error,
+						});
+				},
+				summary: async () => {
+					if (paid)
+						await OperatorErrorDailySummaryFlush(paid.operatorErrors, {
+							nowIso,
+						});
+				},
 			});
 			return;
 		}
@@ -390,11 +418,7 @@ const handler = {
 				await new MeetingBotDueLaunch({
 					meetings: new D1MeetingRepository(database),
 					tenants: new D1TenantRepository(env.DB),
-					contracts: new D1TenantContractRepository(database),
-					plans: readPaidPlans(env),
-					usages: new D1TenantUsageRepository(database),
-					meetingMinuteReservations:
-						new D1TenantMeetingMinuteReservationRepository(database),
+					...buildCoreDeps(env, database),
 					bots: new DurableObjectMeetingBotStarter(env.MEETING_BOT),
 					failures: new MeetingBotFailureRecord({
 						meetings: new D1MeetingRepository(database),

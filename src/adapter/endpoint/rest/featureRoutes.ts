@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import type { createAuth } from "./auth";
 import type { FacilitatorDeps } from "./restTypes";
-import type { FacilitatorExtraDeps } from "./featureDeps";
+import type { FacilitatorPaidExtraDeps } from "./featureDeps";
 import { createSsoRoutes } from "./ssoRoutes";
 import { operatorProviderFailureReporter } from "./providerFailure";
 import { apiBasePath } from "../../../domain/usecase/apiPaths";
@@ -21,7 +21,7 @@ import { userHasAgreedCurrentTerms } from "../../../domain/usecase/userHasAgreed
 export function mountFeatureRoutes(
 	app: Hono,
 	deps: FacilitatorDeps,
-	extra: FacilitatorExtraDeps,
+	extra: FacilitatorPaidExtraDeps,
 	auth: ReturnType<typeof createAuth>,
 ) {
 	const paid = extra.paidSignUp;

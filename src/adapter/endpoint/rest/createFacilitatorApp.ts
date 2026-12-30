@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import {
 	PERMISSION_KEYS,
 	type PermissionKey,
-	isPaidServicePermissionKey,
 } from "../../../domain/entity/Permission";
 import { OperatorErrorNotify } from "../../../domain/usecase/OperatorErrorNotify";
 import { TenantAccessStopFind } from "../../../domain/usecase/TenantAccessStopFind";
@@ -18,7 +17,7 @@ import { createTenantRoutes } from "./tenantRoutes";
 import { createUserRoutes } from "./userRoutes";
 import { createMeetingRoutes } from "./meetingRoutes";
 import type { FacilitatorDeps } from "./restTypes";
-import type { FacilitatorExtraDeps } from "./featureDeps";
+import { paidDepsOf, type FacilitatorExtraDeps } from "./featureDeps";
 import { mountFeatureRoutes } from "./featureRoutes";
 import { registerTenantAccessGuards } from "./tenantAccessGuards";
 import {
@@ -35,8 +34,9 @@ import { apiBasePath, ssoRoutePaths } from "../../../domain/usecase/apiPaths";
 export type { FacilitatorDeps } from "./restTypes";
 export type { FacilitatorExtraDeps } from "./featureDeps";
 
-const ORIGIN_CHECK_EXEMPT_PATHS = [
-	"/api/bot/",
+const ORIGIN_CHECK_EXEMPT_PATHS = ["/api/bot/"];
+const PAID_ORIGIN_CHECK_EXEMPT_PATHS = [
+	...ORIGIN_CHECK_EXEMPT_PATHS,
 	`${apiBasePath}${ssoRoutePaths.samlAcs}`,
 	"/api/stripe/webhook",
 ];
@@ -47,11 +47,15 @@ export function createFacilitatorApp(
 ) {
 	const app = new Hono();
 	const auth = createAuth(deps);
+	const paid = extra ? paidDepsOf(extra) : null;
+	const originCheckExemptPaths = paid
+		? PAID_ORIGIN_CHECK_EXEMPT_PATHS
+		: ORIGIN_CHECK_EXEMPT_PATHS;
 
 	app.use("/api/*", async (context, next) => {
 		if (
 			["POST", "PUT", "PATCH", "DELETE"].includes(context.req.method) &&
-			!ORIGIN_CHECK_EXEMPT_PATHS.some((prefix) =>
+			!originCheckExemptPaths.some((prefix) =>
 				context.req.path.startsWith(prefix),
 			)
 		) {
@@ -64,14 +68,14 @@ export function createFacilitatorApp(
 		await next();
 	});
 	if (extra) registerTenantAccessGuards(app, deps, extra, auth);
-	const recordAudit: TenantAuditRecorder | undefined = extra
+	const recordAudit: TenantAuditRecorder | undefined = paid
 		? createTenantAuditRecorder({
-				auditLogs: extra.audit.auditLogs,
+				auditLogs: paid.audit.auditLogs,
 				clock: deps.clock,
-				newId: extra.audit.newId,
+				newId: paid.audit.newId,
 			})
 		: undefined;
-	if (extra && recordAudit)
+	if (paid && recordAudit)
 		app.use(
 			"/api/*",
 			createTenantAuditLogMiddleware({
@@ -83,7 +87,7 @@ export function createFacilitatorApp(
 				},
 				recordAudit: async (entry) => recordAudit(entry),
 				reportUnmappedMutation: async ({ method, routePath }) =>
-					OperatorErrorNotify(extra.operatorErrors, {
+					OperatorErrorNotify(paid.operatorErrors, {
 						method,
 						routePath,
 						error: new Error("tenantAuditUnmappedMutation"),
@@ -92,21 +96,22 @@ export function createFacilitatorApp(
 				isExempt: isTenantAuditExempt,
 			}),
 		);
-	app.onError(
-		createOperatorErrorHandler({
-			clock: deps.clock,
-			operator: extra?.operatorErrors ?? null,
-		}),
-	);
+	if (paid)
+		app.onError(
+			createOperatorErrorHandler({
+				clock: deps.clock,
+				operator: paid.operatorErrors,
+			}),
+		);
 
 	app.route(
 		"/api",
 		createAuthRoutes({
 			...deps,
-			paidSignUpEnabled: extra?.paidSignUp != null,
+			paidSignUpEnabled: paid !== null,
 			tenantAudit: recordAudit,
-			reportProviderFailure: extra
-				? operatorProviderFailureReporter(extra.operatorErrors, deps.clock)
+			reportProviderFailure: paid
+				? operatorProviderFailureReporter(paid.operatorErrors, deps.clock)
 				: undefined,
 		}),
 	);
@@ -166,19 +171,7 @@ export function createFacilitatorApp(
 	app.get("/api/me", async (context) => {
 		const current = await auth.requireAuth(context);
 		if (!current) return errorResponse(context, "invalidCredentials", 401);
-		const paidSignUpEnabled = extra?.paidSignUp != null;
-		const permissions: PermissionKey[] = [];
-		for (const key of PERMISSION_KEYS)
-			if (
-				(paidSignUpEnabled || !isPaidServicePermissionKey(key)) &&
-				(await auth.permitted(current, key))
-			)
-				permissions.push(key);
-		const contract =
-			extra && paidSignUpEnabled
-				? await extra.contracts.findByTenantId(current.tenant.id)
-				: null;
-		return context.json({
+		const base = {
 			id: current.user.id,
 			name: current.user.name,
 			email: current.user.email,
@@ -186,27 +179,28 @@ export function createFacilitatorApp(
 			tenantName: current.tenant.companyName,
 			tenantSlug: current.tenant.slug,
 			isSuperAdmin: await auth.isSuperAdmin(current),
+		};
+		if (!paid) return context.json(base);
+		const permissions: PermissionKey[] = [];
+		for (const key of PERMISSION_KEYS)
+			if (await auth.permitted(current, key)) permissions.push(key);
+		const contract = await paid.contracts.findByTenantId(current.tenant.id);
+		return context.json({
+			...base,
 			permissions,
-			...(paidSignUpEnabled
-				? {
-						paidSignUpEnabled: true,
-						tenantAccessStop: TenantAccessStopFind(contract),
-					}
-				: {}),
+			paidSignUpEnabled: true,
+			tenantAccessStop: TenantAccessStopFind(contract),
 		});
 	});
 	app.route("/api/users", createUserRoutes(deps, auth));
 	app.route("/api/organizations", createOrganizationRoutes(deps, auth));
-	app.route(
-		"/api/roles",
-		createRoleRoutes(deps, auth, extra?.paidSignUp != null),
-	);
+	app.route("/api/roles", createRoleRoutes(deps, auth, paid !== null));
 	app.route("/api/admin", createAdminRoutes(deps, auth));
 	app.route("/api/invitations", createInvitationRoutes(deps, recordAudit));
 	app.route("/api/tenant", createTenantRoutes(deps, auth));
 	app.route("/api", createMeetingRoutes(deps, auth, extra));
 	app.route("/api/:tenantSlug/settings/tenant", createTenantRoutes(deps, auth));
-	if (extra) mountFeatureRoutes(app, deps, extra, auth);
+	if (paid) mountFeatureRoutes(app, deps, paid, auth);
 
 	return app;
 }

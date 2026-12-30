@@ -79,8 +79,12 @@ describe("productionEnvironmentFindings", () => {
 		},
 		{
 			name: "names the missing always-required value",
-			registeredNames: allAlways.filter((n) => n !== "SES_REGION"),
-			plainTextValues: {},
+			registeredNames: [
+				...allAlways.filter((n) => n !== "SES_REGION"),
+				...allPaid,
+				"PAID_SIGN_UP_ENABLED",
+			],
+			plainTextValues: { PAID_SIGN_UP_ENABLED: "true" },
 			expectedMissing: ["SES_REGION"],
 		},
 		{

@@ -47,7 +47,7 @@ const extraWith = (contracts: TenantContract[]): FacilitatorExtraDeps =>
 		accountSecurity: {},
 		audit: {},
 		operatorErrors: {},
-		paidSignUp: null,
+		paidSignUp: { signUp: {}, billing: {} },
 		contracts: new InMemoryTenantContractRepository(contracts),
 		usages: new InMemoryTenantUsageRepository(),
 		meetingMinuteReservations:

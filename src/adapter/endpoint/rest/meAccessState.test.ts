@@ -83,7 +83,7 @@ describe("GET /api/me carries the caller's permissions", () => {
 	it("returns no permission names to a caller holding no grant", async () => {
 		const app = makeApp(
 			{ users: [aoyama], roles: [auditorRole], grants: [] },
-			{ extra: extraWith([], false) },
+			{ extra: extraWith([], true) },
 		);
 		const me = await meOf(app);
 		expect(me.permissions).toEqual([]);

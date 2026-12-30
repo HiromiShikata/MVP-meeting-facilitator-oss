@@ -53,7 +53,14 @@ export type PaidSignUpDeps = {
 	};
 };
 
-export type FacilitatorExtraDeps = {
+export type FacilitatorCoreDeps = {
+	contracts: TenantContractRepository;
+	usages: TenantUsageRepository;
+	meetingMinuteReservations: TenantMeetingMinuteReservationRepository;
+	plans: Plan[];
+};
+
+export type FacilitatorPaidDeps = {
 	identity: {
 		identityProviders: TenantIdentityProviderRepository;
 		signOnRequests: TenantSignOnRequestRepository;
@@ -80,10 +87,6 @@ export type FacilitatorExtraDeps = {
 		twoFactorDisableAttempts: UserTwoFactorDisableAttemptRepository;
 	};
 	hashCode: (value: string) => Promise<string>;
-	contracts: TenantContractRepository;
-	usages: TenantUsageRepository;
-	meetingMinuteReservations: TenantMeetingMinuteReservationRepository;
-	plans: Plan[];
 	paidSignUp: PaidSignUpDeps | null;
 	audit: {
 		auditLogs: TenantAuditLogRepository;
@@ -98,3 +101,15 @@ export type FacilitatorExtraDeps = {
 		operatorEmail: string;
 	};
 };
+
+export type FacilitatorExtraDeps = FacilitatorCoreDeps &
+	Partial<FacilitatorPaidDeps>;
+
+export type FacilitatorPaidExtraDeps = FacilitatorCoreDeps &
+	FacilitatorPaidDeps;
+
+export function paidDepsOf(
+	extra: FacilitatorExtraDeps,
+): FacilitatorPaidExtraDeps | null {
+	return extra.paidSignUp != null ? (extra as FacilitatorPaidExtraDeps) : null;
+}

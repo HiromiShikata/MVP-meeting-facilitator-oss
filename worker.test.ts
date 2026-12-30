@@ -179,6 +179,18 @@ const requiredSecrets = {
 	OPERATOR_EMAIL: "ops@example.test",
 };
 
+const paidEnvironment = {
+	PAID_SIGN_UP_ENABLED: "true",
+	APP_BASE_URL: "https://app.example.test",
+	STRIPE_SECRET_KEY: "sk_test_example",
+	STRIPE_WEBHOOK_SECRET: "whsec_example",
+	PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN: "1000",
+	PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "1100",
+	PAID_PLAN_INCLUDED_MEETING_MINUTES: "60",
+	PAID_PLAN_STRIPE_PRICE_ID: "price_example",
+	PAID_PLAN_STRIPE_TAX_RATE_ID: "txr_example",
+};
+
 const scheduledEnvironment = ({
 	failRecordingDelete = true,
 }: {
@@ -243,6 +255,7 @@ const scheduledEnvironment = ({
 		RECORDINGS: bucket as unknown as R2Bucket,
 		ASSETS: {} as never,
 		...requiredSecrets,
+		...paidEnvironment,
 	};
 	return { raw, env, deletedKeys };
 };

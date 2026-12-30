@@ -27,7 +27,7 @@ export function missingRequiredEnvironmentNames({
 }) {
 	const required = paidSignUpEnabled
 		? [...alwaysRequiredEnvironmentNames, ...paidSignUpRequiredEnvironmentNames]
-		: [...alwaysRequiredEnvironmentNames];
+		: [];
 	const registered = new Set(registeredNames);
 	return required.filter((name) => !registered.has(name));
 }

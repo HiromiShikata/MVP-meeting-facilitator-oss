@@ -67,7 +67,7 @@ export function createInvitationRoutes(
 				}),
 			);
 		}
-		return context.json({ ok: true as const, userId: result.userId }, 201);
+		return context.json(result, 201);
 	});
 	return routes;
 }

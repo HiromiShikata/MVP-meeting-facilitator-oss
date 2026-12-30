@@ -18,8 +18,11 @@ describe("missingRequiredEnvironmentNames", () => {
 		},
 		{
 			name: "reports each always-required name that is not registered, in definition order",
-			registeredNames: allAlways.filter((n) => n !== "CODE_HASH_KEY"),
-			paidSignUpEnabled: false,
+			registeredNames: [
+				...allAlways.filter((n) => n !== "CODE_HASH_KEY"),
+				...allPaid,
+			],
+			paidSignUpEnabled: true,
 			expected: ["CODE_HASH_KEY"],
 		},
 		{

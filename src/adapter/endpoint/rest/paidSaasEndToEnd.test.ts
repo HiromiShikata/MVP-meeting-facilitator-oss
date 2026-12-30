@@ -213,7 +213,6 @@ describe("paid SaaS golden path through the Worker", () => {
 	});
 
 	it("runs sign-up through purge with the paid flag on", async () => {
-		// Sign-up: email code, verification, tenant creation with terms agreement.
 		expect(
 			(
 				await call("POST", "/api/sign-up/email", {
@@ -257,14 +256,12 @@ describe("paid SaaS golden path through the Worker", () => {
 		});
 		expect(agreeResponse.status).toBe(200);
 
-		// Awaiting payment: meetings are refused with a reason code.
 		const beforePayment = await call("GET", "/api/meetings", { cookie });
 		expect(beforePayment.status).toBe(403);
 		expect(
 			((await beforePayment.json()) as { error: { code: string } }).error.code,
 		).toBe("tenantAwaitingPayment");
 
-		// Checkout returns the Stripe URL and sends the plan's price ID.
 		const checkout = await call("POST", "/api/billing/checkout", {
 			cookie,
 			body: { planId: "standard" },
@@ -277,7 +274,6 @@ describe("paid SaaS golden path through the Worker", () => {
 			stripeCalls.find((call) => call.path === "/v1/checkout/sessions")?.body,
 		).toContain("price_standard_e2e");
 
-		// Signed webhook activates the contract; meetings become usable.
 		const forged = await call("POST", "/api/stripe/webhook", {
 			raw: "{}",
 			headers: { "stripe-signature": "t=0,v1=bad" },
@@ -296,7 +292,6 @@ describe("paid SaaS golden path through the Worker", () => {
 		expect((await call("GET", "/api/meetings", { cookie })).status).toBe(200);
 
 		const ours = { product: "meeting-facilitator", tenant_id: tenantId };
-		// Payment failure stops meetings; recovery restores them.
 		const periodStart = Math.floor(Date.now() / 1000);
 		const periodEnd = periodStart + 30 * 24 * 60 * 60;
 		const invoiceLines = {
@@ -339,7 +334,6 @@ describe("paid SaaS golden path through the Worker", () => {
 		).toBe(200);
 		expect((await call("GET", "/api/meetings", { cookie })).status).toBe(200);
 
-		// Cancel request keeps service until the period end, then the tenant ends.
 		const cancel = await call("POST", "/api/billing/cancel", { cookie });
 		expect(((await cancel.json()) as { status: string }).status).toBe(
 			"cancelScheduled",
@@ -361,11 +355,9 @@ describe("paid SaaS golden path through the Worker", () => {
 			((await ended.json()) as { error: { code: string } }).error.code,
 		).toBe("tenantEnded");
 
-		// Export still works after the contract ends.
 		const exported = await call("POST", "/api/tenant/data-exports", { cookie });
 		expect(exported.status).toBe(201);
 
-		// Deletion is due 90 days after the period end; the purge runs only then.
 		const scheduledRow = database
 			.prepare(
 				"SELECT deletion_scheduled_at_iso AS deletionScheduledAtIso FROM tenant_contracts WHERE tenant_id = ?",

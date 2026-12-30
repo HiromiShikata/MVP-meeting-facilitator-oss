@@ -610,22 +610,85 @@ describe("bot runner", () => {
 	});
 
 	it.each([
-		["asking", "askingConsent"],
-		["granted-recording", "recordingAndTranscribing"],
-		["granted-transcription", "transcribing"],
-		["refused-recording", null],
-		["not-recorded-transcription", null],
+		{
+			name: "asking shows askingConsent",
+			question: "recording-and-transcription",
+			rows: [{ phase: "asking" }],
+			expectedStatus: "askingConsent",
+		},
+		{
+			name: "external recording grant starts recording and transcription",
+			question: "recording-and-transcription",
+			rows: [{ phase: "granted", participant: "external" }],
+			expectedStatus: "recordingAndTranscribing",
+		},
+		{
+			name: "external transcription grant starts transcription",
+			question: "transcription",
+			rows: [{ phase: "granted", participant: "external" }],
+			expectedStatus: "transcribing",
+		},
+		{
+			name: "a lone refusal starts nothing",
+			question: "recording-and-transcription",
+			rows: [{ phase: "refused", participant: "unidentified" }],
+			expectedStatus: null,
+		},
+		{
+			name: "a lone not-recorded answer starts nothing",
+			question: "transcription",
+			rows: [{ phase: "not-recorded", participant: "unidentified" }],
+			expectedStatus: null,
+		},
+		{
+			name: "an unidentified recording grant starts nothing",
+			question: "recording-and-transcription",
+			rows: [{ phase: "granted", participant: null }],
+			expectedStatus: null,
+		},
+		{
+			name: "a refusal before an external recording grant prevents starting",
+			question: "recording-and-transcription",
+			rows: [
+				{ phase: "refused", participant: "unidentified" },
+				{ phase: "granted", participant: "external" },
+			],
+			expectedStatus: null,
+		},
+		{
+			name: "a refusal after an external recording grant prevents starting",
+			question: "recording-and-transcription",
+			rows: [
+				{ phase: "granted", participant: "external" },
+				{ phase: "refused", participant: "unidentified" },
+			],
+			expectedStatus: null,
+		},
+		{
+			name: "a stop before an external recording grant prevents starting",
+			question: "recording-and-transcription",
+			rows: [
+				{ phase: "stop", participant: "unidentified" },
+				{ phase: "granted", participant: "external" },
+			],
+			expectedStatus: null,
+		},
+		{
+			name: "a stop after an external recording grant prevents starting",
+			question: "recording-and-transcription",
+			rows: [
+				{ phase: "granted", participant: "external" },
+				{ phase: "stop", participant: "unidentified" },
+			],
+			expectedStatus: null,
+		},
 	] as const)(
-		"reports the latest consent phase as %s",
-		async (phaseName, expectedStatus) => {
+		"reports consent status: $name",
+		async ({ question, rows, expectedStatus }) => {
 			const workDir = await mkdtemp(
 				join(tmpdir(), "facilitator-runner-consent-"),
 			);
 			const statuses: string[] = [];
-			const question = phaseName.endsWith("transcription")
-				? "transcription"
-				: "recording-and-transcription";
-			const phase = phaseName.split("-")[0];
 			const fetchImpl = async (url: string, init?: RequestInit) => {
 				if (url.endsWith("/launch"))
 					return new Response(
@@ -653,10 +716,17 @@ describe("bot runner", () => {
 				spawnImpl: async () => {
 					await writeFile(
 						join(workDir, "voice-consent.jsonl"),
-						JSON.stringify({
-							question,
-							state: { phase },
-						}),
+						rows
+							.map((row) =>
+								JSON.stringify({
+									question,
+									state: { phase: row.phase },
+									participant: row.participant,
+									speakerName:
+										row.participant === "external" ? "External speaker" : null,
+								}),
+							)
+							.join("\n"),
 					);
 					return { exitCode: 0 };
 				},

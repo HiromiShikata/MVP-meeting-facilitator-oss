@@ -30,7 +30,12 @@ export default function CsvUploadConfirmationDialog({
 	];
 	return (
 		<div className="ui-overlay">
-			<div role="dialog" aria-modal="true" className="ui-dialog">
+			<div
+				role="dialog"
+				aria-modal="true"
+				className="ui-dialog"
+				style={{ position: "fixed" }}
+			>
 				<h2>CSV のアップロード確認</h2>
 				<table className="csv-confirmation-table">
 					<thead>

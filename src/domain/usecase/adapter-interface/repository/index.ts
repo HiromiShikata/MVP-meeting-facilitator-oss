@@ -69,6 +69,7 @@ import type { MeetingRecording } from "../../../entity/MeetingRecording";
 import type { MeetingRecordingUpload } from "../../../entity/MeetingRecordingUpload";
 import type { MeetingTranscriptLine } from "../../../entity/MeetingTranscriptLine";
 import type { MeetingMinutesRevision } from "../../../entity/MeetingMinutesRevision";
+import type { MeetingStatus } from "../../../entity/MeetingStatus";
 export interface MeetingBotCandidateRepository {
 	listScheduledForBot(input: {
 		startsAtOrBefore: string;
@@ -83,6 +84,10 @@ export interface MeetingRepository {
 		calendarEventId: string,
 	): Promise<Meeting | null>;
 	save(meeting: Meeting): Promise<void>;
+	saveLiveStatus(
+		meetingId: string,
+		status: MeetingStatus,
+	): Promise<"saved" | "leftUnchanged">;
 	claimLaunch(id: string): Promise<"claimed" | "notScheduled">;
 	saveFromInvitation(meeting: Meeting): Promise<"saved" | "leftUnchanged">;
 	replaceParticipants(

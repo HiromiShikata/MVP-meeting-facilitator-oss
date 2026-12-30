@@ -100,6 +100,22 @@ class ContractMeetingRepository {
 	async save(meeting: ContractMeeting) {
 		this.rows.set(meeting.id, meeting);
 	}
+	async saveLiveStatus(meetingId: string, status: string) {
+		const meeting = this.rows.get(meetingId);
+		if (
+			!meeting ||
+			(![
+				"waitingAdmission",
+				"askingConsent",
+				"recordingAndTranscribing",
+				"transcribing",
+			].includes(meeting.status) &&
+				meeting.status !== status)
+		)
+			return "leftUnchanged" as const;
+		meeting.status = status;
+		return "saved" as const;
+	}
 	async markFailed(id: string) {
 		const meeting = this.rows.get(id);
 		if (

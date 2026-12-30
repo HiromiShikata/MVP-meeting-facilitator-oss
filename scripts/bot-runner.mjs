@@ -40,19 +40,32 @@ const phase = async (path) => {
 		.filter(Boolean);
 	const latest = rows.at(-1);
 	if (!latest?.state?.phase) return null;
-	const questionRows = rows.filter((row) => row.question === latest.question);
-	if (latest.state.phase === "asking") return "askingConsent";
-	if (
-		questionRows.some((row) =>
-			["refused", "stop"].includes(row.state?.phase ?? ""),
+	if (rows.some((row) => row.state?.phase === "stop"))
+		return "stoppedAndDeleted";
+	const recordingRows = rows.filter(
+		(row) => row.question === "recording-and-transcription",
+	);
+	const transcriptionRows = rows.filter(
+		(row) => row.question === "transcription",
+	);
+	if (recordingRows.some((row) => row.state?.phase === "refused")) {
+		const transcription = transcriptionRows.at(-1);
+		if (
+			transcription?.state?.phase === "granted" &&
+			transcription.participant === "external"
 		)
-	)
+			return "transcribing";
+		if (transcription?.state?.phase === "refused") return "refused";
+		return "askingConsent";
+	}
+	if (latest.state.phase === "asking") return "askingConsent";
+	if (latest.state.phase !== "granted" || latest.participant !== "external")
 		return null;
-	if (latest.state.phase !== "granted") return null;
-	if (latest.participant !== "external") return null;
 	return latest.question === "recording-and-transcription"
 		? "recordingAndTranscribing"
-		: "transcribing";
+		: latest.question === "transcription"
+			? "transcribing"
+			: null;
 };
 export async function runMeeting({
 	baseUrl,

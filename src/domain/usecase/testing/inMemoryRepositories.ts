@@ -175,6 +175,7 @@ import type { MeetingStopRequest } from "../../entity/MeetingStopRequest";
 import type { MeetingRecording } from "../../entity/MeetingRecording";
 import type { MeetingTranscriptLine } from "../../entity/MeetingTranscriptLine";
 import type { MeetingMinutesRevision } from "../../entity/MeetingMinutesRevision";
+import type { MeetingStatus } from "../../entity/MeetingStatus";
 export class InMemoryMeetingRepository implements MeetingRepository {
 	readonly rows = new Map<string, Meeting>();
 	readonly participants = new Map<string, MeetingParticipant[]>();
@@ -196,6 +197,22 @@ export class InMemoryMeetingRepository implements MeetingRepository {
 	}
 	async save(m: Meeting) {
 		this.rows.set(m.id, m);
+	}
+	async saveLiveStatus(meetingId: string, status: MeetingStatus) {
+		const meeting = this.rows.get(meetingId);
+		if (
+			!meeting ||
+			(![
+				"waitingAdmission",
+				"askingConsent",
+				"recordingAndTranscribing",
+				"transcribing",
+			].includes(meeting.status) &&
+				meeting.status !== status)
+		)
+			return "leftUnchanged" as const;
+		meeting.status = status;
+		return "saved" as const;
 	}
 	async claimLaunch(id: string) {
 		const meeting = this.rows.get(id);

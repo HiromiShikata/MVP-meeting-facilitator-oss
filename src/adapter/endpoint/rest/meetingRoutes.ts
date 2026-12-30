@@ -8,6 +8,7 @@ import { FacilitatorDefaultLinesCreate } from "../../../domain/usecase/Facilitat
 import { MeetingRecordsWithBotDelete } from "../../../domain/usecase/MeetingRecordsWithBotDelete";
 import { MeetingMinutesSave } from "../../../domain/usecase/MeetingMinutesSave";
 import { MeetingResultReceive } from "../../../domain/usecase/MeetingResultReceive";
+import { MeetingRecordsDelete } from "../../../domain/usecase/MeetingRecordsDelete";
 import { resolveUserRoleOrganizationVisibility } from "../../../domain/usecase/UserRoleOrganizationVisibility";
 import {
 	MAX_RECORDING_SIZE_BYTES,
@@ -826,42 +827,43 @@ export function createMeetingRoutes(
 		const m = await deps.meetings.findById(c.req.param("id"));
 		if (!m) return errorResponse(c, "notFound", 404);
 		const b = await readJson(c);
-		const currentMeeting = await deps.meetings.findById(c.req.param("id"));
-		if (!currentMeeting) return errorResponse(c, "conflict", 409);
-		m.status = currentMeeting.status;
+		const requestedStatus = String(b.status);
 		if (
 			!(
 				[
 					"askingConsent",
 					"recordingAndTranscribing",
 					"transcribing",
+					"refused",
+					"stoppedAndDeleted",
 				] as string[]
-			).includes(String(b.status))
+			).includes(requestedStatus)
 		)
 			return errorResponse(c, "invalidStatus", 400);
-		if (
-			![
-				"waitingAdmission",
-				"askingConsent",
-				"recordingAndTranscribing",
-				"transcribing",
-			].includes(m.status)
-		)
+		const terminalStatus =
+			m.status === "refused" || m.status === "stoppedAndDeleted";
+		if (terminalStatus && m.status !== requestedStatus)
+			return errorResponse(c, "conflict", 409);
+		const result = await deps.meetings.saveLiveStatus(
+			m.id,
+			requestedStatus as typeof m.status,
+		);
+		const currentMeeting = await deps.meetings.findById(m.id);
+		if (!currentMeeting) return errorResponse(c, "conflict", 409);
+		if (result === "leftUnchanged" && currentMeeting.status !== requestedStatus)
 			return errorResponse(c, "conflict", 409);
 		if (
-			!(
-				[
-					"waitingAdmission",
-					"askingConsent",
-					"recordingAndTranscribing",
-					"transcribing",
-				] as string[]
-			).includes(m.status)
+			requestedStatus === "refused" ||
+			requestedStatus === "stoppedAndDeleted"
 		)
-			return errorResponse(c, "conflict", 409);
-		m.status = b.status as typeof m.status;
-		await deps.meetings.save(m);
-		return c.json({ status: m.status });
+			await MeetingRecordsDelete(
+				{
+					meetingRecords: deps.meetingRecords,
+					objectStorage: deps.objectStorage,
+				},
+				m.id,
+			);
+		return c.json({ status: currentMeeting.status });
 	});
 	r.put("/bot/meetings/:id/result", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
@@ -880,9 +882,13 @@ export function createMeetingRoutes(
 				b.voiceConsentJsonl.trim() === "");
 		if (
 			!(
-				["askingConsent", "recordingAndTranscribing", "transcribing"].includes(
-					m.status,
-				) ||
+				[
+					"askingConsent",
+					"recordingAndTranscribing",
+					"transcribing",
+					"refused",
+					"stoppedAndDeleted",
+				].includes(m.status) ||
 				(m.status === "waitingAdmission" && noConsentLog)
 			)
 		)

@@ -73,6 +73,17 @@ export class D1MeetingRepository implements MeetingRepository {
 			)
 			.run();
 	}
+	async saveLiveStatus(meetingId: string, status: Meeting["status"]) {
+		const result = (await this.db
+			.prepare(
+				"UPDATE meetings SET status = ? WHERE id = ? AND (status IN ('waitingAdmission','askingConsent','recordingAndTranscribing','transcribing') OR status = ?)",
+			)
+			.bind(status, meetingId, status)
+			.run()) as { meta: { changes: number } };
+		return result.meta.changes === 1
+			? ("saved" as const)
+			: ("leftUnchanged" as const);
+	}
 	async claimLaunch(id: string) {
 		const result = (await this.db
 			.prepare(

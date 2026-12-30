@@ -12,5 +12,6 @@ test-results/
 playwright-report/
 .wrangler/
 e2e/auth-state.json
+e2e/auth-state-paid-sign-up-on.json
 .storybook/storybook.lock
 .dev.vars

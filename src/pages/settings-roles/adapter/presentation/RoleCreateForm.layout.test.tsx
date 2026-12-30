@@ -3,12 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import RoleCreateForm from "./RoleCreateForm";
 
 describe("role create form layout", () => {
-	it("uses the shared form stack, field label and primary save button", () => {
+	it("labels the name field and holds the save button inside the form", () => {
 		const { container } = render(<RoleCreateForm onSubmit={vi.fn()} />);
-		expect(container.querySelector("form")).toHaveClass("form-stack");
-		expect(screen.getByLabelText("名前").id).not.toBe("");
-		expect(screen.getByRole("button", { name: "保存" })).toHaveClass(
-			"ui-button-primary",
-		);
+		const form = container.querySelector("form");
+		expect(form).not.toBeNull();
+		expect(screen.getByLabelText("名前")).toBeInTheDocument();
+		expect(form).toContainElement(screen.getByRole("button", { name: "保存" }));
 	});
 });

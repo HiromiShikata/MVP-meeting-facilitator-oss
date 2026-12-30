@@ -77,7 +77,7 @@ const meOf = async (app: ReturnType<typeof makeApp>) => {
 
 describe("GET /api/me carries the caller's permissions", () => {
 	it("returns the permission names the caller holds in the tenant", async () => {
-		const me = await meOf(auditorApp(extraWith([], false)));
+		const me = await meOf(auditorApp(extraWith([], true)));
 		expect(me.permissions).toEqual(["viewAuditLog"]);
 	});
 	it("returns no permission names to a caller holding no grant", async () => {

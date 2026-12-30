@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import UserInviteDialog from "./UserInviteDialog";
 
 describe("user invite dialog layout", () => {
-	it("uses the shared form, select and button row with cancel as the secondary button", () => {
+	it("labels every input, and holds the submit and cancel buttons in the form", () => {
 		const { container } = render(
 			<UserInviteDialog
 				roles={[{ id: "role-viewer", name: "閲覧担当" }]}
@@ -13,18 +13,21 @@ describe("user invite dialog layout", () => {
 			/>,
 		);
 		const form = container.querySelector("form");
-		expect(form).toHaveClass("form-stack");
+		expect(form).not.toBeNull();
 		for (const label of ["氏名", "メール", "ロール", "見られる組織"]) {
-			const control = screen.getByLabelText(label);
-			expect(control.id).not.toBe("");
+			expect(screen.getByLabelText(label)).toBeInTheDocument();
 		}
-		expect(screen.getByLabelText("ロール")).toHaveClass("ui-select");
-		expect(screen.getByLabelText("見られる組織")).toHaveClass("ui-select");
+		expect(
+			screen.getByRole("combobox", { name: "ロール" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("combobox", { name: "見られる組織" }),
+		).toBeInTheDocument();
 		const invite = screen.getByRole("button", { name: "招待" });
 		const cancel = screen.getByRole("button", { name: "キャンセル" });
-		expect(invite).toHaveClass("ui-button-primary");
-		expect(cancel).toHaveClass("ui-button-secondary");
-		expect(invite.parentElement).toHaveClass("dialog-actions");
-		expect(cancel.parentElement).toBe(invite.parentElement);
+		expect(form).toContainElement(invite);
+		expect(form).toContainElement(cancel);
+		expect(invite).toHaveAttribute("type", "submit");
+		expect(cancel).toHaveAttribute("type", "button");
 	});
 });

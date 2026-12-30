@@ -1223,7 +1223,7 @@ label {
 @keyframes ui-loading-spin {
 	to {
 		transform: rotate(1turn);
-}
+	}
 }
 @media (prefers-reduced-motion: reduce) {
 	.ui-loading-spinner {

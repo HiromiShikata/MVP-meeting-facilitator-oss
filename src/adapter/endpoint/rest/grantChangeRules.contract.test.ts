@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { InMemoryTenantContractRepository } from "../../../domain/usecase/testing/tenantContractInMemoryRepositories";
+import type { FacilitatorExtraDeps } from "./featureDeps";
 import {
 	auth,
 	authenticatedBody,
 	development,
+	inMemoryAuditDeps,
 	shiraishi,
 	json,
 	login,
@@ -13,6 +16,18 @@ import {
 	aoyama,
 	tenant,
 } from "./testApp";
+
+const paidSignUpExtra = (): FacilitatorExtraDeps =>
+	({
+		identity: {},
+		accountSecurity: {},
+		audit: inMemoryAuditDeps(),
+		operatorErrors: {},
+		paidSignUp: { signUp: {}, billing: {} },
+		contracts: new InMemoryTenantContractRepository([]),
+		usages: {},
+		plans: [],
+	}) as never;
 
 const manager = {
 	...shiraishi,
@@ -71,18 +86,21 @@ const managerAccess = {
 };
 
 const managerApp = () =>
-	makeApp({
-		users: [aoyama, manager, shiraishi],
-		roles: [owner, managerRole, heldRole, ...roleFixtures],
-		grants: [
-			{
-				userId: aoyama.id,
-				roleId: owner.id,
-				organizations: [{ organizationId: root.id, includeChildren: true }],
-			},
-			managerAccess,
-		],
-	});
+	makeApp(
+		{
+			users: [aoyama, manager, shiraishi],
+			roles: [owner, managerRole, heldRole, ...roleFixtures],
+			grants: [
+				{
+					userId: aoyama.id,
+					roleId: owner.id,
+					organizations: [{ organizationId: root.id, includeChildren: true }],
+				},
+				managerAccess,
+			],
+		},
+		{ extra: paidSignUpExtra() },
+	);
 
 const grantsBody = (roleId: string) => ({
 	grants: [{ roleId, organizations: [] }],
@@ -260,17 +278,22 @@ describe("grant changes that a manager may not make", () => {
 	it.each(paidRoles)(
 		"lets an Owner grant and edit $name",
 		async ({ roleId, permission }) => {
-			const app = makeApp({
-				users: [aoyama, shiraishi],
-				roles: [owner, heldRole, ...roleFixtures],
-				grants: [
-					{
-						userId: aoyama.id,
-						roleId: owner.id,
-						organizations: [{ organizationId: root.id, includeChildren: true }],
-					},
-				],
-			});
+			const app = makeApp(
+				{
+					users: [aoyama, shiraishi],
+					roles: [owner, heldRole, ...roleFixtures],
+					grants: [
+						{
+							userId: aoyama.id,
+							roleId: owner.id,
+							organizations: [
+								{ organizationId: root.id, includeChildren: true },
+							],
+						},
+					],
+				},
+				{ extra: paidSignUpExtra() },
+			);
 			const { cookie } = await login(app);
 			const grant = await request(app, `/api/users/${shiraishi.id}/grants`, {
 				method: "PUT",

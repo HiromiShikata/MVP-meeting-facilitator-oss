@@ -48,38 +48,39 @@ export default function SettingsUserDetailPage({
 			facilitatorApiClient<{ user: User }>(`/users/${userId}`),
 			facilitatorApiClient<{ organizations: Org[] }>("/organizations"),
 			facilitatorApiClient<{ roles: Role[] }>("/roles"),
-		]).then(([u, o, r]) => {
-			setUser(u.user);
-			setOrgs(o.organizations);
-			setGrants(
-				(u.user.grants ?? []).map((grant) => {
-					const organizations = grant.organizations ?? [];
-					const organizationName = organizations
-						.map(
-							(organization) =>
-								o.organizations.find(
-									(candidate) => candidate.id === organization.organizationId,
-								)?.name ?? "",
-						)
-						.filter(Boolean)
-						.join(" / ");
-					return {
-						...grant,
-						organizationId: organizations[0]?.organizationId,
-						organizationName:
-							organizationName ||
-							grant.organizationName ||
-							(grant.roleName === "SuperAdmin" ? "全テナント" : ""),
-						includeChildren: organizations[0]?.includeChildren ?? false,
-					};
-				}),
-			);
-			const assignable = (r.roles || []).filter(
-				(role) => role.fixed !== "superAdmin",
-			);
-			setRoles(assignable);
-			setDraftRoleId((current) => current || assignable[0]?.id || "");
-		})
+		])
+			.then(([u, o, r]) => {
+				setUser(u.user);
+				setOrgs(o.organizations);
+				setGrants(
+					(u.user.grants ?? []).map((grant) => {
+						const organizations = grant.organizations ?? [];
+						const organizationName = organizations
+							.map(
+								(organization) =>
+									o.organizations.find(
+										(candidate) => candidate.id === organization.organizationId,
+									)?.name ?? "",
+							)
+							.filter(Boolean)
+							.join(" / ");
+						return {
+							...grant,
+							organizationId: organizations[0]?.organizationId,
+							organizationName:
+								organizationName ||
+								grant.organizationName ||
+								(grant.roleName === "SuperAdmin" ? "全テナント" : ""),
+							includeChildren: organizations[0]?.includeChildren ?? false,
+						};
+					}),
+				);
+				const assignable = (r.roles || []).filter(
+					(role) => role.fixed !== "superAdmin",
+				);
+				setRoles(assignable);
+				setDraftRoleId((current) => current || assignable[0]?.id || "");
+			})
 			.catch(() => {
 				setDenied(true);
 			});

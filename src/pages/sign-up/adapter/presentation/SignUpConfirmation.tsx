@@ -88,6 +88,7 @@ export default function SignUpConfirmation({
 				<div className="sign-up-consent">
 					<Checkbox
 						id="sign-up-consent"
+						disabled={documents === null || loadFailed}
 						checked={consented}
 						onCheckedChange={(checked) => onConsentChange(checked === true)}
 					/>

@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	bookmarkOf,
+	existingTablesSql,
+	mixedCaseEmailSql,
 	rollbackTables,
 	rowCountSql,
 } from "./record-production-rollback-point.mjs";
@@ -29,18 +31,41 @@ describe("rowCountSql", () => {
 	});
 });
 
+describe("existingTablesSql", () => {
+	it("lists only the rollback tables that exist in sqlite_master", () => {
+		const sql = existingTablesSql(["users", "roles"]);
+		expect(sql).toContain("FROM sqlite_master WHERE type = 'table'");
+		expect(sql).toContain("name IN ('users', 'roles')");
+		expect(sql.toUpperCase()).not.toMatch(
+			/\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b/,
+		);
+	});
+});
+
+describe("mixedCaseEmailSql", () => {
+	it("counts mixed-case addresses and those migration 0018 would change", () => {
+		const sql = mixedCaseEmailSql();
+		expect(sql).toContain("WHERE email <> lower(email)");
+		expect(sql).toContain("NOT EXISTS");
+		expect(sql).toContain("other.tenant_id = users.tenant_id");
+	});
+});
+
 describe("bookmarkOf", () => {
-	it("returns the bookmark printed by time-travel info", () => {
+	it("returns the bookmark from time-travel info --json", () => {
 		expect(
 			bookmarkOf(
-				"Bookmark: 00000012-00000003-00004f2a-0a1b2c3d4e5f60718293a4b5c6d7e8f9\n",
+				'{ "bookmark": "00000012-00000003-00004f2a-0a1b2c3d4e5f60718293a4b5c6d7e8f9" }',
 			),
 		).toBe("00000012-00000003-00004f2a-0a1b2c3d4e5f60718293a4b5c6d7e8f9");
 	});
-	it("fails closed when no bookmark is printed", () => {
-		expect(() => bookmarkOf("no restore point available\n")).toThrow(
+	it("fails closed when no bookmark is returned", () => {
+		expect(() => bookmarkOf('{ "restore": "none" }')).toThrow(
 			"rollbackBookmarkMissing",
 		);
+	});
+	it("fails closed on text that is not JSON", () => {
+		expect(() => bookmarkOf("Bookmark: 0000\n")).toThrow();
 	});
 });
 

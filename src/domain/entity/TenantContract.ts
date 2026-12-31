@@ -13,4 +13,6 @@ export type TenantContract = {
 	stripeSubscriptionId: string | null;
 	lastStripeEventAtIso: string | null;
 	stoppedAtIso?: string | null;
+	lastSubscriptionEventAtIso?: string | null;
+	lastPeriodEventAtIso?: string | null;
 };

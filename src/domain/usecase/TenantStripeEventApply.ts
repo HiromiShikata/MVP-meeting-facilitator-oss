@@ -4,6 +4,7 @@ import {
 	STRIPE_PRODUCT_KEY,
 	type TenantStripeEvent,
 } from "../entity/TenantStripeEvent";
+import type { TenantPayment } from "../entity/TenantPayment";
 import type { TenantCheckoutSessionRepository } from "./adapter-interface/repository/TenantCheckoutSessionRepository";
 import type { TenantContractRepository } from "./adapter-interface/repository/TenantContractRepository";
 import type { TenantPaymentRepository } from "./adapter-interface/repository/TenantPaymentRepository";
@@ -56,9 +57,10 @@ const contractAuditActions = (
 	)
 		actions.push("contractCancel");
 	if (
-		(before.status === "cancelScheduled" && after.status === "active") ||
-		(before.cancelRequestedAtIso !== null &&
-			after.cancelRequestedAtIso === null)
+		after.status !== "ended" &&
+		((before.status === "cancelScheduled" && after.status === "active") ||
+			(before.cancelRequestedAtIso !== null &&
+				after.cancelRequestedAtIso === null))
 	)
 		actions.push("contractWithdraw");
 	if (before.status !== "ended" && after.status === "ended")
@@ -66,121 +68,236 @@ const contractAuditActions = (
 	return actions;
 };
 
-const transition = (
+type EventOf<Type extends TenantStripeEvent["type"]> = Extract<
+	TenantStripeEvent,
+	{ type: Type }
+>;
+
+const isOlderThan = (
+	createdAtIso: string,
+	watermarkIso: string | null | undefined,
+) =>
+	watermarkIso !== null &&
+	watermarkIso !== undefined &&
+	createdAtIso < watermarkIso;
+
+const laterIso = (createdAtIso: string, currentIso: string | null) =>
+	currentIso !== null && currentIso > createdAtIso ? currentIso : createdAtIso;
+
+const isLaterPayment = (payment: TenantPayment, other: TenantPayment) => {
+	if (payment.occurredAtIso !== other.occurredAtIso)
+		return payment.occurredAtIso > other.occurredAtIso;
+	if (payment.stripeInvoiceId !== other.stripeInvoiceId)
+		return payment.stripeInvoiceId > other.stripeInvoiceId;
+	return payment.result === "succeeded";
+};
+
+const latestPayment = (payments: TenantPayment[]) =>
+	payments.reduce<TenantPayment | null>(
+		(latest, payment) =>
+			latest === null || isLaterPayment(payment, latest) ? payment : latest,
+		null,
+	);
+
+const statusWhileRunning = (
+	paymentFailed: boolean,
+	cancelRequested: boolean,
+): TenantContract["status"] => {
+	if (paymentFailed) return "paymentFailed";
+	return cancelRequested ? "cancelScheduled" : "active";
+};
+
+const stopInstantAtEnd = (
 	contract: TenantContract,
-	event: TenantStripeEvent,
+	payments: TenantPayment[],
+	endedAtIso: string,
+) => {
+	const latest = latestPayment(
+		payments.filter((payment) => payment.occurredAtIso <= endedAtIso),
+	);
+	if (latest !== null)
+		return latest.result === "failed" ? latest.occurredAtIso : endedAtIso;
+	const stoppedAtIso = contract.stoppedAtIso ?? null;
+	return contract.status === "paymentFailed" &&
+		stoppedAtIso !== null &&
+		stoppedAtIso < endedAtIso
+		? stoppedAtIso
+		: endedAtIso;
+};
+
+const applyCheckout = (
+	contract: TenantContract,
+	event: EventOf<"checkout.session.completed">,
 ): TenantContract => {
-	switch (event.type) {
-		case "checkout.session.completed": {
-			const reopened = contract.status === "ended";
-			return {
-				...contract,
-				status: "active",
-				stripeCustomerId: event.customerId,
-				stripeSubscriptionId: event.subscriptionId,
-				currentPeriodStartIso: reopened
-					? event.createdAtIso
-					: (contract.currentPeriodStartIso ?? event.createdAtIso),
-				currentPeriodEndIso: reopened ? null : contract.currentPeriodEndIso,
-				cancelRequestedAtIso: null,
-				deletionScheduledAtIso: null,
-			};
-		}
-		case "invoice.paid":
-			if (contract.status === "ended") return contract;
-			return {
-				...contract,
-				status: statusAfterPaidInvoice(contract),
-				currentPeriodStartIso: event.periodStartIso,
-				currentPeriodEndIso: event.periodEndIso,
-			};
-		case "invoice.payment_failed":
-			return contract.status === "active" ||
-				contract.status === "cancelScheduled" ||
-				contract.status === "paymentFailed"
-				? { ...contract, status: "paymentFailed" }
-				: contract;
-		case "customer.subscription.updated": {
-			if (
-				contract.status !== "active" &&
-				contract.status !== "paymentFailed" &&
-				contract.status !== "cancelScheduled"
-			)
-				return contract;
-			const updated = {
-				...contract,
-				currentPeriodEndIso:
-					event.currentPeriodEndIso ?? contract.currentPeriodEndIso,
-			};
-			if (event.cancelAtPeriodEnd)
-				return {
-					...updated,
-					status:
-						updated.status === "paymentFailed"
-							? "paymentFailed"
-							: "cancelScheduled",
-					cancelRequestedAtIso:
-						updated.cancelRequestedAtIso ?? event.createdAtIso,
+	const reopened = contract.status === "ended";
+	if (
+		isOlderThan(event.createdAtIso, contract.lastSubscriptionEventAtIso) ||
+		(reopened && isOlderThan(event.createdAtIso, contract.lastPeriodEventAtIso))
+	)
+		return contract;
+	return {
+		...contract,
+		status: "active",
+		stripeCustomerId: event.customerId,
+		stripeSubscriptionId: event.subscriptionId,
+		currentPeriodStartIso: reopened
+			? event.createdAtIso
+			: (contract.currentPeriodStartIso ?? event.createdAtIso),
+		currentPeriodEndIso: reopened ? null : contract.currentPeriodEndIso,
+		cancelRequestedAtIso: null,
+		deletionScheduledAtIso: null,
+		lastSubscriptionEventAtIso: event.createdAtIso,
+	};
+};
+
+const applyInvoice = (
+	contract: TenantContract,
+	event: EventOf<"invoice.paid" | "invoice.payment_failed">,
+	payments: TenantPayment[],
+): TenantContract => {
+	if (contract.status === "ended") {
+		const endedAtIso = contract.lastPeriodEventAtIso ?? null;
+		return endedAtIso === null || event.createdAtIso > endedAtIso
+			? contract
+			: {
+					...contract,
+					stoppedAtIso: stopInstantAtEnd(contract, payments, endedAtIso),
 				};
-			return {
-				...updated,
-				status: updated.status === "paymentFailed" ? "paymentFailed" : "active",
-				cancelRequestedAtIso: null,
-			};
-		}
-		case "customer.subscription.deleted": {
-			if (contract.status === "ended") return contract;
-			const periodEndIso =
-				event.currentPeriodEndIso ?? contract.currentPeriodEndIso;
-			if (periodEndIso === null)
-				throw new Error("tenantContractPeriodEndMissing");
-			return {
-				...contract,
-				status: "ended",
-				deletionScheduledAtIso: addDaysIso(
-					periodEndIso,
-					SUBSCRIPTION_DELETION_DAYS,
+	}
+	if (
+		contract.status === "awaitingPayment" &&
+		event.type === "invoice.payment_failed"
+	)
+		return contract;
+	const latestFailure = latestPayment(
+		payments.filter((payment) => payment.result === "failed"),
+	);
+	const next: TenantContract = {
+		...contract,
+		status: statusWhileRunning(
+			latestPayment(payments)?.result === "failed",
+			contract.status === "cancelScheduled" ||
+				contract.cancelRequestedAtIso !== null,
+		),
+		...(latestFailure === null
+			? {}
+			: { stoppedAtIso: latestFailure.occurredAtIso }),
+	};
+	if (
+		event.type !== "invoice.paid" ||
+		isOlderThan(event.createdAtIso, contract.lastPeriodEventAtIso)
+	)
+		return next;
+	return {
+		...next,
+		currentPeriodStartIso: event.periodStartIso,
+		currentPeriodEndIso: event.periodEndIso,
+		lastPeriodEventAtIso: event.createdAtIso,
+	};
+};
+
+const applyCancelRequest = (
+	contract: TenantContract,
+	event: EventOf<"customer.subscription.updated">,
+): TenantContract => ({
+	...contract,
+	cancelRequestedAtIso: event.cancelAtPeriodEnd
+		? (contract.cancelRequestedAtIso ?? event.createdAtIso)
+		: null,
+	lastSubscriptionEventAtIso: event.createdAtIso,
+});
+
+const applySubscriptionUpdate = (
+	contract: TenantContract,
+	event: EventOf<"customer.subscription.updated">,
+): TenantContract => {
+	if (contract.status === "awaitingPayment") return contract;
+	const outdated = isOlderThan(
+		event.createdAtIso,
+		contract.lastSubscriptionEventAtIso,
+	);
+	if (contract.status === "ended") {
+		const endedAtIso = contract.lastPeriodEventAtIso ?? null;
+		return outdated || endedAtIso === null || event.createdAtIso > endedAtIso
+			? contract
+			: applyCancelRequest(contract, event);
+	}
+	const requested = outdated ? contract : applyCancelRequest(contract, event);
+	const next: TenantContract = outdated
+		? contract
+		: {
+				...requested,
+				status: statusWhileRunning(
+					contract.status === "paymentFailed",
+					requested.cancelRequestedAtIso !== null,
 				),
 			};
-		}
-		case "unhandled":
-			return contract;
+	if (
+		event.currentPeriodEndIso === null ||
+		isOlderThan(event.createdAtIso, contract.lastPeriodEventAtIso)
+	)
+		return next;
+	return {
+		...next,
+		currentPeriodEndIso: event.currentPeriodEndIso,
+		lastPeriodEventAtIso: event.createdAtIso,
+	};
+};
+
+const applyDeletion = (
+	contract: TenantContract,
+	event: EventOf<"customer.subscription.deleted">,
+	payments: TenantPayment[],
+): TenantContract => {
+	if (contract.status === "ended") return contract;
+	const periodEndIso =
+		event.currentPeriodEndIso ?? contract.currentPeriodEndIso;
+	if (periodEndIso === null) throw new Error("tenantContractPeriodEndMissing");
+	return {
+		...contract,
+		status: "ended",
+		currentPeriodEndIso: periodEndIso,
+		cancelRequestedAtIso:
+			contract.cancelRequestedAtIso !== null &&
+			contract.cancelRequestedAtIso > event.createdAtIso
+				? null
+				: contract.cancelRequestedAtIso,
+		deletionScheduledAtIso: addDaysIso(
+			periodEndIso,
+			SUBSCRIPTION_DELETION_DAYS,
+		),
+		stoppedAtIso: stopInstantAtEnd(contract, payments, event.createdAtIso),
+		lastPeriodEventAtIso: event.createdAtIso,
+	};
+};
+
+const transition = (
+	contract: TenantContract,
+	event: Exclude<TenantStripeEvent, { type: "unhandled" }>,
+	payments: TenantPayment[],
+): TenantContract => {
+	switch (event.type) {
+		case "checkout.session.completed":
+			return applyCheckout(contract, event);
+		case "invoice.paid":
+		case "invoice.payment_failed":
+			return applyInvoice(contract, event, payments);
+		case "customer.subscription.updated":
+			return applySubscriptionUpdate(contract, event);
+		case "customer.subscription.deleted":
+			return applyDeletion(contract, event, payments);
 	}
 };
 
-const isStoppingStatus = (status: TenantContract["status"]) =>
-	status === "paymentFailed" || status === "ended";
-
-const recordStopInstant = (
-	before: TenantContract,
-	after: TenantContract,
-	eventCreatedAtIso: string,
-): TenantContract =>
-	!isStoppingStatus(before.status) && isStoppingStatus(after.status)
-		? { ...after, stoppedAtIso: eventCreatedAtIso }
-		: after;
-
-const isStalePaymentFailureStillCurrent = async (
-	payments: TenantPaymentRepository,
+const isOutdatedSubscriptionChange = (
 	contract: TenantContract,
 	event: TenantStripeEvent,
-) => {
-	if (event.type !== "invoice.payment_failed") return false;
-	const rows = await payments.listByTenant(contract.tenantId);
-	return !rows.some(
-		(row) =>
-			row.result === "succeeded" && row.occurredAtIso > event.createdAtIso,
-	);
-};
-
-const statusAfterPaidInvoice = (contract: TenantContract) => {
-	if (
-		contract.status === "cancelScheduled" ||
-		contract.cancelRequestedAtIso !== null
-	)
-		return "cancelScheduled";
-	return "active";
-};
+) =>
+	(event.type === "checkout.session.completed" &&
+		(isOlderThan(event.createdAtIso, contract.lastSubscriptionEventAtIso) ||
+			isOlderThan(event.createdAtIso, contract.lastPeriodEventAtIso))) ||
+	(event.type === "customer.subscription.updated" &&
+		isOlderThan(event.createdAtIso, contract.lastSubscriptionEventAtIso));
 
 export async function TenantStripeEventApply(
 	deps: {
@@ -247,43 +364,30 @@ export async function TenantStripeEventApply(
 			return { applied: false, reason: "otherSubscription" };
 		}
 	}
-	const stale =
-		contract.lastStripeEventAtIso !== null &&
-		event.createdAtIso < contract.lastStripeEventAtIso;
-	if (
-		stale &&
-		!(await isStalePaymentFailureStillCurrent(deps.payments, contract, event))
-	) {
+	if (event.type === "invoice.paid" || event.type === "invoice.payment_failed")
+		await deps.payments.save({
+			stripeInvoiceId: event.invoiceId,
+			tenantId: contract.tenantId,
+			result: event.type === "invoice.paid" ? "succeeded" : "failed",
+			amountIncludingTaxYen: event.amountDueYen,
+			occurredAtIso: event.createdAtIso,
+		});
+	const next = transition(
+		contract,
+		event,
+		await deps.payments.listByTenant(contract.tenantId),
+	);
+	if (next === contract && isOutdatedSubscriptionChange(contract, event)) {
 		await markProcessed(contract.tenantId);
 		return { applied: false, reason: "staleEvent" };
 	}
-	const next = recordStopInstant(
-		contract,
-		transition(contract, event),
-		event.createdAtIso,
-	);
-	if (event.type === "invoice.paid")
-		await deps.payments.save({
-			stripeInvoiceId: event.invoiceId,
-			tenantId: contract.tenantId,
-			result: "succeeded",
-			amountIncludingTaxYen: event.amountDueYen,
-			occurredAtIso: event.createdAtIso,
-		});
-	if (event.type === "invoice.payment_failed")
-		await deps.payments.save({
-			stripeInvoiceId: event.invoiceId,
-			tenantId: contract.tenantId,
-			result: "failed",
-			amountIncludingTaxYen: event.amountDueYen,
-			occurredAtIso: event.createdAtIso,
-		});
 	const saved = await deps.contracts.saveIfLastStripeEventIs(
 		{
 			...next,
-			lastStripeEventAtIso: stale
-				? contract.lastStripeEventAtIso
-				: event.createdAtIso,
+			lastStripeEventAtIso: laterIso(
+				event.createdAtIso,
+				contract.lastStripeEventAtIso,
+			),
 		},
 		contract.lastStripeEventAtIso,
 	);

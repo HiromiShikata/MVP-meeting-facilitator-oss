@@ -116,7 +116,8 @@ test("covers every foundation screen and mobile navigation", async ({
 	).toBeVisible();
 	await expect(
 		page
-			.getByRole("row", { name: /ロール Owner/ })
+			.getByRole("row")
+			.filter({ hasText: "Owner" })
 			.getByRole("checkbox", { name: "配下を含む" }),
 	).toBeChecked();
 	await openMobileNavigation(page);

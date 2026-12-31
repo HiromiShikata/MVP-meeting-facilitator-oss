@@ -309,6 +309,34 @@ describe("TenantStripeEventApply payments", () => {
 		expect(contract?.currentPeriodEndIso).toBe("2026-03-01T00:00:00.000Z");
 	});
 
+	it("records the payment of an invoice for another subscription without changing the contract", async () => {
+		const { contractRepository, paymentRepository, deps } = setup([
+			contractOf("active"),
+		]);
+		await TenantStripeEventApply(deps, {
+			id: "evt_other",
+			createdAtIso: "2026-01-02T00:00:00.000Z",
+			type: "invoice.paid",
+			productKey: STRIPE_PRODUCT_KEY,
+			tenantId: "tenant-a",
+			subscriptionId: "sub_old",
+			invoiceId: "in_other",
+			amountDueYen: 1100,
+		});
+		expect(paymentRepository.rows).toEqual([
+			{
+				stripeInvoiceId: "in_other",
+				tenantId: "tenant-a",
+				result: "succeeded",
+				amountIncludingTaxYen: 1100,
+				occurredAtIso: "2026-01-02T00:00:00.000Z",
+			},
+		]);
+		expect(await contractRepository.findByTenantId("tenant-a")).toEqual(
+			contractOf("active"),
+		);
+	});
+
 	it("keeps awaitingPayment and records the failure when the first card payment is declined", async () => {
 		const { contractRepository, paymentRepository, deps } = setup([
 			contractOf("awaitingPayment"),

@@ -19,8 +19,6 @@ afterEach(async () => {
 	while (cleanups.length > 0) await cleanups.pop()?.();
 });
 
-// A stand-in for the Cloudflare D1 API. It runs every query against a real SQLite
-// file, so a missing table fails here exactly as it does on the real API.
 const startStandIn = async (databaseFile: string) => {
 	const database = new DatabaseSync(databaseFile);
 	const server = createServer((request, response) => {
@@ -143,7 +141,6 @@ describe("record-production-rollback-point with the real wrangler", () => {
 		expect(output).toContain("- roles: 2 rows");
 		expect(output).toContain("- meeting_facilitators: absent");
 		expect(output).toContain("- tenant_audit_logs: absent");
-		// B and b collide in tenant t1, so migration 0018 leaves both; A is the only change.
 		expect(output).toContain(
 			"mixed-case e-mail addresses in users: 2 (migration 0018 changes 1)",
 		);

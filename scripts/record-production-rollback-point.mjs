@@ -29,8 +29,6 @@ export const rowCountSql = (tables) =>
 		)
 		.join(" UNION ALL ");
 
-// Migration 0018 changes a mixed-case address only when no other address of the same tenant
-// has the same lower-case form; the count below uses the same condition.
 export const mixedCaseEmailSql = () =>
 	"SELECT COUNT(*) AS mixed_case_total, COALESCE(SUM(CASE WHEN NOT EXISTS (SELECT 1 FROM users AS other WHERE other.tenant_id = users.tenant_id AND other.id <> users.id AND lower(other.email) = lower(users.email)) THEN 1 ELSE 0 END), 0) AS migration_changes FROM users WHERE email <> lower(email)";
 

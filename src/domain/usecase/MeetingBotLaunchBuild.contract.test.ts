@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -131,25 +131,6 @@ beforeAll(async () => {
 	parserDirectory = await mkdtemp(join(tmpdir(), "facilitator-config-parser-"));
 	const parserPath = join(parserDirectory, "FacilitatorConfigParseUseCase.ts");
 	await writeFile(parserPath, parserSource, "utf8");
-	await mkdir(join(parserDirectory, "entities"));
-	await mkdir(join(parserDirectory, "usecases", "adapter-interfaces"), {
-		recursive: true,
-	});
-	await writeFile(
-		join(parserDirectory, "entities", "FacilitatorConfig.ts"),
-		"export {};\n",
-		"utf8",
-	);
-	await writeFile(
-		join(
-			parserDirectory,
-			"usecases",
-			"adapter-interfaces",
-			"BotImageFileRepository.ts",
-		),
-		"export {};\n",
-		"utf8",
-	);
 	parseFacilitatorConfig = (await import(pathToFileURL(parserPath).href))
 		.parseFacilitatorConfig as FacilitatorConfigParser;
 });

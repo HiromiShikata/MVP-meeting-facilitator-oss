@@ -333,6 +333,103 @@ describe("MeetingBotLaunchBuild external names from the meeting title", () => {
 	});
 });
 
+describe("MeetingBotLaunchBuild external names from parentheses ending the title", () => {
+	it.each([
+		{
+			name: "half-width parentheses",
+			title: "株式会社見本 担当とのオンラインお打ち合わせ 60分 (見本太郎)",
+			expected: ["見本太郎"],
+		},
+		{
+			name: "full-width parentheses",
+			title: "オンラインお打ち合わせ（見本花子）",
+			expected: ["見本花子"],
+		},
+		{
+			name: "trailing whitespace",
+			title: "打ち合わせ (見本太郎) \u3000\t",
+			expected: ["見本太郎"],
+		},
+		{
+			name: "padded inner text",
+			title: "打ち合わせ （ \u3000見本太郎\u3000 ）",
+			expected: ["見本太郎"],
+		},
+		{
+			name: "inner text containing a space",
+			title: "打ち合わせ (見本 太郎)",
+			expected: ["見本 太郎"],
+		},
+		{
+			name: "an earlier pair before the ending pair",
+			title: "打ち合わせ (オンライン) (見本太郎)",
+			expected: ["見本太郎"],
+		},
+		{
+			name: "a pair followed by other text",
+			title: "打ち合わせ (見本太郎) 60分",
+			expected: [],
+		},
+		{
+			name: "a pair at the start",
+			title: "（見本太郎）打ち合わせ",
+			expected: [],
+		},
+		{ name: "empty parentheses", title: "打ち合わせ ()", expected: [] },
+		{
+			name: "blank parentheses",
+			title: "打ち合わせ （ \u3000 ）",
+			expected: [],
+		},
+		{
+			name: "an address in parentheses",
+			title: "打ち合わせ (guest@guest.example)",
+			expected: [],
+		},
+	])("takes $expected from $name", ({ title, expected }) => {
+		expect(externalNamesOf({ title, participants: [unnamedGuest] })).toEqual(
+			expected,
+		);
+	});
+
+	it.each([
+		{ name: "there are no invitees", participants: [] },
+		{
+			name: "only internal people are invited",
+			participants: [internalInvitee("青山花子", "hanako@kakuu.example")],
+		},
+	])("takes nothing when $name", ({ participants }) => {
+		expect(
+			externalNamesOf({ title: "打ち合わせ (見本太郎)", participants }),
+		).toEqual([]);
+	});
+
+	it.each([
+		{ name: "the same text", inner: "Aoyama Hanako" },
+		{ name: "different letter case", inner: "AOYAMA HANAKO" },
+		{ name: "different width", inner: "Ａｏｙａｍａ\u3000Ｈａｎａｋｏ" },
+		{ name: "different whitespace", inner: "AoyamaHanako" },
+		{ name: "swapped word order", inner: "Hanako Aoyama" },
+	])("leaves out an internal name written with $name", ({ inner }) => {
+		expect(
+			externalNamesOf({
+				title: `打ち合わせ (${inner})`,
+				users: [user("Aoyama Hanako", "staff@kakuu.example")],
+				participants: [unnamedGuest],
+			}),
+		).toEqual([]);
+	});
+
+	it("lists a name once when the display name and the parentheses give it", () => {
+		expect(
+			externalNamesOf({
+				title: "打ち合わせ （見本太郎）",
+				participants: [externalInvitee("見本太郎", "guest@guest.example")],
+			}),
+		).toEqual(["見本太郎"]);
+	});
+});
+
 describe("MeetingBotLaunchBuild external names matching internal names", () => {
 	it.each([
 		{

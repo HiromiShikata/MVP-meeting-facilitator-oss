@@ -179,9 +179,19 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 		if (existing && !acceptsNewCheckout(existing, nowIso))
 			return errorJson(context, "contractExists", 409);
 		const current = await deps.checkouts.findByTenantId(caller.tenant.id);
+		const currentSession = current?.stripeSessionId
+			? await deps.stripe.retrieveCheckoutSession(current.stripeSessionId)
+			: null;
+		const reusedSessionUrl =
+			currentSession?.status === "open" && currentSession.url !== null
+				? currentSession.url
+				: null;
 		const nextContract = {
 			...(existing ?? emptyContract(caller.tenant.id)),
-			planId: plan.id,
+			planId:
+				reusedSessionUrl !== null && current !== null
+					? current.planId
+					: plan.id,
 		};
 		if (existing) {
 			const saved = await deps.contracts.saveIfLastStripeEventIs(
@@ -190,15 +200,10 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 			);
 			if (!saved) return errorJson(context, "checkoutInProgress", 409);
 		} else await deps.contracts.save(nextContract);
-		if (current?.stripeSessionId) {
-			const session = await deps.stripe.retrieveCheckoutSession(
-				current.stripeSessionId,
-			);
-			if (session.status === "open" && session.url !== null)
-				return context.json({ url: session.url });
-			if (session.status === "complete")
-				return errorJson(context, "checkoutPaymentConfirming", 409);
-		}
+		if (reusedSessionUrl !== null)
+			return context.json({ url: reusedSessionUrl });
+		if (currentSession?.status === "complete")
+			return errorJson(context, "checkoutPaymentConfirming", 409);
 		const reserving = current !== null && current.stripeSessionId === null;
 		if (reserving && !isStaleReservation(current.startedAtIso, nowIso))
 			return errorJson(context, "checkoutInProgress", 409);

@@ -648,12 +648,13 @@ describe("SignUpPage confirmation step", () => {
 				.findByRole("alert")
 				.then((element) => element.textContent)
 				.catch(() => null);
-			tickConsent();
 			const payDisabledAfterFailure = screen
 				.getByRole("button", { name: PAY })
 				.hasAttribute("disabled");
 			fireEvent.click(screen.getByRole("button", { name: RELOAD }));
 			await screen.findByText(/41,800円/);
+			await screen.findByRole("link", { name: "利用規約" });
+			tickConsent();
 			results.push({
 				label: row.label,
 				alertAfterFailure: alert,

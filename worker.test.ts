@@ -316,7 +316,7 @@ describe("scheduled daily work", () => {
 					scheduled: (controller: unknown, env: unknown) => Promise<void>;
 				}
 			).scheduled({ cron: "0 3 * * *" }, env),
-		).rejects.toBeInstanceOf(AggregateError);
+		).rejects.toThrow("R2 delete failed for recordings/");
 
 		expect(
 			(

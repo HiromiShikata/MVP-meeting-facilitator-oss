@@ -156,6 +156,8 @@ export function createPaidSaasHarness() {
 				path: url.pathname,
 				body: String(init?.body ?? ""),
 			});
+			if (method === "POST" && url.pathname === "/v1/billing_portal/sessions")
+				return jsonResponse({ url: "https://portal.example.test/session" });
 			if (method === "POST" && url.pathname === "/v1/checkout/sessions") {
 				const parameters = new URLSearchParams(String(init?.body ?? ""));
 				if (

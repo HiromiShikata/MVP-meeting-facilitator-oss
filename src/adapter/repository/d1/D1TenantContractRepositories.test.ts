@@ -240,16 +240,20 @@ describe("D1TenantStripeEventRepository", () => {
 	it("reports an event as processed only after it is marked", async () => {
 		const repository = new D1TenantStripeEventRepository(createDatabase());
 		expect(await repository.hasProcessed("evt_1")).toBe(false);
-		await repository.markProcessed({
-			eventId: "evt_1",
-			tenantId: null,
-			processedAtIso: "2026-01-02T00:00:00.000Z",
-		});
-		await repository.markProcessed({
-			eventId: "evt_1",
-			tenantId: null,
-			processedAtIso: "2026-01-02T00:00:00.000Z",
-		});
+		expect(
+			await repository.markProcessed({
+				eventId: "evt_1",
+				tenantId: null,
+				processedAtIso: "2026-01-02T00:00:00.000Z",
+			}),
+		).toBe(true);
+		expect(
+			await repository.markProcessed({
+				eventId: "evt_1",
+				tenantId: null,
+				processedAtIso: "2026-01-02T00:00:00.000Z",
+			}),
+		).toBe(false);
 		expect(await repository.hasProcessed("evt_1")).toBe(true);
 		expect(await repository.hasProcessed("evt_2")).toBe(false);
 	});

@@ -52,6 +52,7 @@ describe("operator error notification details", () => {
 		app.route(
 			"/",
 			createStripeWebhookRoutes({
+				waitMilliseconds: async () => undefined,
 				webhookSecret,
 				contracts: contractRepository,
 				checkouts: new InMemoryTenantCheckoutSessionRepository(),

@@ -150,6 +150,7 @@ const setup = (
 	app.route(
 		"/",
 		createStripeWebhookRoutes({
+			waitMilliseconds: async () => undefined,
 			webhookSecret,
 			contracts: contractRepository,
 			checkouts: checkoutRepository,
@@ -167,6 +168,7 @@ const setup = (
 	return {
 		app,
 		contractRepository,
+		checkoutRepository,
 		paymentRepository,
 		usageRepository,
 		eventRepository,
@@ -640,9 +642,22 @@ describe("POST /stripe/webhook", () => {
 		["checkout before invoice", ["checkout", "invoice"]],
 		["invoice and checkout concurrently", ["concurrent"]],
 	] as const)("completes the contract for %s", async (_label, order) => {
-		const { app, contractRepository, paymentRepository } = setup([
-			contractOf("tenant-a", "awaitingPayment"),
-		]);
+		const { app, contractRepository, checkoutRepository, paymentRepository } =
+			setup([contractOf("tenant-a", "awaitingPayment")]);
+		await checkoutRepository.reserve({
+			tenantId: "tenant-a",
+			expected: null,
+			next: {
+				planId: "standard",
+				attemptId: "attempt-1",
+				startedAtIso: nowIso,
+			},
+		});
+		await checkoutRepository.attachStripeSession({
+			tenantId: "tenant-a",
+			attemptId: "attempt-1",
+			stripeSessionId: "cs_for_sub_tenant-a",
+		});
 		const invoice = invoiceEvent(
 			"evt_order_invoice",
 			"invoice.paid",
@@ -667,10 +682,12 @@ describe("POST /stripe/webhook", () => {
 		const contract = await contractRepository.findByTenantId("tenant-a");
 		expect(contract).toMatchObject({
 			status: "active",
+			stripeCustomerId: "cus_tenant-a",
 			currentPeriodStartIso: "2026-02-01T00:00:00.000Z",
 			currentPeriodEndIso: "2026-03-01T00:00:00.000Z",
 		});
 		expect(paymentRepository.rows).toHaveLength(1);
+		expect(await checkoutRepository.findByTenantId("tenant-a")).toBeNull();
 	});
 });
 
@@ -989,7 +1006,7 @@ describe("POST /stripe/webhook binds each event to this product and the contract
 		);
 	});
 
-	it("answers an invoice that arrives before the checkout completion with a retry, and applies it when Stripe sends it again", async () => {
+	it("applies an invoice that arrives before the checkout completion, and changes nothing when Stripe sends it again", async () => {
 		const { app, contractRepository, paymentRepository } = setup([
 			contractOf("tenant-a", "awaitingPayment", {
 				stripeCustomerId: null,
@@ -1005,7 +1022,7 @@ describe("POST /stripe/webhook binds each event to this product and the contract
 			"sub_tenant-a",
 			"tenant-a",
 		);
-		expect(await deliver(app, early)).toBe(503);
+		expect(await deliver(app, early)).toBe(200);
 		expect(
 			await deliver(
 				app,

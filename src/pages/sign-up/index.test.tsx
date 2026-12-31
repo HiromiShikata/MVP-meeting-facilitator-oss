@@ -413,6 +413,22 @@ describe("SignUpPage account step", () => {
 		]);
 	});
 
+	it("shows the refusal text when the server does not accept a new sign-up", async () => {
+		handlers.set("POST /sign-up/email", () =>
+			respond(403, {
+				error: { message: "現在、新規のお申し込みを受け付けていません。" },
+			}),
+		);
+		render(<SignUpHost />);
+		typeAccount({});
+		submitAccount();
+		const alert = await screen.findByRole("alert");
+		expect(alert.textContent).toBe(
+			"現在、新規のお申し込みを受け付けていません。",
+		);
+		expect(window.location.pathname).toBe("/signup");
+	});
+
 	it("reports a 429 from the mail request with the too-often message and stays on the account step", async () => {
 		handlers.set("POST /sign-up/email", () =>
 			respond(429, { error: { code: "resendTooSoon" } }),

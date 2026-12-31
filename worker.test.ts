@@ -520,6 +520,83 @@ describe("open worker fetch", () => {
 	);
 });
 
+describe("browser protection headers", () => {
+	const protection = {
+		"content-security-policy": "frame-ancestors 'none'",
+		"x-frame-options": "DENY",
+		"x-content-type-options": "nosniff",
+		"referrer-policy": "strict-origin-when-cross-origin",
+	};
+	const protectionOf = (response: Response) =>
+		Object.fromEntries(
+			Object.keys(protection).map((name) => [name, response.headers.get(name)]),
+		);
+	const fetchFrom = (url: string, env: Parameters<typeof send>[1]) =>
+		handler.fetch(new Request(url), env as never);
+
+	it.each([
+		["screen", "/", 200],
+		["screen route", "/login", 200],
+		["static file", "/assets/app.js", 200],
+		["API answer", "/api/meetings", 200],
+		["API not found", "/api/missing", 404],
+		["API failure", "/api/meetings", 500],
+	])("are on the %s response", async (_name, path, status) => {
+		apiFetch.mockReset().mockResolvedValue(new Response("api", { status }));
+		const response = await fetchFrom(
+			`https://app.example.test${path}`,
+			openEnvironment(),
+		);
+		expect(response.status).toBe(status);
+		expect(protectionOf(response)).toEqual(protection);
+		expect(response.headers.get("strict-transport-security")).toBe(
+			"max-age=31536000",
+		);
+	});
+
+	it("are on the answers of a closed worker", async () => {
+		const { env } = closedEnvironment(closedValues[0].bindings);
+		for (const path of ["/", "/api/meetings"])
+			expect(
+				protectionOf(await fetchFrom(`https://app.example.test${path}`, env)),
+			).toEqual(protection);
+	});
+
+	it("leave Strict-Transport-Security off a plain http response", async () => {
+		const response = await fetchFrom(
+			"http://localhost:8787/",
+			openEnvironment(),
+		);
+		expect(protectionOf(response)).toEqual(protection);
+		expect(response.headers.has("strict-transport-security")).toBe(false);
+	});
+
+	it("do not repeat a header the response already has and keep its other headers", async () => {
+		const headers = new Headers({
+			"x-frame-options": "DENY",
+			"x-content-type-options": "nosniff",
+			"content-type": "audio/mpeg",
+			location: "https://checkout.example.test/session",
+		});
+		headers.append("set-cookie", "first=1");
+		headers.append("set-cookie", "second=2");
+		apiFetch
+			.mockReset()
+			.mockResolvedValue(new Response(null, { status: 302, headers }));
+		const response = await fetchFrom(
+			"https://app.example.test/api/sign-on",
+			openEnvironment(),
+		);
+		expect(response.status).toBe(302);
+		expect(protectionOf(response)).toEqual(protection);
+		expect(response.headers.get("content-type")).toBe("audio/mpeg");
+		expect(response.headers.get("location")).toBe(
+			"https://checkout.example.test/session",
+		);
+		expect(response.headers.getSetCookie()).toEqual(["first=1", "second=2"]);
+	});
+});
+
 describe.each(closedValues)("closed worker ($name)", ({ bindings }) => {
 	it.each([
 		{ method: "GET", path: "/api/" },

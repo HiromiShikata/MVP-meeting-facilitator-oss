@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { PermissionKey } from "../../../domain/entity/Permission";
+import { hasRootOrganizationFullReach } from "../../../domain/usecase/RootOrganizationFullReach";
 import { resolveUserRoleOrganizationVisibility } from "../../../domain/usecase/UserRoleOrganizationVisibility";
 import type { FacilitatorDeps, ErrorCode, PublicUser } from "./restTypes";
 import { ERROR_STATUS } from "./restTypes";
@@ -166,25 +167,16 @@ export function createAuth(deps: FacilitatorDeps) {
 		const organizations = await deps.organizations.listByTenant(
 			current.tenant.id,
 		);
-		const rootOrganizationIds = new Set(
-			organizations
-				.filter((organization) => organization.parentId === null)
-				.map((organization) => organization.id),
-		);
-		if (
-			permissionGrants.some(
-				(grant) =>
-					grant.includeChildren &&
-					grant.viewableOrganizationIds?.some((organizationId) =>
-						rootOrganizationIds.has(organizationId),
-					),
-			)
-		)
+		if (hasRootOrganizationFullReach(permissionGrants, organizations))
 			return null;
 		const organizationGrants = new Map<string, boolean>();
 		for (const grant of permissionGrants)
 			for (const organizationId of grant.viewableOrganizationIds)
-				organizationGrants.set(organizationId, grant.includeChildren);
+				organizationGrants.set(
+					organizationId,
+					(organizationGrants.get(organizationId) ?? false) ||
+						grant.includeChildren,
+				);
 		return resolveUserRoleOrganizationVisibility(
 			[],
 			[...organizationGrants].map(([organizationId, includeChildren]) => ({

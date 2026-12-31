@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { UserInvite } from "../../../domain/usecase/UserInvite";
 import { UserCsvImport } from "../../../domain/usecase/UserCsvImport";
+import { hasRootOrganizationFullReach } from "../../../domain/usecase/RootOrganizationFullReach";
 import { UserRoleGrantReplace } from "../../../domain/usecase/UserRoleGrantReplace";
 import { parseUserCsv } from "../../../domain/entity/UserCsvRow";
 import { errorResponse, publicUser, readJson } from "./auth";
@@ -92,23 +93,26 @@ export function createUserRoutes(
 	) => {
 		const roles = await deps.roles.listByTenant(tenantId);
 		const organizations = await deps.organizations.listByTenant(tenantId);
-		const rootOrganizationIds = new Set(
-			organizations
-				.filter((organization) => organization.parentId === null)
-				.map((organization) => organization.id),
-		);
-		return (await deps.grants.listByUser(userId)).some((grant) =>
+		const grants = await deps.grants.listByUser(userId);
+		if (
+			grants.some((grant) =>
+				roles.some(
+					(role) =>
+						role.id === grant.roleId &&
+						(role.fixed === "owner" || role.fixed === "superAdmin"),
+				),
+			)
+		)
+			return true;
+		const managementGrants = grants.filter((grant) =>
 			roles.some(
 				(role) =>
 					role.id === grant.roleId &&
 					(role.permissions.includes("inviteAndManageUsers") ||
-						role.permissions.includes("manageOrganizationsAndUsers")) &&
-					grant.includeChildren &&
-					grant.viewableOrganizationIds?.some((organizationId) =>
-						rootOrganizationIds.has(organizationId),
-					),
+						role.permissions.includes("manageOrganizationsAndUsers")),
 			),
 		);
+		return hasRootOrganizationFullReach(managementGrants, organizations);
 	};
 	const grantOrganizationIds = (grant: { viewableOrganizationIds: string[] }) =>
 		grant.viewableOrganizationIds;

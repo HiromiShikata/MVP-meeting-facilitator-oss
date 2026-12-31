@@ -110,7 +110,10 @@ export default function BillingContractPanel({
 	const actions = {
 		...billingActionsOf(contract.status),
 		...(contract.status === "paymentFailed"
-			? { cancel: true, withdraw: true }
+			? {
+					cancel: contract.cancelRequestedAtIso === null,
+					withdraw: contract.cancelRequestedAtIso !== null,
+				}
 			: {}),
 	};
 	const latestFailure = history.find((payment) => payment.result === "failed");

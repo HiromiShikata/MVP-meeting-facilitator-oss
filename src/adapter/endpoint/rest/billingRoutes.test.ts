@@ -634,6 +634,31 @@ describe("POST /stripe/webhook", () => {
 		);
 		expect(paymentRepository.rows).toHaveLength(1);
 	});
+
+	it.each([
+		["invoice before checkout", ["invoice", "checkout"]],
+		["checkout before invoice", ["checkout", "invoice"]],
+		["invoice and checkout concurrently", ["concurrent"]],
+	] as const)("completes the contract for %s", async (_label, order) => {
+		const { app, contractRepository, paymentRepository } = setup([
+			contractOf("tenant-a", "awaitingPayment"),
+		]);
+		const invoice = invoiceEvent("evt_order_invoice", "invoice.paid", nowSeconds, "in_order", "sub_tenant-a", "tenant-a");
+		const checkout = checkoutEvent("evt_order_checkout", nowSeconds, "tenant-a", "cus_tenant-a", "sub_tenant-a");
+		if (order[0] === "concurrent") {
+			await Promise.all([deliver(app, invoice), deliver(app, checkout)]);
+		} else {
+			for (const event of order)
+				await deliver(app, event === "invoice" ? invoice : checkout);
+		}
+		const contract = await contractRepository.findByTenantId("tenant-a");
+		expect(contract).toMatchObject({
+			status: "active",
+			currentPeriodStartIso: "2026-02-01T00:00:00.000Z",
+			currentPeriodEndIso: "2026-03-01T00:00:00.000Z",
+		});
+		expect(paymentRepository.rows).toHaveLength(1);
+	});
 });
 
 const productKey = "meeting-facilitator";
@@ -761,6 +786,54 @@ describe("POST /billing/checkout keeps one open checkout per tenant", () => {
 		).toHaveLength(1);
 	});
 });
+
+const subscriptionEventWithItems = (
+	eventId: string,
+	type: "customer.subscription.updated" | "customer.subscription.deleted",
+	created: number,
+	subscriptionId: string,
+	tenantId: string,
+) =>
+	JSON.stringify({
+		id: eventId,
+		created,
+		type,
+		data: {
+			object: {
+				id: subscriptionId,
+				customer: "cus_tenant-a",
+				...(type === "customer.subscription.updated"
+					? { cancel_at_period_end: true }
+					: {}),
+				items: { data: [{ current_period_end: 1772323200 }] },
+				metadata: { product: productKey, tenant_id: tenantId },
+			},
+		},
+	});
+
+it("uses the item period end for subscription updates and deletion", async () => {
+		const { app, contractRepository } = setup([
+			contractOf("tenant-a", "active"),
+		]);
+		expect(
+			await deliver(
+				app,
+				subscriptionEventWithItems("evt_item_update", "customer.subscription.updated", nowSeconds, "sub_tenant-a", "tenant-a"),
+			),
+		).toBe(200);
+		expect(
+			(await contractRepository.findByTenantId("tenant-a"))?.currentPeriodEndIso,
+		).toBe("2026-03-01T00:00:00.000Z");
+		expect(
+			await deliver(
+				app,
+				subscriptionEventWithItems("evt_item_delete", "customer.subscription.deleted", laterSeconds, "sub_tenant-a", "tenant-a"),
+			),
+		).toBe(200);
+		expect(
+			(await contractRepository.findByTenantId("tenant-a"))?.currentPeriodEndIso,
+		).toBe("2026-03-01T00:00:00.000Z");
+	});
 
 describe("POST /billing/checkout after the contract ended", () => {
 	const endedContract = (deletionScheduledAtIso: string) =>

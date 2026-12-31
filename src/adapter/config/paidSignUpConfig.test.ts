@@ -115,11 +115,26 @@ describe("PAID_SIGN_UP_ENABLED switches paid sign-up on only for true or 1", () 
 			readPaidSignUpConfig({
 				...completeEnvironment,
 				PAID_SIGN_UP_ENABLED: value,
+				...(value === "invited"
+					? { PAID_SIGN_UP_INVITED_EMAILS: "owner@example.com" }
+					: {}),
 			}),
 		).not.toBeNull();
 		expect(
 			readPaidPlans({ ...completeEnvironment, PAID_SIGN_UP_ENABLED: value }),
 		).toHaveLength(1);
+	});
+
+	it("keeps the invited app running when its secret is empty or missing", () => {
+		for (const invitedEmails of [undefined, ""]) {
+			expect(
+				readPaidSignUpConfig({
+					...completeEnvironment,
+					PAID_SIGN_UP_ENABLED: "invited",
+					PAID_SIGN_UP_INVITED_EMAILS: invitedEmails,
+				}),
+			).not.toBeNull();
+		}
 	});
 
 	it.each([

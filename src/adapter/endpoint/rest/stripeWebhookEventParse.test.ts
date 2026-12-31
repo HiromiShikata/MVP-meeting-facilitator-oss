@@ -130,6 +130,34 @@ describe("parseStripeWebhookEvent", () => {
 		},
 	);
 
+	it.each([
+		["customer.subscription.updated", true],
+		["customer.subscription.deleted", undefined],
+	] as const)(
+		"reads the period end from subscription items for %s",
+		(type, cancelAtPeriodEnd) => {
+			const parsed = parseStripeWebhookEvent({
+				...base,
+				type,
+				data: {
+					object: {
+						id: "sub_items",
+						customer: "cus_a",
+						...(cancelAtPeriodEnd === undefined
+							? {}
+							: { cancel_at_period_end: cancelAtPeriodEnd }),
+						items: { data: [{ current_period_end: 1_772_323_200 }] },
+					},
+				},
+			});
+			expect(parsed).toMatchObject({
+				type,
+				subscriptionId: "sub_items",
+				currentPeriodEndIso: "2026-03-01T00:00:00.000Z",
+			});
+		},
+	);
+
 	it("maps customer.subscription.deleted to the subscription and its period end", () => {
 		expect(
 			parseStripeWebhookEvent({

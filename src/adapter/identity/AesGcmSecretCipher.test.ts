@@ -50,9 +50,9 @@ describe("createAesGcmSecretCipher", () => {
 	])("returns null for $name", async (row) => {
 		const cipher = await createAesGcmSecretCipher(keyA);
 		const sealed = await cipher.encrypt("client-secret-value", associatedData);
-		await expect(
-			cipher.decrypt(row.transform(sealed), associatedData),
-		).resolves.toBeNull();
+		const tampered = row.transform(sealed);
+		expect(tampered).not.toBe(sealed);
+		await expect(cipher.decrypt(tampered, associatedData)).resolves.toBeNull();
 	});
 
 	it("rejects a key that is not 32 bytes", async () => {

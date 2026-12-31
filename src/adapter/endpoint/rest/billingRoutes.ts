@@ -33,12 +33,13 @@ export type BillingRouteDeps = {
 	userHasAgreedCurrentTerms(userId: string): Promise<boolean>;
 	requirePermission(context: Context, key: "manageContract"): Promise<boolean>;
 	appBaseUrl: string;
+	isInvitedEmailAllowed?: (email: string) => boolean;
 	tenantAudit?: TenantAuditRecorder;
 };
 
 export type BillingCaller = {
 	tenant: { id: string; slug: string };
-	user: { id: string };
+	user: { id: string; email: string };
 };
 
 export type BillingAuth = {
@@ -169,6 +170,14 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 		const checked = await callerWithPermission(context);
 		if ("error" in checked) return checked.error;
 		const { caller } = checked;
+		if (
+			deps.isInvitedEmailAllowed &&
+			!deps.isInvitedEmailAllowed(caller.user.email)
+		)
+			return context.json(
+				{ error: { message: "現在、新規のお申し込みを受け付けていません。" } },
+				403,
+			);
 		const planId = planIdOf(await context.req.json().catch(() => null));
 		const plan = deps.plans.find((candidate) => candidate.id === planId);
 		if (!plan) return errorJson(context, "invalidPlan", 422);

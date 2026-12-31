@@ -17,6 +17,7 @@ export const paidSignUpRequiredEnvironmentNames = Object.freeze([
 	"PAID_PLAN_STRIPE_PRICE_ID",
 	"PAID_PLAN_STRIPE_TAX_RATE_ID",
 ]);
+export const paidSignUpInvitedSecretName = "PAID_SIGN_UP_INVITED_EMAILS";
 export const requiredDeployVariableNames = Object.freeze([
 	"APP_BASE_URL",
 	"SES_REGION",
@@ -46,6 +47,9 @@ export const requiredDeploySecretNames = (paidSignUpEnabled) => [
 				"OPERATOR_EMAIL",
 				"STRIPE_SECRET_KEY",
 				"STRIPE_WEBHOOK_SECRET",
+				...(paidSignUpEnabled === "invited"
+					? [paidSignUpInvitedSecretName]
+					: []),
 			]
 		: []),
 ];
@@ -54,7 +58,13 @@ export function missingRequiredEnvironmentNames({
 	paidSignUpEnabled,
 }) {
 	const required = paidSignUpEnabled
-		? [...alwaysRequiredEnvironmentNames, ...paidSignUpRequiredEnvironmentNames]
+		? [
+				...alwaysRequiredEnvironmentNames,
+				...paidSignUpRequiredEnvironmentNames,
+				...(paidSignUpEnabled === "invited"
+					? [paidSignUpInvitedSecretName]
+					: []),
+			]
 		: [...alwaysRequiredEnvironmentNames];
 	const registered = new Set(registeredNames);
 	return required.filter((name) => !registered.has(name));

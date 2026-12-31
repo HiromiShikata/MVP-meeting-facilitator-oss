@@ -61,6 +61,7 @@ import { MeetingRetentionPurge } from "./src/domain/usecase/MeetingRetentionPurg
 import {
 	readPaidPlans,
 	readPaidSignUpConfig,
+	isPaidSignUpInvitedEmailAllowed,
 	type PaidSignUpConfig,
 } from "./src/adapter/config/paidSignUpConfig";
 import { createCodeHmacHasher } from "./src/adapter/identity/codeHmac";
@@ -110,6 +111,7 @@ type Bindings = {
 	MAIL_FROM_ADDRESS?: string;
 	OPERATOR_EMAIL?: string;
 	PAID_SIGN_UP_ENABLED?: string;
+	PAID_SIGN_UP_INVITED_EMAILS?: string;
 	APP_BASE_URL?: string;
 	STRIPE_SECRET_KEY?: string;
 	STRIPE_WEBHOOK_SECRET?: string;
@@ -211,6 +213,8 @@ async function buildPaidDeps(
 			newCode: sixDigitCode,
 			newTenantId: () => `tenant-${crypto.randomUUID()}`,
 			newUserId: () => `user-${crypto.randomUUID()}`,
+			isInvitedEmailAllowed: (email) =>
+				isPaidSignUpInvitedEmailAllowed(env, email),
 		},
 		billing: {
 			payments: new D1TenantPaymentRepository(database),
@@ -224,6 +228,8 @@ async function buildPaidDeps(
 			webhookSecret: paid.stripeWebhookSecret,
 			newId: () => crypto.randomUUID(),
 			appBaseUrl: paid.appBaseUrl,
+			isInvitedEmailAllowed: (email) =>
+				isPaidSignUpInvitedEmailAllowed(env, email),
 		},
 	};
 	return {

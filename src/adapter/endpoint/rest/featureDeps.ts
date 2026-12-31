@@ -41,6 +41,7 @@ export type PaidSignUpDeps = {
 		newCode: () => string;
 		newTenantId: () => string;
 		newUserId: () => string;
+		isInvitedEmailAllowed?: (email: string) => boolean;
 	};
 	billing: {
 		payments: TenantPaymentRepository;
@@ -50,6 +51,7 @@ export type PaidSignUpDeps = {
 		webhookSecret: string;
 		newId: () => string;
 		appBaseUrl: string;
+		isInvitedEmailAllowed?: (email: string) => boolean;
 	};
 };
 

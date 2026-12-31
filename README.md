@@ -57,7 +57,7 @@ Optional.
 
 Paid sign-up. `PAID_SIGN_UP_ENABLED` is empty by default, which keeps sign-up and contract routes returning 404. Setting it to `true` or `1` turns the paid flow on and requires every value below. Setting it to `false` or `0` (or leaving it empty or unset) keeps the paid flow off. Any other value is a configuration error that names `PAID_SIGN_UP_ENABLED`. When a required value is missing while the flow is on, the Worker fails with an error that names every missing value.
 
-- `PAID_SIGN_UP_ENABLED`: `true` or `1` enables paid sign-up; `false`, `0`, or empty disables it.
+- `PAID_SIGN_UP_ENABLED`: `true` or `1` enables paid sign-up; `invited` enables it for listed addresses; `false`, `0`, or empty disables it. `PAID_SIGN_UP_INVITED_EMAILS` is a Worker secret used only with `invited`.
 - `APP_BASE_URL`: public origin of the app, used for the Stripe Checkout success, cancel and return redirects.
 - `STRIPE_SECRET_KEY`: Stripe secret key for the REST API.
 - `STRIPE_WEBHOOK_SECRET`: secret that verifies signed Stripe webhooks at `/api/stripe/webhook`.

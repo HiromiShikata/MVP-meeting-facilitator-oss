@@ -121,6 +121,7 @@ export function mountFeatureRoutes(
 			newCode: paid.signUp.newCode,
 			newTenantId: paid.signUp.newTenantId,
 			newUserId: paid.signUp.newUserId,
+			isInvitedEmailAllowed: paid.signUp.isInvitedEmailAllowed,
 			newSessionToken: deps.newSessionToken,
 			hashToken: deps.hashToken,
 			hashCode: extra.hashCode,
@@ -153,6 +154,7 @@ export function mountFeatureRoutes(
 				requirePermission: async (context, key) =>
 					auth.permitted(await auth.authenticate(context), key),
 				appBaseUrl: paid.billing.appBaseUrl,
+				isInvitedEmailAllowed: paid.billing.isInvitedEmailAllowed,
 			},
 			auth,
 		),

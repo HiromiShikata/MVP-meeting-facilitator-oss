@@ -1,9 +1,13 @@
 import type { Plan } from "../../domain/entity/Plan";
-import { paidSignUpRequiredEnvironmentNames } from "../../../scripts/required-worker-environment.mjs";
+import {
+	paidSignUpInvitedSecretName,
+	paidSignUpRequiredEnvironmentNames,
+} from "../../../scripts/required-worker-environment.mjs";
 
 export type PaidSignUpEnvironment = Partial<
 	Record<
 		| "PAID_SIGN_UP_ENABLED"
+		| "PAID_SIGN_UP_INVITED_EMAILS"
 		| "APP_BASE_URL"
 		| "STRIPE_SECRET_KEY"
 		| "STRIPE_WEBHOOK_SECRET"
@@ -59,28 +63,54 @@ const readPaidPlan = (env: PaidSignUpEnvironment): Plan => {
 	};
 };
 
-const isPaidSignUpEnabled = (env: PaidSignUpEnvironment): boolean => {
+const paidSignUpModeOf = (
+	env: PaidSignUpEnvironment,
+): "true" | "invited" | null => {
 	const value = env.PAID_SIGN_UP_ENABLED;
 	if (value === undefined || value === "" || value === "false" || value === "0")
-		return false;
-	if (value === "true" || value === "1") return true;
+		return null;
+	if (value === "true" || value === "1") return "true";
+	if (value === "invited") return "invited";
 	throw new Error(
-		'PAID_SIGN_UP_ENABLED must be "true", "1", "false", "0" or empty',
+		'PAID_SIGN_UP_ENABLED must be "true", "1", "false", "0", "invited" or empty',
 	);
 };
 
+const invitedEmailsOf = (value: string | undefined) =>
+	new Set(
+		(value ?? "")
+			.split(",")
+			.map((email) => email.trim().toLowerCase())
+			.filter(Boolean),
+	);
+
+export function isPaidSignUpInvitedEmailAllowed(
+	env: PaidSignUpEnvironment,
+	email: string,
+): boolean {
+	return (
+		paidSignUpModeOf(env) !== "invited" ||
+		invitedEmailsOf(env.PAID_SIGN_UP_INVITED_EMAILS).has(
+			email.trim().toLowerCase(),
+		)
+	);
+}
+
 export function readPaidPlans(env: PaidSignUpEnvironment): Plan[] {
-	if (!isPaidSignUpEnabled(env)) return [];
+	if (paidSignUpModeOf(env) === null) return [];
 	return [readPaidPlan(env)];
 }
 
 export function readPaidSignUpConfig(
 	env: PaidSignUpEnvironment,
 ): PaidSignUpConfig | null {
-	if (!isPaidSignUpEnabled(env)) return null;
+	const mode = paidSignUpModeOf(env);
+	if (mode === null) return null;
 	const missing = paidSignUpRequiredEnvironmentNames.filter(
 		(name) => !env[name as keyof PaidSignUpEnvironment],
 	);
+	if (mode === "invited" && !env.PAID_SIGN_UP_INVITED_EMAILS)
+		missing.push(paidSignUpInvitedSecretName);
 	if (missing.length > 0)
 		throw new Error(
 			`PAID_SIGN_UP_ENABLED is set but these values are missing: ${missing.join(", ")}`,

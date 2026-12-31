@@ -15,11 +15,14 @@ const requiredCredentialVariables = [
 
 export function paidSignUpEnabledInProduction(deployVariables = {}) {
 	const value = deployVariables[paidSignUpSwitchName];
-	if (value !== undefined && !["", "true", "1", "false", "0"].includes(value))
+	if (
+		value !== undefined &&
+		!["", "true", "1", "false", "0", "invited"].includes(value)
+	)
 		throw new Error(
-			'PAID_SIGN_UP_ENABLED must be "true", "1", "false", "0" or empty',
+			'PAID_SIGN_UP_ENABLED must be "true", "1", "false", "0", "invited" or empty',
 		);
-	return value === "true" || value === "1";
+	return value === "true" || value === "1" || value === "invited";
 }
 
 export function mailSenderOverrideNames({
@@ -64,14 +67,14 @@ export function productionEnvironmentFindings({
 	customDomain = null,
 }) {
 	const paidSignUpValue = deployVariables[paidSignUpSwitchName];
-	const paidSignUpEnabled = ["true", "1"].includes(paidSignUpValue);
+	const paidSignUpEnabled = ["true", "1", "invited"].includes(paidSignUpValue);
 	const missing = requiredDeployVariableNames.filter(
 		(name) => !deployVariables[name],
 	);
 	missing.push(
-		...requiredDeploySecretNames(paidSignUpEnabled).filter(
-			(name) => !secretNames.includes(name),
-		),
+		...requiredDeploySecretNames(
+			paidSignUpValue === "invited" ? "invited" : paidSignUpEnabled,
+		).filter((name) => !secretNames.includes(name)),
 	);
 	const conflicting = [
 		...requiredDeployVariableNames,
@@ -81,7 +84,7 @@ export function productionEnvironmentFindings({
 	const invalid = [];
 	if (
 		paidSignUpValue !== undefined &&
-		!["", "true", "1", "false", "0"].includes(paidSignUpValue)
+		!["", "true", "1", "false", "0", "invited"].includes(paidSignUpValue)
 	)
 		invalid.push(paidSignUpSwitchName);
 	for (const name of [

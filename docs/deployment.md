@@ -17,7 +17,8 @@ The Deploy workflow requires the GitHub secret `CLOUDFLARE_API_TOKEN`. Its token
 | `PAID_PLAN_STRIPE_PRICE_ID` | Stripe Price identifier |
 | `PAID_PLAN_STRIPE_TAX_RATE_ID` | Stripe Tax Rate identifier |
 | `VOICE_COST_LIMIT_USD` | Required positive number: per-meeting estimated GPT-Live cost cap in USD |
-| `PAID_SIGN_UP_ENABLED` | Optional `true`, `1`, `false`, or `0` |
+| `PAID_SIGN_UP_ENABLED` | Optional `true`, `1`, `invited`, `false`, or `0` |
+| `PAID_SIGN_UP_INVITED_EMAILS` | Worker secret required only with `invited`; comma-separated email addresses |
 | `FACILITATOR_ENABLED` | Optional; `true` opens the application, while unset or empty keeps it closed |
 
 Plain values in the Cloudflare dashboard are removed by every deploy because the workflow writes the complete `[vars]` table.
@@ -41,7 +42,7 @@ Put each secret with `npx wrangler secret put NAME`. Answering yes creates the W
 
 To open the application, set `FACILITATOR_ENABLED=true` and rerun. A Worker secret named `FACILITATOR_ENABLED`, if one was ever set, survives deploys and overrides the intent of the variable, so delete it with `npx wrangler secret delete FACILITATOR_ENABLED`. To close it, delete that variable or set it empty and rerun. Any other value stops deployment before `wrangler.toml` is written. While closed, every request receives the preparing response; in particular, `POST /api/stripe/webhook` returns 503 and no payment or subscription event is applied. The 03:00 UTC scheduled job still runs its daily purges, including tenant-data deletion 90 days after contract end, but the per-minute job is skipped. Closing does not cancel Stripe subscriptions.
 
-To open paid sign-up, put the paid secrets, set `PAID_SIGN_UP_ENABLED=true`, and rerun. To close it, delete that variable or set it empty and rerun. Closing paid sign-up removes the paid sign-up and contract routes, billing routes, paid plans and paid feature routes, and the paid-only pricing, billing, sign-up and contract screens from the application; the base auth, user, meeting, invitation, role and admin APIs continue, as do contract-based suspension, two-factor verification for users who enabled it, and deletion 90 days after contract end.
+First set `PAID_SIGN_UP_ENABLED=invited` and verify the trial flow, then delete the trial contract. Replace the Stripe key, price, tax rate, and webhook signing secret from test-mode values with live values, then set `PAID_SIGN_UP_ENABLED=true`. To close it, delete that variable or set it empty and rerun. Closing paid sign-up removes the paid sign-up and contract routes, billing routes, paid plans and paid feature routes, and the paid-only pricing, billing, sign-up and contract screens from the application; the base auth, user, meeting, invitation, role and admin APIs continue, as do contract-based suspension, two-factor verification for users who enabled it, and deletion 90 days after contract end.
 
 ## Closing a production that has contracts
 

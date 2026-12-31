@@ -21,6 +21,7 @@ import { UserTermsDocumentVersionCreate } from "../../../domain/usecase/UserTerm
 const SESSION_LIFETIME_MS = 12 * 60 * 60 * 1000;
 
 export type SignUpRouteDeps = {
+	isInvitedEmailAllowed?: (email: string) => boolean;
 	auth: ReturnType<typeof createAuth>;
 	clock: Clock;
 	sessions: SessionRepository;
@@ -41,6 +42,12 @@ export type SignUpRouteDeps = {
 	hashPassword: (value: string) => Promise<string>;
 };
 
+const invitedSignUpRefused = (context: Parameters<typeof errorResponse>[0]) =>
+	context.json(
+		{ error: { message: "現在、新規のお申し込みを受け付けていません。" } },
+		403,
+	);
+
 function readString(body: Record<string, unknown>, key: string) {
 	const value = body[key];
 	return typeof value === "string" ? value : "";
@@ -59,6 +66,8 @@ export function createSignUpRoutes(deps: SignUpRouteDeps) {
 	routes.post("/sign-up/email", async (context) => {
 		const body = await readJson(context);
 		const email = readString(body, "email").trim().toLowerCase();
+		if (deps.isInvitedEmailAllowed && !deps.isInvitedEmailAllowed(email))
+			return invitedSignUpRefused(context);
 		if (!isEmailAddressFormat(email))
 			return errorResponse(context, "invalidEmail", 422);
 		const result = await UserEmailVerificationCreate(
@@ -79,6 +88,8 @@ export function createSignUpRoutes(deps: SignUpRouteDeps) {
 	routes.post("/sign-up/email/verify", async (context) => {
 		const body = await readJson(context);
 		const email = readString(body, "email").trim().toLowerCase();
+		if (deps.isInvitedEmailAllowed && !deps.isInvitedEmailAllowed(email))
+			return invitedSignUpRefused(context);
 		const result = await UserEmailVerificationVerify(
 			{
 				verifications: deps.verifications,
@@ -98,6 +109,8 @@ export function createSignUpRoutes(deps: SignUpRouteDeps) {
 		const body = await readJson(context);
 		const userId = deps.newUserId();
 		const email = readString(body, "email").trim().toLowerCase();
+		if (deps.isInvitedEmailAllowed && !deps.isInvitedEmailAllowed(email))
+			return invitedSignUpRefused(context);
 		const result = await TenantSignUpCreate(
 			{
 				verifications: deps.verifications,

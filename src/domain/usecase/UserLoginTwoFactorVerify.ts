@@ -42,6 +42,11 @@ export async function UserLoginTwoFactorVerify(
 		return invalid;
 	const twoFactor = await deps.twoFactors.findByUserId(challenge.userId);
 	if (!twoFactor?.enabled) return invalid;
+	const failedAttempts = await deps.challenges.recordFailedAttempt(
+		challenge.tokenHash,
+		maxFailedAttempts,
+	);
+	if (failedAttempts === null) return invalid;
 	const verified = await verifySecondFactor({
 		key: deps.secretKey,
 		twoFactor,
@@ -49,13 +54,7 @@ export async function UserLoginTwoFactorVerify(
 		nowIso,
 		hashToken: deps.hashToken,
 	});
-	if (!verified.ok) {
-		await deps.challenges.save({
-			...challenge,
-			failedAttempts: challenge.failedAttempts + 1,
-		});
-		return invalid;
-	}
+	if (!verified.ok) return invalid;
 	const user = await deps.users.findById(challenge.userId);
 	if (!user || user.tenantId !== challenge.tenantId) return invalid;
 	const tenant =

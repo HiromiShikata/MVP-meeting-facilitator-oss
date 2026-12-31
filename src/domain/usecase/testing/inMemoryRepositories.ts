@@ -427,6 +427,18 @@ export class InMemoryUserPasswordResetRepository
 	async findByUserId(userId: string) {
 		return this.rows.get(userId) ?? null;
 	}
+	async recordFailedAttempt(userId: string, maxFailedAttempts: number) {
+		const row = this.rows.get(userId);
+		if (
+			!row ||
+			row.usedAtIso !== null ||
+			row.failedAttempts >= maxFailedAttempts
+		)
+			return null;
+		const failedAttempts = row.failedAttempts + 1;
+		this.rows.set(userId, { ...row, failedAttempts });
+		return failedAttempts;
+	}
 }
 
 export class InMemoryUserTwoFactorAuthenticationRepository
@@ -456,6 +468,18 @@ export class InMemoryUserLoginChallengeRepository
 	}
 	async findByTokenHash(tokenHash: string) {
 		return this.rows.get(tokenHash) ?? null;
+	}
+	async recordFailedAttempt(tokenHash: string, maxFailedAttempts: number) {
+		const row = this.rows.get(tokenHash);
+		if (
+			!row ||
+			row.usedAtIso !== null ||
+			row.failedAttempts >= maxFailedAttempts
+		)
+			return null;
+		const failedAttempts = row.failedAttempts + 1;
+		this.rows.set(tokenHash, { ...row, failedAttempts });
+		return failedAttempts;
 	}
 }
 

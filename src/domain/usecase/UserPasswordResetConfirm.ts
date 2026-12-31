@@ -33,14 +33,13 @@ export async function UserPasswordResetConfirm(
 		reset.failedAttempts >= maxFailedAttempts
 	)
 		return invalid;
+	const failedAttempts = await deps.passwordResets.recordFailedAttempt(
+		user.id,
+		maxFailedAttempts,
+	);
+	if (failedAttempts === null) return invalid;
 	const codeHash = await deps.hashToken(`${user.id}:${input.code}`);
-	if (!secureEquals(codeHash, reset.codeHash)) {
-		await deps.passwordResets.save({
-			...reset,
-			failedAttempts: reset.failedAttempts + 1,
-		});
-		return invalid;
-	}
+	if (!secureEquals(codeHash, reset.codeHash)) return invalid;
 	await deps.passwordResets.save({ ...reset, usedAtIso: nowIso });
 	await deps.users.save({
 		...user,

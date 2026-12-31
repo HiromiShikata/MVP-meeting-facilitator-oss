@@ -38,6 +38,16 @@ export class D1UserPasswordResetRepository
 			.run();
 	}
 
+	async recordFailedAttempt(userId: string, maxFailedAttempts: number) {
+		const row = await this.db
+			.prepare(
+				"UPDATE user_password_resets SET failed_attempts = failed_attempts + 1 WHERE user_id = ? AND failed_attempts < ? AND used_at_iso IS NULL RETURNING failed_attempts",
+			)
+			.bind(userId, maxFailedAttempts)
+			.first<{ failed_attempts: number }>();
+		return row?.failed_attempts ?? null;
+	}
+
 	async findByUserId(userId: string) {
 		const row = await this.db
 			.prepare(

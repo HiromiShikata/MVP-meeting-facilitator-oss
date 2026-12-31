@@ -41,6 +41,16 @@ export class D1UserLoginChallengeRepository
 			.run();
 	}
 
+	async recordFailedAttempt(tokenHash: string, maxFailedAttempts: number) {
+		const row = await this.db
+			.prepare(
+				"UPDATE user_login_challenges SET failed_attempts = failed_attempts + 1 WHERE token_hash = ? AND failed_attempts < ? AND used_at_iso IS NULL RETURNING failed_attempts",
+			)
+			.bind(tokenHash, maxFailedAttempts)
+			.first<{ failed_attempts: number }>();
+		return row?.failed_attempts ?? null;
+	}
+
 	async findByTokenHash(tokenHash: string) {
 		const row = await this.db
 			.prepare(

@@ -22,6 +22,17 @@ export async function UserEmailVerificationVerify(
 		return { ok: false as const, reason: "codeUsed" as const };
 	if (verification.failedAttemptCount >= MAX_FAILED_ATTEMPT_COUNT)
 		return { ok: false as const, reason: "codeLocked" as const };
+	const failedAttemptCount = await deps.verifications.recordFailedAttempt(
+		verification.id,
+		MAX_FAILED_ATTEMPT_COUNT,
+	);
+	if (failedAttemptCount === null) {
+		// A simultaneous request used the code or counted the last allowed attempt after this read.
+		const latest = await deps.verifications.findLatestByEmail(input.email);
+		return latest?.id === verification.id && latest.usedAtIso !== null
+			? { ok: false as const, reason: "codeUsed" as const }
+			: { ok: false as const, reason: "codeLocked" as const };
+	}
 	if (
 		constantTimeEqual(await deps.hashCode(input.code), verification.codeHash)
 	) {
@@ -31,8 +42,6 @@ export async function UserEmailVerificationVerify(
 			userEmailVerificationId: verification.id,
 		};
 	}
-	const failedAttemptCount = verification.failedAttemptCount + 1;
-	await deps.verifications.save({ ...verification, failedAttemptCount });
 	return failedAttemptCount >= MAX_FAILED_ATTEMPT_COUNT
 		? { ok: false as const, reason: "codeLocked" as const }
 		: { ok: false as const, reason: "codeMismatch" as const };

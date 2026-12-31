@@ -19,6 +19,18 @@ class InMemoryUserEmailVerificationRepository
 	async save(verification: UserEmailVerification) {
 		this.rows.set(verification.id, verification);
 	}
+	async recordFailedAttempt(id: string, maxFailedAttemptCount: number) {
+		const row = this.rows.get(id);
+		if (
+			!row ||
+			row.usedAtIso !== null ||
+			row.failedAttemptCount >= maxFailedAttemptCount
+		)
+			return null;
+		const failedAttemptCount = row.failedAttemptCount + 1;
+		this.rows.set(id, { ...row, failedAttemptCount });
+		return failedAttemptCount;
+	}
 }
 
 const clockAt = (nowIso: string) => ({ nowIso: () => nowIso });

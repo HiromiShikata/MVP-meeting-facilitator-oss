@@ -59,6 +59,16 @@ export class D1UserEmailVerificationRepository
 			)
 			.run();
 	}
+	async recordFailedAttempt(id: string, maxFailedAttemptCount: number) {
+		const row = await this.db
+			.prepare(
+				"UPDATE user_email_verifications SET failed_attempt_count = failed_attempt_count + 1 WHERE id = ? AND failed_attempt_count < ? AND used_at_iso IS NULL RETURNING failed_attempt_count",
+			)
+			.bind(id, maxFailedAttemptCount)
+			.first<{ failed_attempt_count: number }>();
+		return row?.failed_attempt_count ?? null;
+	}
+
 	async deleteByEmails(emails: string[]) {
 		for (const chunk of chunkValues(
 			emails.map((email) => email.toLowerCase()),

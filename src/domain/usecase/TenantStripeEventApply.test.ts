@@ -390,6 +390,30 @@ describe("TenantStripeEventApply payments", () => {
 		expect(await eventRepository.hasProcessed("evt_old_failed")).toBe(false);
 	});
 
+	it("leaves an event unprocessed when a same-second rival write wins the race, so Stripe redelivers it", async () => {
+		const at = "2026-01-05T00:00:00.000Z";
+		class RivalWinsRace extends InMemoryTenantContractRepository {
+			async saveIfLastStripeEventIs(
+				contract: TenantContract,
+				expectedLastStripeEventAtIso: string | null,
+			) {
+				await this.save(contractOf("active", { lastStripeEventAtIso: at }));
+				return super.saveIfLastStripeEventIs(
+					contract,
+					expectedLastStripeEventAtIso,
+				);
+			}
+		}
+		const { eventRepository, deps } = setup([contractOf("active")]);
+		const contracts = new RivalWinsRace([contractOf("active")]);
+		const result = await TenantStripeEventApply(
+			{ ...deps, contracts },
+			invoicePaymentFailed("evt_race", at),
+		);
+		expect(result).toEqual({ applied: false, reason: "concurrentUpdate" });
+		expect(await eventRepository.hasProcessed("evt_race")).toBe(false);
+	});
+
 	it("keeps awaitingPayment and records the failure when the first card payment is declined", async () => {
 		const { contractRepository, paymentRepository, deps } = setup([
 			contractOf("awaitingPayment"),

@@ -240,3 +240,38 @@ describe("readProductionEnvironment", () => {
 		},
 	);
 });
+
+describe("productionEnvironmentFindings with empty plain text values", () => {
+	const everyRequiredName = [
+		...alwaysRequiredEnvironmentNames,
+		...paidSignUpRequiredEnvironmentNames,
+	];
+
+	it.each([
+		{
+			name: "reports an empty required value while paid sign-up is on",
+			plainTextValues: { PAID_SIGN_UP_ENABLED: "true", APP_BASE_URL: "" },
+			expected: ["APP_BASE_URL"],
+		},
+		{
+			name: "accepts a non-empty required value while paid sign-up is on",
+			plainTextValues: {
+				PAID_SIGN_UP_ENABLED: "true",
+				APP_BASE_URL: "https://app.example.test",
+			},
+			expected: [],
+		},
+		{
+			name: "requires nothing while paid sign-up is off",
+			plainTextValues: { PAID_SIGN_UP_ENABLED: "false", APP_BASE_URL: "" },
+			expected: [],
+		},
+	])("$name", ({ plainTextValues, expected }) => {
+		expect(
+			productionEnvironmentFindings({
+				registeredNames: [...everyRequiredName, "PAID_SIGN_UP_ENABLED"],
+				plainTextValues,
+			}).missing,
+		).toEqual(expected);
+	});
+});

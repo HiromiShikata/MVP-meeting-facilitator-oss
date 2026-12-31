@@ -127,10 +127,12 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 		}));
 		if (!contract)
 			return context.json({ contract: null, payments: paymentViews });
-		const plan = deps.plans.find(
-			(candidate) => candidate.id === contract.planId,
-		);
-		if (!plan) throw new Error("tenantContractPlanMissing");
+		const hasPlan = contract.planId !== "";
+		const plan = hasPlan
+			? deps.plans.find((candidate) => candidate.id === contract.planId)
+			: undefined;
+		if (hasPlan && !plan) throw new Error("tenantContractPlanMissing");
+		const includedMeetingMinutes = plan?.includedMeetingMinutes ?? 0;
 		const usages =
 			contract.currentPeriodStartIso === null
 				? []
@@ -150,13 +152,13 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 				currentPeriodEndIso: contract.currentPeriodEndIso,
 				cancelRequestedAtIso: contract.cancelRequestedAtIso,
 				deletionScheduledAtIso: contract.deletionScheduledAtIso,
-				includedMeetingMinutes: plan.includedMeetingMinutes,
-				monthlyAmountIncludingTaxYen: plan.monthlyAmountIncludingTaxYen,
-				monthlyAmountExcludingTaxYen: plan.monthlyAmountExcludingTaxYen,
+				includedMeetingMinutes,
+				monthlyAmountIncludingTaxYen: plan?.monthlyAmountIncludingTaxYen ?? 0,
+				monthlyAmountExcludingTaxYen: plan?.monthlyAmountExcludingTaxYen ?? 0,
 				usedMeetingMinutes,
 				remainingMeetingMinutes: Math.max(
 					0,
-					plan.includedMeetingMinutes - usedMeetingMinutes,
+					includedMeetingMinutes - usedMeetingMinutes,
 				),
 			},
 			payments: paymentViews,

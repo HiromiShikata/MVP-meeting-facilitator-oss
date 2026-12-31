@@ -470,3 +470,34 @@ describe("the cancellation request time does not depend on the delivery order", 
 		},
 	);
 });
+
+describe("an invoice that arrives before its reopening checkout", () => {
+	const endedContract: TenantContract = {
+		...activeContract,
+		status: "ended",
+		currentPeriodEndIso: day("02-01"),
+		deletionScheduledAtIso: day("02-10"),
+	};
+	const reopenCheckout: TenantStripeEvent = {
+		...checkout(day("01-23")),
+		id: "evt_reopen_checkout",
+		subscriptionId: "sub_new",
+		stripeSessionId: "cs_new",
+	};
+	const reopenFailure: TenantStripeEvent = {
+		...failed(day("01-24")),
+		id: "evt_reopen_failed",
+		subscriptionId: "sub_new",
+		invoiceId: "in_new_failed",
+	};
+	it("ends the same way in both delivery orders and writes its payment row", async () => {
+		const start = { contract: endedContract, rows: [] };
+		const created = await applyInOrder(start, [reopenCheckout, reopenFailure]);
+		const reversed = await applyInOrder(start, [reopenFailure, reopenCheckout]);
+		expect(reversed).toEqual(created);
+		expect(created.rows.map((row) => row.stripeInvoiceId)).toEqual([
+			"in_new_failed",
+		]);
+		expect(created.status).toBe("paymentFailed");
+	});
+});

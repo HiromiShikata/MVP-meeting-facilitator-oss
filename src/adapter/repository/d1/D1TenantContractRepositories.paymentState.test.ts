@@ -177,7 +177,10 @@ describe("D1TenantContractRepository payment-state migration", () => {
 				lastPeriodEventAtIso: "2026-01-13T00:00:00.000Z",
 			};
 			expect(await repository.saveIfLastStripeEventIs(next, null)).toBe(true);
-			expect(await repository.findByTenantId("tenant-a")).toEqual(next);
+			expect(await repository.findByTenantId("tenant-a")).toEqual({
+				...next,
+				revision: 1,
+			});
 		} finally {
 			database.close();
 		}

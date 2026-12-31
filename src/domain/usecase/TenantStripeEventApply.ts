@@ -196,48 +196,29 @@ const applyInvoice = (
 	};
 };
 
-const earlierIso = (a: string, b: string | null) =>
-	b === null || a < b ? a : b;
-
-const laterOrNull = (a: string | null, b: string) =>
-	a === null || b > a ? b : a;
-
 const applyCancelRequest = (
 	contract: TenantContract,
 	event: EventOf<"customer.subscription.updated">,
 ): TenantContract => {
 	const at = event.createdAtIso;
 	const resumedAt = contract.cancelResumedAtIso ?? null;
-	const lastRequestedAt = contract.cancelLastRequestedAtIso ?? null;
-	const watermark = laterIso(at, contract.lastSubscriptionEventAtIso ?? null);
-	if (resumedAt !== null && at <= resumedAt)
-		return { ...contract, lastSubscriptionEventAtIso: watermark };
-	if (event.cancelAtPeriodEnd)
-		return {
-			...contract,
-			lastSubscriptionEventAtIso: watermark,
-			cancelRequestedAtIso:
-				contract.cancelRequestedAtIso === null ||
-				contract.cancelRequestedAtIso === undefined
-					? at
-					: earlierIso(at, contract.cancelRequestedAtIso),
-			cancelLastRequestedAtIso: laterOrNull(lastRequestedAt, at),
-		};
-	const requested = contract.cancelRequestedAtIso ?? null;
-	const keptRequest =
-		requested === null
-			? null
-			: requested > at
-				? requested
-				: lastRequestedAt !== null && lastRequestedAt > at
-					? lastRequestedAt
-					: null;
-	return {
+	const requestTimes = contract.cancelRequestTimesIso ?? [];
+	const base: TenantContract = {
 		...contract,
-		lastSubscriptionEventAtIso: watermark,
-		cancelResumedAtIso: at,
-		cancelRequestedAtIso: keptRequest,
-		cancelLastRequestedAtIso: keptRequest === null ? null : lastRequestedAt,
+		lastSubscriptionEventAtIso: laterIso(
+			at,
+			contract.lastSubscriptionEventAtIso ?? null,
+		),
+	};
+	if (resumedAt !== null && at <= resumedAt) return base;
+	const times = event.cancelAtPeriodEnd
+		? [...new Set([...requestTimes, at])].sort()
+		: requestTimes.filter((time) => time > at);
+	return {
+		...base,
+		...(event.cancelAtPeriodEnd ? {} : { cancelResumedAtIso: at }),
+		cancelRequestTimesIso: times,
+		cancelRequestedAtIso: times[0] ?? null,
 	};
 };
 

@@ -77,7 +77,36 @@ describe("D1TenantContractRepository", () => {
 			lastStripeEventAtIso: "2026-02-01T00:00:01.000Z",
 		});
 		await repository.save(active);
-		expect(await repository.findByTenantId("tenant-a")).toEqual(active);
+		expect(await repository.findByTenantId("tenant-a")).toEqual({
+			...active,
+			revision: 1,
+		});
+	});
+
+	it("does not let a second save made from the same read overwrite the first", async () => {
+		const repository = new D1TenantContractRepository(createDatabase());
+		await repository.save(
+			contractOf("tenant-a", {
+				lastStripeEventAtIso: "2026-01-05T00:00:00.000Z",
+			}),
+		);
+		const read = await repository.findByTenantId("tenant-a");
+		if (read === null) throw new Error("contract missing");
+		expect(
+			await repository.saveIfLastStripeEventIs(
+				{ ...read, status: "paymentFailed" },
+				read.lastStripeEventAtIso,
+			),
+		).toBe(true);
+		expect(
+			await repository.saveIfLastStripeEventIs(
+				{ ...read, cancelRequestedAtIso: "2026-01-06T00:00:00.000Z" },
+				read.lastStripeEventAtIso,
+			),
+		).toBe(false);
+		expect((await repository.findByTenantId("tenant-a"))?.status).toBe(
+			"paymentFailed",
+		);
 	});
 
 	it("never returns another tenant's contract, and replaces a contract only while its last Stripe event time is the expected one", async () => {

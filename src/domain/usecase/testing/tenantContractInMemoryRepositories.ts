@@ -43,10 +43,14 @@ export class InMemoryTenantContractRepository
 		const current = this.rows.get(contract.tenantId);
 		if (
 			current === undefined ||
-			current.lastStripeEventAtIso !== expectedLastStripeEventAtIso
+			current.lastStripeEventAtIso !== expectedLastStripeEventAtIso ||
+			(current.revision ?? 0) !== (contract.revision ?? 0)
 		)
 			return false;
-		this.rows.set(contract.tenantId, contract);
+		this.rows.set(contract.tenantId, {
+			...contract,
+			revision: (current.revision ?? 0) + 1,
+		});
 		return true;
 	}
 }

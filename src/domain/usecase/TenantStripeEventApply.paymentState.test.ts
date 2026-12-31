@@ -223,7 +223,10 @@ describe("payment state acceptance", () => {
 			currentPeriodEndIso: periodEndIso,
 		});
 		expect(second.contract).toEqual(first.contract);
-		expect(repeated.contract).toEqual(first.contract);
+		expect({ ...repeated.contract, revision: undefined }).toEqual({
+			...first.contract,
+			revision: undefined,
+		});
 	});
 
 	it.each([

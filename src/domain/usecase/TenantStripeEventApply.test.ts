@@ -556,3 +556,30 @@ describe("TenantStripeEventApply idempotency and ordering", () => {
 		expect(await eventRepository.hasProcessed("evt_other")).toBe(true);
 	});
 });
+
+describe("TenantStripeEventApply concurrent saves", () => {
+	it("does not let a second save made from the same read overwrite the first", async () => {
+		const contracts = new InMemoryTenantContractRepository([
+			contractOf("active", {
+				lastStripeEventAtIso: "2026-01-05T00:00:00.000Z",
+			}),
+		]);
+		const read = await contracts.findByTenantId("tenant-a");
+		if (read === null) throw new Error("contract missing");
+		expect(
+			await contracts.saveIfLastStripeEventIs(
+				{ ...read, status: "paymentFailed" },
+				read.lastStripeEventAtIso,
+			),
+		).toBe(true);
+		expect(
+			await contracts.saveIfLastStripeEventIs(
+				{ ...read, cancelRequestedAtIso: "2026-01-06T00:00:00.000Z" },
+				read.lastStripeEventAtIso,
+			),
+		).toBe(false);
+		expect((await contracts.findByTenantId("tenant-a"))?.status).toBe(
+			"paymentFailed",
+		);
+	});
+});

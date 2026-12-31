@@ -280,75 +280,107 @@ describe.each(flags)(
 	},
 );
 
-describe("lists after the window width changes with paid sign-up on", () => {
-	const lists = [
-		{
-			path: "/kakuu/meetings",
-			desktop: ".meeting-desktop-list",
-			mobile: ".meeting-mobile-list",
-		},
-		{
-			path: "/kakuu/facilitators",
-			desktop: ".facilitator-table",
-			mobile: ".facilitator-card a",
-		},
-	];
-	const cases = lists.flatMap((list) =>
-		entries.flatMap((entry) =>
-			[
-				{ holder: "a manager", permissions: managementPermissions },
-				{ holder: "a viewer", permissions: viewerPermissions },
-			].map((holder) => ({ ...list, ...entry, ...holder })),
-		),
-	);
+describe.each(flags)(
+	"lists after the window width changes with paid sign-up $flag",
+	({ paid }) => {
+		const lists = [
+			{
+				path: "/kakuu/meetings",
+				desktop: ".meeting-desktop-list",
+				mobile: ".meeting-mobile-list",
+			},
+			{
+				path: "/kakuu/facilitators",
+				desktop: ".facilitator-table",
+				mobile: ".facilitator-card a",
+			},
+		];
+		const cases = lists.flatMap((list) =>
+			entries.flatMap((entry) =>
+				[
+					{ holder: "a manager", permissions: managementPermissions },
+					{ holder: "a viewer", permissions: viewerPermissions },
+				].map((holder) => ({ ...list, ...entry, ...holder })),
+			),
+		);
 
-	it.each(cases)(
-		"$path keeps showing its rows to $holder after $entry",
-		async ({ path, desktop, mobile, permissions, enter }) => {
-			signIn(permissions, true);
-			await enter(path);
-			await waitFor(() =>
-				expect(document.querySelector(desktop)).not.toBeNull(),
-			);
-			expect(document.querySelector(mobile)).toBeNull();
-			setWidth(390);
-			expect(document.querySelector(mobile)).not.toBeNull();
-			expect(document.querySelector(desktop)).toBeNull();
-			setWidth(844);
-			expect(document.querySelector(mobile)).not.toBeNull();
-			setWidth(1280);
-			expect(document.querySelector(desktop)).not.toBeNull();
-			expect(document.querySelector(mobile)).toBeNull();
-		},
-	);
-});
+		it.each(cases)(
+			"$path keeps showing its rows to $holder after $entry",
+			async ({ path, desktop, mobile, permissions, enter }) => {
+				signIn(permissions, paid);
+				await enter(path);
+				await waitFor(() =>
+					expect(document.querySelector(desktop)).not.toBeNull(),
+				);
+				expect(document.querySelector(mobile)).toBeNull();
+				setWidth(390);
+				expect(document.querySelector(mobile)).not.toBeNull();
+				expect(document.querySelector(desktop)).toBeNull();
+				setWidth(844);
+				expect(document.querySelector(mobile)).not.toBeNull();
+				setWidth(1280);
+				expect(document.querySelector(desktop)).not.toBeNull();
+				expect(document.querySelector(mobile)).toBeNull();
+			},
+		);
+	},
+);
 
-describe("user menu button on a phone with paid sign-up on", () => {
-	const cases = entries.flatMap((entry) =>
-		[managementPermissions, viewerPermissions].map((permissions) => ({
-			...entry,
-			permissions,
-			holder: permissions === viewerPermissions ? "a viewer" : "a manager",
-		})),
-	);
+describe.each(flags)(
+	"user menu button on a phone with paid sign-up $flag",
+	({ paid }) => {
+		const cases = entries.flatMap((entry) =>
+			[managementPermissions, viewerPermissions].map((permissions) => ({
+				...entry,
+				permissions,
+				holder: permissions === viewerPermissions ? "a viewer" : "a manager",
+			})),
+		);
 
-	it.each(cases)(
-		"shows a person picture to $holder and opens the menu after $entry",
-		async ({ permissions, enter }) => {
-			signIn(permissions, true);
-			await enter("/kakuu/facilitators");
-			setWidth(390);
-			const trigger = screen.getByRole("button", { name: "ユーザー" });
-			expect(trigger.querySelector("svg[data-icon='user']")).not.toBeNull();
-			expect(trigger).toHaveTextContent("");
-			expect(trigger).not.toHaveTextContent("◉");
-			fireEvent.click(trigger);
-			expect(
-				screen.getByRole("menuitem", { name: "自分のアカウント" }),
-			).toBeInTheDocument();
-			expect(
-				screen.getByRole("menuitem", { name: "ログアウト" }),
-			).toBeInTheDocument();
-		},
-	);
-});
+		it.each(cases)(
+			"shows a person picture to $holder and opens the menu after $entry",
+			async ({ permissions, enter }) => {
+				signIn(permissions, paid);
+				await enter("/kakuu/facilitators");
+				setWidth(390);
+				const trigger = screen.getByRole("button", { name: "ユーザー" });
+				expect(trigger.querySelector("svg[data-icon='user']")).not.toBeNull();
+				expect(trigger).toHaveTextContent("");
+				expect(trigger).not.toHaveTextContent("◉");
+				fireEvent.click(trigger);
+				expect(
+					screen.getByRole("menuitem", { name: "自分のアカウント" }),
+				).toBeInTheDocument();
+				expect(
+					screen.getByRole("menuitem", { name: "ログアウト" }),
+				).toBeInTheDocument();
+			},
+		);
+	},
+);
+
+describe.each(flags)(
+	"user management without role management with paid sign-up $flag",
+	({ paid }) => {
+		const permissions = ["viewMeetingRecords", "inviteAndManageUsers"];
+
+		it.each(entries)("lists the users after $entry", async ({ enter }) => {
+			signIn(permissions, paid);
+			await enter("/kakuu/settings/users");
+			expect(await screen.findByText(user.email)).toBeInTheDocument();
+			expect(screen.getByRole("button", { name: "招待" })).toBeInTheDocument();
+		});
+
+		it.each(entries)(
+			"tells that the user detail cannot be shown after $entry",
+			async ({ enter }) => {
+				signIn(permissions, paid);
+				await enter("/kakuu/settings/users/user-1");
+				expect(
+					await screen.findByText("このユーザーを表示する権限がありません"),
+				).toBeInTheDocument();
+				expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
+			},
+		);
+	},
+);

@@ -758,6 +758,11 @@ label {
 	box-sizing: border-box;
 	resize: vertical;
 }
+.facilitator-meeting-setting {
+	display: grid;
+	gap: 8px;
+	font-size: 17px;
+}
 .grants-table input[type="checkbox"] {
 	accent-color: #111;
 	width: 13px;

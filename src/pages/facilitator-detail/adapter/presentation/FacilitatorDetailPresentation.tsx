@@ -358,15 +358,15 @@ export default function FacilitatorDetailPresentation({
 			)}
 			{active === "meetings" && (
 				<section className="facilitator-detail-form">
-					<div>
+					<div className="facilitator-meeting-setting">
 						<strong>入る会議の条件</strong>
 						<span>{meetingSettingLabels.joinCondition.always}</span>
 					</div>
-					<div>
+					<div className="facilitator-meeting-setting">
 						<strong>入る時刻</strong>
 						<span>{meetingSettingLabels.joinTiming.atStart}</span>
 					</div>
-					<div>
+					<div className="facilitator-meeting-setting">
 						<strong>同意の基準</strong>
 						<span>
 							{meetingSettingLabels.consentCriterion.oneExternalParticipant}

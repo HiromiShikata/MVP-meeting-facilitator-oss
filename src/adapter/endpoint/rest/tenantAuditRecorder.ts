@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { SignInAuditRecordFailure } from "./signInAuditRecordFailure";
 import type {
 	TenantAuditAction,
 	TenantAuditLog,
@@ -47,8 +48,9 @@ export async function recordSignInWithSession(
 	try {
 		await record();
 	} catch (error) {
+		console.error("sign-in audit record failed", error);
 		await deps.sessions.deleteByTokenHash(await deps.hashToken(sessionToken));
-		throw error;
+		throw new SignInAuditRecordFailure(error);
 	}
 }
 

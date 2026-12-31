@@ -33,38 +33,14 @@ describe("paidSignUpEnabledInProduction", () => {
 		"reads the plain-text switch value $value as $expected",
 		({ value, expected }) => {
 			expect(
-				paidSignUpEnabledInProduction({
-					registeredNames: ["PAID_SIGN_UP_ENABLED"],
-					plainTextValues: { PAID_SIGN_UP_ENABLED: value },
-				}),
+				paidSignUpEnabledInProduction({ PAID_SIGN_UP_ENABLED: value }),
 			).toBe(expected);
 		},
 	);
 
-	it("treats a registered secret switch, whose value cannot be read, as on", () => {
-		expect(
-			paidSignUpEnabledInProduction({
-				registeredNames: ["PAID_SIGN_UP_ENABLED"],
-				plainTextValues: {},
-			}),
-		).toBe(true);
-	});
-
-	it("treats an unregistered switch as off", () => {
-		expect(
-			paidSignUpEnabledInProduction({
-				registeredNames: [],
-				plainTextValues: {},
-			}),
-		).toBe(false);
-	});
-
 	it("rejects a switch value the Worker would also reject", () => {
 		expect(() =>
-			paidSignUpEnabledInProduction({
-				registeredNames: [],
-				plainTextValues: { PAID_SIGN_UP_ENABLED: "yes" },
-			}),
+			paidSignUpEnabledInProduction({ PAID_SIGN_UP_ENABLED: "yes" }),
 		).toThrow(
 			'PAID_SIGN_UP_ENABLED must be "true", "1", "false", "0" or empty',
 		);
@@ -72,38 +48,37 @@ describe("paidSignUpEnabledInProduction", () => {
 });
 
 describe("productionEnvironmentFindings", () => {
+	const requiredSecrets = ["SECRET_ENCRYPTION_KEY", "BOT_API_TOKEN", "BOT_PROFILE_ENCRYPTION_KEY"];
+	const paidSecrets = ["CODE_HASH_KEY", "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "OPERATOR_EMAIL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"];
+	const requiredDeployVariables = { APP_BASE_URL: "https://app.example.test", SES_REGION: "us-east-1", MAIL_FROM_ADDRESS: "mail@example.test", PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN: "1000", PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "1100", PAID_PLAN_INCLUDED_MEETING_MINUTES: "60", PAID_PLAN_STRIPE_PRICE_ID: "price_test", PAID_PLAN_STRIPE_TAX_RATE_ID: "tax_test", VOICE_COST_LIMIT_USD: "10" };
 	it.each([
 		{
 			name: "passes when every always-required name is registered and paid sign-up is off",
-			registeredNames: allAlways,
-			plainTextValues: {},
+			secretNames: requiredSecrets,
+			deployVariables: requiredDeployVariables,
 			expectedMissing: [],
 		},
 		{
 			name: "names the missing always-required value",
-			registeredNames: [
-				...allAlways.filter((n) => n !== "SES_REGION"),
-				...allPaid,
-				"PAID_SIGN_UP_ENABLED",
-			],
-			plainTextValues: { PAID_SIGN_UP_ENABLED: "true" },
+			secretNames: [...requiredSecrets, ...paidSecrets],
+			deployVariables: { ...requiredDeployVariables, PAID_SIGN_UP_ENABLED: "true" },
 			expectedMissing: ["SES_REGION"],
 		},
 		{
 			name: "names every missing paid value when the plain-text switch is on",
-			registeredNames: [...allAlways, "PAID_SIGN_UP_ENABLED"],
-			plainTextValues: { PAID_SIGN_UP_ENABLED: "true" },
-			expectedMissing: allPaid,
+			secretNames: requiredSecrets,
+			deployVariables: { PAID_SIGN_UP_ENABLED: "true" },
+			expectedMissing: [...Object.keys(requiredDeployVariables), "OPENAI_API_KEY", ...paidSecrets],
 		},
 		{
 			name: "passes with the paid values registered and the switch on",
-			registeredNames: [...allAlways, "PAID_SIGN_UP_ENABLED", ...allPaid],
-			plainTextValues: { PAID_SIGN_UP_ENABLED: "true" },
+			secretNames: [...requiredSecrets, ...paidSecrets],
+			deployVariables: { ...requiredDeployVariables, PAID_SIGN_UP_ENABLED: "true" },
 			expectedMissing: [],
 		},
-	])("$name", ({ registeredNames, plainTextValues, expectedMissing }) => {
+	])("$name", ({ secretNames, deployVariables, expectedMissing }) => {
 		expect(
-			productionEnvironmentFindings({ registeredNames, plainTextValues })
+			productionEnvironmentFindings({ secretNames, registeredNames: [], plainTextValues: {}, deployVariables })
 				.missing,
 		).toEqual(expectedMissing);
 	});
@@ -216,27 +191,6 @@ describe("readProductionEnvironment", () => {
 		expect(production).toEqual({ secretNames: [], registeredNames: [], plainTextValues: {} });
 	});
 
-	it("reports every required value as missing for a Worker that is not deployed yet when the paid switch is registered", async () => {
-		const production = await readProductionEnvironment({
-			fetchFunction: fetchAnswering(404, workerNotDeployedBody),
-			...productionAccount,
-		});
-		expect(
-			productionEnvironmentFindings({
-				registeredNames: ["PAID_SIGN_UP_ENABLED"],
-				plainTextValues: production.plainTextValues,
-			}).missing,
-		).toEqual([...allAlways, ...allPaid]);
-	});
-
-	it("reports no required value as missing for a Worker that is not deployed yet without the paid switch", async () => {
-		const production = await readProductionEnvironment({
-			fetchFunction: fetchAnswering(404, workerNotDeployedBody),
-			...productionAccount,
-		});
-		expect(productionEnvironmentFindings(production).missing).toEqual([]);
-	});
-
 	it.each([
 		{
 			status: 404,
@@ -298,6 +252,8 @@ describe("productionEnvironmentFindings with empty plain text values", () => {
 	])("$name", ({ plainTextValues, expected }) => {
 		expect(
 			productionEnvironmentFindings({
+				secretNames: ["SECRET_ENCRYPTION_KEY", "BOT_API_TOKEN", "BOT_PROFILE_ENCRYPTION_KEY", "CODE_HASH_KEY", "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "OPERATOR_EMAIL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
+				deployVariables: { ...plainTextValues },
 				registeredNames: [...everyRequiredName, "PAID_SIGN_UP_ENABLED"],
 				plainTextValues,
 			}).missing,

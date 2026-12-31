@@ -39,7 +39,11 @@ describe("createAesGcmSecretCipher", () => {
 	it.each([
 		{
 			name: "a tampered ciphertext",
-			transform: (value: string) => `${value.slice(0, -2)}AA`,
+			transform: (value: string) => {
+				const bytes = Buffer.from(value, "base64url");
+				bytes[bytes.length - 1] ^= 0x01;
+				return bytes.toString("base64url");
+			},
 		},
 		{ name: "a non-base64url value", transform: () => "@@@" },
 		{ name: "a value shorter than the nonce", transform: () => "AAAA" },

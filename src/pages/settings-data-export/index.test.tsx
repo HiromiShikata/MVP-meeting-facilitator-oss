@@ -115,10 +115,15 @@ describe("settings data export page: export states", () => {
 				name: "ダウンロード",
 			});
 			expect(downloadLinks).toHaveLength(download ? 1 : 0);
-			const filesRequested = sentRequests(fetchMock).some((request) =>
-				request.path.endsWith("/files"),
-			);
-			expect(filesRequested).toBe(download);
+			const requestedFiles = () =>
+				sentRequests(fetchMock).some((request) =>
+					request.path.endsWith("/files"),
+				);
+			if (download) {
+				await waitFor(() => expect(requestedFiles()).toBe(true));
+			} else {
+				expect(requestedFiles()).toBe(false);
+			}
 		},
 	);
 

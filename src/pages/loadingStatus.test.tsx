@@ -81,6 +81,7 @@ describe("loading screens", () => {
 	});
 
 	it("shows the base loading paragraph on the application shell while the session loads, before the flag is known", () => {
+		paidSignUpFlag.enabled = false;
 		const { container } = render(
 			<AppShellPage route={{ screen: "meetings", tenantSlug: "acme" }} />,
 		);

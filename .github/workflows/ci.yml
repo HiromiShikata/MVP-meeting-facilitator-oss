@@ -22,6 +22,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npx vitest run --changed origin/main
+      - run: npx vitest run src/domain/usecase/MeetingBotLaunchBuild.contract.test.ts
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 7

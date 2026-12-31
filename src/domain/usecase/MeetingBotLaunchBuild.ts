@@ -4,6 +4,73 @@ import type { Tenant } from "../entity/Tenant";
 import type { User } from "../entity/User";
 import type { MeetingParticipant } from "../entity/MeetingParticipant";
 import { FacilitatorLineReadingApply } from "./FacilitatorLineReadingApply";
+
+const emailLocalPartWords = (email: string) =>
+	email
+		.split("@", 1)[0]
+		.split(/[._-]/)
+		.filter((word) => word !== "");
+
+const derivedNameFromEmail = (email: string) => {
+	const words = emailLocalPartWords(email);
+	return words.length >= 2 ? words.join(" ") : "";
+};
+
+const normalizedNameParts = (name: string) => {
+	const normalized = name.normalize("NFKC").toLocaleLowerCase();
+	return {
+		compact: normalized.replace(/\s/g, ""),
+		words: normalized.split(/\s+/).filter(Boolean),
+	};
+};
+
+const hasPermutationConcatenation = (words: string[], target: string) => {
+	if (words.length > 8) return false;
+	const visit = (remainingWords: string[], concatenated: string): boolean => {
+		if (concatenated.length > target.length) return false;
+		if (remainingWords.length === 0) return concatenated === target;
+		for (let index = 0; index < remainingWords.length; index += 1) {
+			if (
+				visit(
+					[
+						...remainingWords.slice(0, index),
+						...remainingWords.slice(index + 1),
+					],
+					concatenated + remainingWords[index],
+				)
+			) {
+				return true;
+			}
+		}
+		return false;
+	};
+	return visit(words, "");
+};
+
+const namesMatch = (left: string, right: string) => {
+	const leftParts = normalizedNameParts(left);
+	const rightParts = normalizedNameParts(right);
+	return (
+		hasPermutationConcatenation(leftParts.words, rightParts.compact) ||
+		hasPermutationConcatenation(rightParts.words, leftParts.compact)
+	);
+};
+
+const titleHonorificNames = (title: string) => {
+	const names: string[] = [];
+	const honorificPattern =
+		/(?:^|(?<=[\s様さん]))([^\s様さん@]+)\s*(?:様|さん)/g;
+	for (const match of title.matchAll(honorificPattern)) {
+		names.push(match[1]);
+	}
+	return names;
+};
+
+const titleEndingParenthesisName = (title: string) => {
+	const match = title.trim().match(/(?:\(([^()]*)\)|（([^（）]*)）)$/);
+	return (match?.[1] ?? match?.[2] ?? "").trim();
+};
+
 export function MeetingBotLaunchBuild(input: {
 	account: string;
 	accountEmail?: string;
@@ -28,11 +95,6 @@ export function MeetingBotLaunchBuild(input: {
 	const internalParticipants = input.participants.filter(
 		(p) => p.side === "internal",
 	);
-	const emailLocalPartWords = (email: string) =>
-		email
-			.split("@", 1)[0]
-			.split(/[._-]/)
-			.filter((word) => word !== "");
 	const derivedInternalNames = [
 		...input.users.map((user) => user.email),
 		...internalParticipants.map((participant) => participant.email),
@@ -50,22 +112,26 @@ export function MeetingBotLaunchBuild(input: {
 	const unique = (v: string[]) => [
 		...new Set(v.filter((name) => name.trim() !== "" && !name.includes("@"))),
 	];
-	const internalGuestNames = internalParticipants
-		.filter(
-			(participant) =>
-				participant.email.toLowerCase() !== input.accountEmail?.toLowerCase(),
-		)
-		.map((participant) => {
-			const matchingUser = input.users.find(
-				(user) => user.email.toLowerCase() === participant.email.toLowerCase(),
-			);
-			const derivedNameWords = emailLocalPartWords(participant.email);
-			return unique([
-				matchingUser?.name ?? "",
+	const externalNames = unique([
+		...input.participants
+			.filter((participant) => participant.side === "external")
+			.flatMap((participant) => [
 				participant.name,
-				...(derivedNameWords.length >= 2 ? [derivedNameWords.join(" ")] : []),
-			]);
-		});
+				derivedNameFromEmail(participant.email),
+			]),
+		...(input.participants.some(
+			(participant) => participant.side === "external",
+		)
+			? titleHonorificNames(input.meeting.title)
+			: []),
+		...(input.participants.some(
+			(participant) => participant.side === "external",
+		)
+			? [titleEndingParenthesisName(input.meeting.title)]
+			: []),
+	]).filter(
+		(name) => !internal.some((internalName) => namesMatch(name, internalName)),
+	);
 	const closingLine = line("closing");
 	const greetingText = [line("selfIntroduction"), line("agendaConfirmation")]
 		.filter((x): x is NonNullable<typeof x> => x !== undefined)
@@ -75,13 +141,7 @@ export function MeetingBotLaunchBuild(input: {
 	return {
 		...(input.accountEmail ? { accountEmail: input.accountEmail } : {}),
 		internalSpeakerNames: unique(internal),
-		externalSpeakerNames: unique(
-			input.participants
-				.filter((p) => p.side === "external" && p.name)
-				.map((p) => p.name)
-				.filter((name) => !name.includes("@"))
-				.filter((n) => !existingInternalNames.includes(n)),
-		),
+		externalSpeakerNames: externalNames,
 		meetUrl: input.meeting.meetUrl,
 		account: input.account,
 		hardStopAt: new Date(
@@ -110,18 +170,8 @@ export function MeetingBotLaunchBuild(input: {
 			agenda: [],
 			timeAnnouncementMinutesBeforeEnd: [10, 5],
 			botSpeakerName: "あなた",
-			externalGuestCount: input.participants.filter(
-				(participant) => participant.side === "external",
-			).length,
-			internalGuestNames,
 			internalSpeakerNames: unique(internal),
-			externalSpeakerNames: unique(
-				input.participants
-					.filter((p) => p.side === "external" && p.name)
-					.map((p) => p.name)
-					.filter((name) => !name.includes("@"))
-					.filter((n) => !existingInternalNames.includes(n)),
-			),
+			externalSpeakerNames: externalNames,
 		},
 	};
 }

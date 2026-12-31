@@ -18,6 +18,10 @@ describe("SidebarNavigation paid SaaS entries", () => {
 				tenantSlug="kakuu"
 				isSuperAdmin={true}
 				permissions={[
+					"inviteAndManageUsers",
+					"manageOrganizations",
+					"manageRoles",
+					"manageTenantSettings",
 					"manageContract",
 					"exportTenantData",
 					"manageIdentityProvider",
@@ -94,6 +98,10 @@ describe("SidebarNavigation paid SaaS entries", () => {
 				tenantSlug="kakuu"
 				isSuperAdmin={false}
 				permissions={[
+					"inviteAndManageUsers",
+					"manageOrganizations",
+					"manageRoles",
+					"manageTenantSettings",
 					"manageContract",
 					"exportTenantData",
 					"manageIdentityProvider",

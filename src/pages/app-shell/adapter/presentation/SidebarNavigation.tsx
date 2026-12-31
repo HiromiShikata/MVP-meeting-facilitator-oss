@@ -21,10 +21,23 @@ export default function SidebarNavigation({
 	const items = [
 		{ label: "会議", href: `/${tenantSlug}/meetings` },
 		{ label: "ファシリテーター", href: `/${tenantSlug}/facilitators` },
-		{ label: "組織", href: `/${tenantSlug}/settings/organizations` },
-		{ label: "ユーザー", href: userHref || `/${tenantSlug}/settings/users` },
-		{ label: "ロール", href: `/${tenantSlug}/settings/roles` },
-		{ label: "テナント", href: `/${tenantSlug}/settings/tenant` },
+		...(permissions.includes("manageOrganizations")
+			? [{ label: "組織", href: `/${tenantSlug}/settings/organizations` }]
+			: []),
+		...(permissions.includes("inviteAndManageUsers")
+			? [
+					{
+						label: "ユーザー",
+						href: userHref || `/${tenantSlug}/settings/users`,
+					},
+				]
+			: []),
+		...(permissions.includes("manageRoles")
+			? [{ label: "ロール", href: `/${tenantSlug}/settings/roles` }]
+			: []),
+		...(permissions.includes("manageTenantSettings")
+			? [{ label: "テナント", href: `/${tenantSlug}/settings/tenant` }]
+			: []),
 		...(isSuperAdmin
 			? [{ label: "テナント一覧", href: "/admin/tenants" }]
 			: []),

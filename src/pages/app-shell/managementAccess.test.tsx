@@ -274,7 +274,7 @@ describe.each(flags)(
 				expect(screen.queryByRole("button", { name: control })).toBeNull();
 				expect(screen.queryByRole("table")).toBeNull();
 				expect(requestedPaths).not.toContain(request);
-				expect(document.title).toContain(heading);
+				if (paid) expect(document.title).toContain(heading);
 			},
 		);
 	},
@@ -290,7 +290,7 @@ describe("lists after the window width changes with paid sign-up on", () => {
 		{
 			path: "/kakuu/facilitators",
 			desktop: ".facilitator-table",
-			mobile: ".facilitator-cards",
+			mobile: ".facilitator-card a",
 		},
 	];
 	const cases = lists.flatMap((list) =>

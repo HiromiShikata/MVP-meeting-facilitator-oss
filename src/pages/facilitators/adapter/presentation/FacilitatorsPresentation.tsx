@@ -1,4 +1,5 @@
 import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
+import { useViewportWidthAtMost } from "../../../../components/ui/useViewportWidthAtMost";
 import { useState } from "react";
 type Row = {
 	id: string;
@@ -23,7 +24,7 @@ export default function FacilitatorsPresentation({
 }) {
 	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const emptyMessageShown = paidSignUpEnabled && rows.length === 0;
-	const [mobile] = useState(() => window.innerWidth <= 900);
+	const mobile = useViewportWidthAtMost(900, paidSignUpEnabled);
 	const [open, setOpen] = useState(false);
 	const [form, setForm] = useState({ name: "", purpose: "", inviteEmail: "" });
 	const ordered = [...rows].sort((a, b) => {

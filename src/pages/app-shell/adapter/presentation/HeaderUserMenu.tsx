@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
+import { UserIcon } from "../../../../components/ui/UserIcon";
 export default function HeaderUserMenu({
 	userName,
 	compact = false,
@@ -10,6 +12,8 @@ export default function HeaderUserMenu({
 	onAccount: () => void;
 	onLogout: () => void;
 }) {
+	const paidSignUpEnabled = usePaidSignUpEnabled();
+	const compactMark = paidSignUpEnabled ? <UserIcon /> : "◉";
 	const [open, setOpen] = useState(false);
 	return (
 		<div
@@ -27,7 +31,7 @@ export default function HeaderUserMenu({
 				}}
 				onClick={() => setOpen(!open)}
 			>
-				{compact ? "◉" : "▼"}
+				{compact ? compactMark : "▼"}
 			</button>
 			{open && (
 				<div role="menu" className="ui-menu">

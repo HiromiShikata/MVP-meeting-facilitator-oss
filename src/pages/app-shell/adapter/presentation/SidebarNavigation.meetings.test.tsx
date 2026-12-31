@@ -8,6 +8,12 @@ describe("meeting navigation", () => {
 			<SidebarNavigation
 				tenantSlug="kakuu"
 				isSuperAdmin={false}
+				permissions={[
+					"inviteAndManageUsers",
+					"manageOrganizations",
+					"manageRoles",
+					"manageTenantSettings",
+				]}
 				paidSignUpEnabled={true}
 			/>,
 		);

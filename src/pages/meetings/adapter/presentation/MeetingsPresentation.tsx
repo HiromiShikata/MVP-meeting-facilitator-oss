@@ -1,5 +1,5 @@
 import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
-import { useState } from "react";
+import { useViewportWidthAtMost } from "../../../../components/ui/useViewportWidthAtMost";
 import { MeetingStatusLabelGet } from "../../../../domain/entity/MeetingStatus";
 type Row = {
 	id: string;
@@ -48,7 +48,7 @@ export default function MeetingsPresentation({
 }: Props) {
 	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const emptyMessageShown = paidSignUpEnabled && rows.length === 0;
-	const [mobile] = useState(() => window.innerWidth <= 900);
+	const mobile = useViewportWidthAtMost(900, paidSignUpEnabled);
 	const editor = (row: Row) =>
 		canChangeFacilitator && row.status !== "notJoining" ? (
 			<select

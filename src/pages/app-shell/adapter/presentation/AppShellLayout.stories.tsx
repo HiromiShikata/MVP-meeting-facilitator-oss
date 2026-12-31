@@ -12,7 +12,17 @@ export const Default: StoryObj<typeof meta> = {
 		userName: "青山花子",
 		tenantSlug: "kakuu",
 		isSuperAdmin: true,
+		permissions: [
+			"inviteAndManageUsers",
+			"manageOrganizations",
+			"manageRoles",
+			"manageTenantSettings",
+		],
 		userHref: "/kakuu/settings/users?q=&organization=",
 		onLogout: () => undefined,
 	},
+};
+
+export const WithoutManagementPermission: StoryObj<typeof meta> = {
+	args: { ...Default.args, isSuperAdmin: false, permissions: [] },
 };

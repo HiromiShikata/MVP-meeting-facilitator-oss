@@ -247,14 +247,30 @@ describe("a tenant created by paid sign-up, after the flag is switched OFF", () 
 });
 
 describe("GET /api/me and invitation acceptance with the flag OFF", () => {
-	it("returns the base /api/me keys without permissions", async () => {
+	it("returns the base /api/me keys and only the permissions that exist without paid sign-up", async () => {
 		const app = makeApp();
 		const { cookie } = await login(app);
 		const me = (await json(
 			await request(app, "/api/me", { headers: { cookie } }),
 		)) as Record<string, unknown>;
-		expect(Object.keys(me).sort()).toEqual(baseMeKeys);
-		expect(me).not.toHaveProperty("permissions");
+		expect(Object.keys(me).sort()).toEqual(
+			[...baseMeKeys, "permissions"].sort(),
+		);
+		expect(me.permissions).toEqual(
+			expect.arrayContaining([
+				"inviteAndManageUsers",
+				"manageOrganizations",
+				"manageRoles",
+				"manageTenantSettings",
+			]),
+		);
+		for (const key of [
+			"manageContract",
+			"exportTenantData",
+			"manageIdentityProvider",
+			"viewAuditLog",
+		])
+			expect(me.permissions).not.toContain(key);
 	});
 
 	it("answers an invitation acceptance with the base body", async () => {

@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 import { productName } from "../../domain/productName";
+import ManagementScreenRefusal from "./adapter/presentation/ManagementScreenRefusal";
 import AppShellLayout from "./adapter/presentation/AppShellLayout";
 import { useSessionRead } from "./adapter/repository/useSessionRead";
 import {
@@ -8,6 +9,10 @@ import {
 	isStopExemptRoute,
 	type ShellAppRoute,
 } from "./domain/appRoute";
+import {
+	managementRouteRefusal,
+	type ManagementRouteRefusal,
+} from "./domain/managementRoutePermission";
 import TenantAccessStoppedPage from "../tenant-access-stopped";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import MeetingsPage from "../meetings";
@@ -75,8 +80,14 @@ function AppShellContent({
 		isPaidOnlyRoute(route) && !paidSignUpEnabled
 			? { screen: "notFound" }
 			: route;
+	const refusal = managementRouteRefusal(
+		visibleRoute.screen,
+		session.permissions,
+	);
 	const routeContent =
-		visibleRoute.screen === "account" ? (
+		refusal !== null ? (
+			<ManagementRefusedContent {...refusal} />
+		) : visibleRoute.screen === "account" ? (
 			<AccountContent tenantSlug={session.tenantSlug} />
 		) : (
 			<RouteContent route={visibleRoute} tenantSlug={session.tenantSlug} />
@@ -112,6 +123,10 @@ function AppShellContent({
 			{content}
 		</AppShellLayout>
 	);
+}
+function ManagementRefusedContent({ title, message }: ManagementRouteRefusal) {
+	useDocumentTitle(title);
+	return <ManagementScreenRefusal title={title} message={message} />;
 }
 function AccountContent({ tenantSlug }: { tenantSlug: string }) {
 	return <AccountPage tenantSlug={tenantSlug} />;

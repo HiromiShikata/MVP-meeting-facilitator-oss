@@ -10,6 +10,11 @@ export function createOrganizationRoutes(
 	routes.get("/", async (context) => {
 		const current = await auth.requireAuth(context);
 		if (!current) return errorResponse(context, "invalidCredentials", 401);
+		if (
+			!(await auth.permitted(current, "manageOrganizations")) &&
+			!(await auth.permitted(current, "inviteAndManageUsers"))
+		)
+			return errorResponse(context, "forbidden");
 		const organizations = await deps.organizations.listByTenant(
 			current.tenant.id,
 		);

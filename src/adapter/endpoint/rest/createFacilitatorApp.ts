@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import {
+	isPaidServicePermissionKey,
 	PERMISSION_KEYS,
 	type PermissionKey,
 } from "../../../domain/entity/Permission";
@@ -201,10 +202,18 @@ export function createFacilitatorApp(
 			tenantSlug: current.tenant.slug,
 			isSuperAdmin: await auth.isSuperAdmin(current),
 		};
-		if (!paid) return context.json(base);
-		const permissions: PermissionKey[] = [];
-		for (const key of PERMISSION_KEYS)
-			if (await auth.permitted(current, key)) permissions.push(key);
+		const visibleKeys: PermissionKey[] = [
+			...PERMISSION_KEYS.filter(
+				(key) => paid !== null || !isPaidServicePermissionKey(key),
+			),
+			"inviteAndManageUsers",
+			"manageOrganizations",
+		];
+		const held = await Promise.all(
+			visibleKeys.map((key) => auth.permitted(current, key)),
+		);
+		const permissions = visibleKeys.filter((_key, index) => held[index]);
+		if (!paid) return context.json({ ...base, permissions });
 		const contract = await paid.contracts.findByTenantId(current.tenant.id);
 		return context.json({
 			...base,

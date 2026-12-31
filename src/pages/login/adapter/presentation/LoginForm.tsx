@@ -26,9 +26,6 @@ export default function LoginForm({
 	paidSignUpEnabled = false,
 	paidLayout,
 }: LoginFormProps) {
-	// The form element is always the direct child of the page's main element and
-	// its inputs keep their positions in both layouts, so a config switch does not
-	// remount the inputs. Paid-only parts are placeholders (false) in the flag-OFF output.
 	const paid = paidLayout ?? paidSignUpEnabled;
 	const ssoPath =
 		paid && ssoTenantSlug !== null

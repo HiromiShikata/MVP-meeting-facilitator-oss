@@ -78,7 +78,6 @@ const unorganizedUser: ContractUser = {
 	organizationIds: [],
 };
 
-// The manager's grant rows: each row is one grant on the same role.
 type ManagerGrantRow = {
 	organizations: { organizationId: string; includeChildren: boolean }[];
 };
@@ -165,7 +164,6 @@ describe.each(flagStates)(
 					organizations: [{ organizationId: root.id, includeChildren: true }],
 				},
 			]);
-			// Expected: rootA's subtree only (manager, shiraishi, childUser).
 			expect(await listedUserIds(app, manager.email)).toEqual(
 				[childUser.id, manager.id, shiraishi.id].sort(),
 			);

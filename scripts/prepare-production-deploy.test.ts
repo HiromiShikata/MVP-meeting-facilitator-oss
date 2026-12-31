@@ -28,6 +28,7 @@ const deployValues = {
 	PAID_PLAN_STRIPE_TAX_RATE_ID: "tax_test",
 	VOICE_COST_LIMIT_USD: "10.5",
 	PAID_SIGN_UP_ENABLED: "true",
+	FACILITATOR_ENABLED: "true",
 };
 
 type CommandResult = {
@@ -47,7 +48,7 @@ const createTemporaryWranglerToml = async () => {
 
 const runPreparation = async (
 	pathArguments: string[],
-	environmentVariables: Partial<Record<(typeof variables)[number], string>>,
+	environmentVariables: Record<string, string>,
 ): Promise<CommandResult> => {
 	const environment = { PATH: process.env.PATH ?? "", ...environmentVariables };
 	try {
@@ -114,7 +115,65 @@ describe("prepare production deploy script", () => {
 	it("does not fail when deploy variables are absent", async () => {
 		const path = await createTemporaryWranglerToml();
 		const result = await runPreparation([path], values);
+		const updated = await readFile(path, "utf8");
 		expect(result.code).toBe(0);
+		expect(updated).not.toContain("FACILITATOR_ENABLED");
+	});
+
+	it("accepts only the enabled facilitator repository variable value", async () => {
+		const cases = [
+			{ name: "unset", environment: {}, expectedCode: 0 },
+			{
+				name: "empty",
+				environment: { FACILITATOR_ENABLED: "" },
+				expectedCode: 0,
+			},
+			{
+				name: "true",
+				environment: { FACILITATOR_ENABLED: "true" },
+				expectedCode: 0,
+			},
+			{
+				name: "false",
+				environment: { FACILITATOR_ENABLED: "false" },
+				expectedCode: 1,
+			},
+			{
+				name: "uppercase TRUE",
+				environment: { FACILITATOR_ENABLED: "TRUE" },
+				expectedCode: 1,
+			},
+			{
+				name: "one",
+				environment: { FACILITATOR_ENABLED: "1" },
+				expectedCode: 1,
+			},
+			{
+				name: "leading space",
+				environment: { FACILITATOR_ENABLED: " true" },
+				expectedCode: 1,
+			},
+		] as const;
+
+		for (const testCase of cases) {
+			const path = await createTemporaryWranglerToml();
+			const original = await readFile(path);
+			const result = await runPreparation([path], {
+				...values,
+				...testCase.environment,
+			});
+			const updated = await readFile(path, "utf8");
+
+			expect(result.code, testCase.name).toBe(testCase.expectedCode);
+			if (testCase.name === "true")
+				expect(updated).toContain('FACILITATOR_ENABLED = "true"');
+			else if (testCase.expectedCode === 0)
+				expect(updated).not.toContain("FACILITATOR_ENABLED =");
+			if (testCase.expectedCode === 1) {
+				expect(result.stderr).toContain("FACILITATOR_ENABLED");
+				expect(await readFile(path)).toEqual(original);
+			}
+		}
 	});
 
 	it("escapes TOML deploy variable values", async () => {

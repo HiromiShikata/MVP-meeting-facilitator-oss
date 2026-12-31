@@ -65,7 +65,7 @@ describe("missingRequiredEnvironmentNames", () => {
 });
 
 describe("deployment environment contract", () => {
-	it("names every deploy variable and only the optional sign-up variable", () => {
+	it("names every deploy variable and optional feature variables", () => {
 		expect([...requiredDeployVariableNames]).toEqual([
 			"APP_BASE_URL",
 			"SES_REGION",
@@ -77,7 +77,10 @@ describe("deployment environment contract", () => {
 			"PAID_PLAN_STRIPE_TAX_RATE_ID",
 			"VOICE_COST_LIMIT_USD",
 		]);
-		expect([...optionalDeployVariableNames]).toEqual(["PAID_SIGN_UP_ENABLED"]);
+		expect([...optionalDeployVariableNames]).toEqual([
+			"PAID_SIGN_UP_ENABLED",
+			"FACILITATOR_ENABLED",
+		]);
 	});
 
 	it("requires core secrets always and paid secrets only when enabled", () => {

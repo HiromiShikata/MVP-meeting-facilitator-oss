@@ -409,14 +409,7 @@ export async function TenantStripeEventApply(
 		},
 		contract.lastStripeEventAtIso,
 	);
-	if (!saved) {
-		const latest = await deps.contracts.findByTenantId(contract.tenantId);
-		if (latest?.lastStripeEventAtIso === event.createdAtIso) {
-			await markProcessed(contract.tenantId);
-			return { applied: false, reason: "alreadyProcessed" };
-		}
-		return { applied: false, reason: "concurrentUpdate" };
-	}
+	if (!saved) return { applied: false, reason: "concurrentUpdate" };
 	if (deps.recordContractChange)
 		for (const action of contractAuditActions(contract, next, event))
 			await deps.recordContractChange({ tenantId: contract.tenantId, action });

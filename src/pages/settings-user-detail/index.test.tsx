@@ -386,4 +386,29 @@ describe("user detail screen contract", () => {
 			).not.toBeInTheDocument();
 		},
 	);
+
+	it.each(
+		[true, false].flatMap((paid) =>
+			["500", "Failed to fetch"].map((failure) => ({ paid, failure })),
+		),
+	)(
+		"tells that the user could not be loaded after $failure and shows no edit form with paid sign-up $paid",
+		async ({ paid, failure }) => {
+			paidSignUpFlag.enabled = paid;
+			api.mockImplementation(() => Promise.reject(new Error(failure)));
+
+			const { container } = render(
+				<SettingsUserDetailPage tenantSlug="kakuu" userId="user-aoyama" />,
+			);
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				"ユーザーを読み込めませんでした",
+			);
+			expect(
+				screen.queryByText("このユーザーを表示する権限がありません"),
+			).toBeNull();
+			expect(container.querySelector("input")).toBeNull();
+			expect(screen.queryByRole("button")).toBeNull();
+		},
+	);
 });

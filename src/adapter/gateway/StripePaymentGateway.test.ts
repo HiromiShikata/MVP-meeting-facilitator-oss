@@ -90,6 +90,31 @@ describe("StripePaymentGateway", () => {
 		expect(body.get("cancel_url")).toBe("https://example.test/billing");
 	});
 
+	it("keeps Checkout in JPY and uses Japanese for the payment page", async () => {
+		const captured: Captured[] = [];
+		const gateway = new StripePaymentGateway({
+			fetch: fakeFetch(
+				200,
+				{ id: "cs_jpy", url: "https://checkout.stripe.com/c/pay/cs_jpy" },
+				captured,
+			),
+			secretKey: "sk_test_value",
+		});
+
+		await gateway.createCheckoutSession({
+			tenantId: "tenant-a",
+			productKey: "meeting-facilitator",
+			priceId: "price_small",
+			successUrl: "https://example.test/billing?done=1",
+			cancelUrl: "https://example.test/billing",
+			idempotencyKey: "checkout-jpy-ja-1",
+		});
+
+		const body = new URLSearchParams(captured[0]?.body);
+		expect(body.get("adaptive_pricing[enabled]")).toBe("false");
+		expect(body.get("locale")).toBe("ja");
+	});
+
 	it.each([
 		["cancel at period end", true, "true"],
 		["withdraw the cancellation", false, "false"],

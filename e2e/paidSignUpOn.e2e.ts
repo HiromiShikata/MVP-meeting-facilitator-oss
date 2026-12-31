@@ -77,4 +77,24 @@ test.describe("signed in", () => {
 			.click();
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 	});
+
+	test("keeps a visible gap between the account name and user button at desktop width", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 844 });
+		await page.goto("/kakuu/meetings?q=&status=&organization=");
+
+		const accountMenu = page.locator(".header-bar .account-menu");
+		const accountName = accountMenu.locator(":scope > span");
+		const userButton = page.getByRole("button", { name: "ユーザー" });
+		await expect(accountName).toBeVisible();
+		await expect(userButton).toBeVisible();
+		const nameBox = await accountName.boundingBox();
+		const buttonBox = await userButton.boundingBox();
+		expect(nameBox).not.toBeNull();
+		expect(buttonBox).not.toBeNull();
+		if (nameBox === null || buttonBox === null) return;
+		const gap = buttonBox.x - (nameBox.x + nameBox.width);
+		expect(gap).toBeGreaterThanOrEqual(8);
+	});
 });

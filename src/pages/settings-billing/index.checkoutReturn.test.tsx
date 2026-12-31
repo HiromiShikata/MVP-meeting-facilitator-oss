@@ -68,10 +68,7 @@ afterEach(() => {
 });
 
 describe("settings billing page: returning from checkout=success", () => {
-	it.each([
-		{ status: "awaitingPayment", badge: "支払いの待ち" },
-		{ status: "paymentFailed", badge: "支払い失敗" },
-	])(
+	it.each([{ status: "awaitingPayment", badge: "支払いの待ち" }])(
 		"$status shows the confirming state with no pay button, then polls every 3 seconds until active",
 		async ({ status }) => {
 			returnedFrom("?checkout=success");
@@ -106,6 +103,16 @@ describe("settings billing page: returning from checkout=success", () => {
 			expect(billingRequestCount(fetchMock)).toBe(3);
 		},
 	);
+
+	it("paymentFailed shows the contract content and the status badge at once, with no confirming state and no pay button", async () => {
+		returnedFrom("?checkout=success");
+		answers(() => billingWith("paymentFailed"));
+		render(<SettingsBillingPage tenantSlug="kakuu" />);
+		await settle(0);
+		expect(screen.queryByText("お支払いを確認しています")).toBeNull();
+		expect(screen.getByText("支払い失敗")).toBeInTheDocument();
+		expect(payButtonShown()).toBe(false);
+	});
 
 	it("keeps asking after an error in between and becomes active on the third answer", async () => {
 		returnedFrom("?checkout=success");

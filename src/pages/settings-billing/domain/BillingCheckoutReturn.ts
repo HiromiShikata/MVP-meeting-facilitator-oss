@@ -8,8 +8,7 @@ export const checkoutReturnOf = (search: string): CheckoutReturn | null => {
 };
 
 export const isPaymentPending = (contract: BillingContract | null) =>
-	contract?.status === "awaitingPayment" ||
-	contract?.status === "paymentFailed";
+	contract?.status === "awaitingPayment";
 
 export const CONFIRMATION_POLL_INTERVAL_MS = 3000;
 export const CONFIRMATION_LIMIT_MS = 120000;

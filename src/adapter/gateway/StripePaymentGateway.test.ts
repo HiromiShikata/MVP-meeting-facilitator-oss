@@ -82,7 +82,8 @@ describe("StripePaymentGateway", () => {
 		const body = new URLSearchParams(request?.body);
 		expect(body.get("mode")).toBe("subscription");
 		expect(body.get("client_reference_id")).toBe("tenant-a");
-		expect(body.get("payment_method_types[0]")).toBe("card");
+		expect(body.get("allowed_payment_method_types[0]")).toBe("card");
+		expect(body.has("payment_method_types[0]")).toBe(false);
 		expect(body.get("line_items[0][price]")).toBe("price_small");
 		expect(body.get("line_items[0][quantity]")).toBe("1");
 		expect(body.get("success_url")).toBe("https://example.test/billing?done=1");

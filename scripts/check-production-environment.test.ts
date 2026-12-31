@@ -19,8 +19,31 @@ import {
 } from "./required-worker-environment.mjs";
 
 const execFileAsync = promisify(execFile);
-const allAlways = [...alwaysRequiredEnvironmentNames];
-const allPaid = [...paidSignUpRequiredEnvironmentNames];
+const requiredSecrets = [
+	"SECRET_ENCRYPTION_KEY",
+	"BOT_API_TOKEN",
+	"BOT_PROFILE_ENCRYPTION_KEY",
+	"OPENAI_API_KEY",
+];
+const paidSecrets = [
+	"CODE_HASH_KEY",
+	"SES_ACCESS_KEY_ID",
+	"SES_SECRET_ACCESS_KEY",
+	"OPERATOR_EMAIL",
+	"STRIPE_SECRET_KEY",
+	"STRIPE_WEBHOOK_SECRET",
+];
+const requiredDeployVariables = {
+	APP_BASE_URL: "https://app.example.test",
+	SES_REGION: "us-east-1",
+	MAIL_FROM_ADDRESS: "mail@example.test",
+	PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN: "1000",
+	PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "1100",
+	PAID_PLAN_INCLUDED_MEETING_MINUTES: "60",
+	PAID_PLAN_STRIPE_PRICE_ID: "price_test",
+	PAID_PLAN_STRIPE_TAX_RATE_ID: "tax_test",
+	VOICE_COST_LIMIT_USD: "10",
+};
 
 describe("paidSignUpEnabledInProduction", () => {
 	it.each([
@@ -38,6 +61,10 @@ describe("paidSignUpEnabledInProduction", () => {
 		},
 	);
 
+	it("treats an absent switch as off", () => {
+		expect(paidSignUpEnabledInProduction({})).toBe(false);
+	});
+
 	it("rejects a switch value the Worker would also reject", () => {
 		expect(() =>
 			paidSignUpEnabledInProduction({ PAID_SIGN_UP_ENABLED: "yes" }),
@@ -48,9 +75,6 @@ describe("paidSignUpEnabledInProduction", () => {
 });
 
 describe("productionEnvironmentFindings", () => {
-	const requiredSecrets = ["SECRET_ENCRYPTION_KEY", "BOT_API_TOKEN", "BOT_PROFILE_ENCRYPTION_KEY"];
-	const paidSecrets = ["CODE_HASH_KEY", "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "OPERATOR_EMAIL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"];
-	const requiredDeployVariables = { APP_BASE_URL: "https://app.example.test", SES_REGION: "us-east-1", MAIL_FROM_ADDRESS: "mail@example.test", PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN: "1000", PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "1100", PAID_PLAN_INCLUDED_MEETING_MINUTES: "60", PAID_PLAN_STRIPE_PRICE_ID: "price_test", PAID_PLAN_STRIPE_TAX_RATE_ID: "tax_test", VOICE_COST_LIMIT_USD: "10" };
 	it.each([
 		{
 			name: "passes when every always-required name is registered and paid sign-up is off",
@@ -61,52 +85,111 @@ describe("productionEnvironmentFindings", () => {
 		{
 			name: "names the missing always-required value",
 			secretNames: [...requiredSecrets, ...paidSecrets],
-			deployVariables: { ...requiredDeployVariables, PAID_SIGN_UP_ENABLED: "true" },
+			deployVariables: {
+				...requiredDeployVariables,
+				SES_REGION: undefined,
+				PAID_SIGN_UP_ENABLED: "true",
+			},
 			expectedMissing: ["SES_REGION"],
 		},
 		{
 			name: "names every missing paid value when the plain-text switch is on",
 			secretNames: requiredSecrets,
 			deployVariables: { PAID_SIGN_UP_ENABLED: "true" },
-			expectedMissing: [...Object.keys(requiredDeployVariables), "OPENAI_API_KEY", ...paidSecrets],
+			expectedMissing: [
+				...Object.keys(requiredDeployVariables),
+				...paidSecrets,
+			],
 		},
 		{
 			name: "passes with the paid values registered and the switch on",
 			secretNames: [...requiredSecrets, ...paidSecrets],
-			deployVariables: { ...requiredDeployVariables, PAID_SIGN_UP_ENABLED: "true" },
+			deployVariables: {
+				...requiredDeployVariables,
+				PAID_SIGN_UP_ENABLED: "true",
+			},
 			expectedMissing: [],
 		},
 	])("$name", ({ secretNames, deployVariables, expectedMissing }) => {
 		expect(
-			productionEnvironmentFindings({ secretNames, registeredNames: [], plainTextValues: {}, deployVariables })
-				.missing,
+			productionEnvironmentFindings({
+				secretNames,
+				registeredNames: [],
+				plainTextValues: {},
+				deployVariables,
+			}).missing,
 		).toEqual(expectedMissing);
 	});
 });
 
 describe("production deployment contract", () => {
 	const deployVariables = {
-		APP_BASE_URL: "https://facilitator.uminoseisaku.com", SES_REGION: "us-east-1", MAIL_FROM_ADDRESS: "mail@example.test",
-		PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN: "1000", PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "1100", PAID_PLAN_INCLUDED_MEETING_MINUTES: "60",
-		PAID_PLAN_STRIPE_PRICE_ID: "price_test", PAID_PLAN_STRIPE_TAX_RATE_ID: "tax_test", VOICE_COST_LIMIT_USD: "10.5", PAID_SIGN_UP_ENABLED: "true", FACILITATOR_URL: "https://facilitator.uminoseisaku.com",
+		APP_BASE_URL: "https://facilitator.uminoseisaku.com",
+		SES_REGION: "us-east-1",
+		MAIL_FROM_ADDRESS: "mail@example.test",
+		PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN: "1000",
+		PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "1100",
+		PAID_PLAN_INCLUDED_MEETING_MINUTES: "60",
+		PAID_PLAN_STRIPE_PRICE_ID: "price_test",
+		PAID_PLAN_STRIPE_TAX_RATE_ID: "tax_test",
+		VOICE_COST_LIMIT_USD: "10.5",
+		PAID_SIGN_UP_ENABLED: "true",
+		FACILITATOR_URL: "https://facilitator.uminoseisaku.com",
 	};
-	const secretNames = ["SECRET_ENCRYPTION_KEY", "BOT_API_TOKEN", "BOT_PROFILE_ENCRYPTION_KEY", "OPENAI_API_KEY", "CODE_HASH_KEY", "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "OPERATOR_EMAIL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"];
+	const secretNames = [
+		"SECRET_ENCRYPTION_KEY",
+		"BOT_API_TOKEN",
+		"BOT_PROFILE_ENCRYPTION_KEY",
+		"OPENAI_API_KEY",
+		"CODE_HASH_KEY",
+		"SES_ACCESS_KEY_ID",
+		"SES_SECRET_ACCESS_KEY",
+		"OPERATOR_EMAIL",
+		"STRIPE_SECRET_KEY",
+		"STRIPE_WEBHOOK_SECRET",
+	];
 
 	it("reads the production route and vars", async () => {
-		const toml = await (await import("node:fs/promises")).readFile("wrangler.toml", "utf8");
+		const toml = await (await import("node:fs/promises")).readFile(
+			"wrangler.toml",
+			"utf8",
+		);
 		expect(customDomainOf(toml)).toBe("facilitator.uminoseisaku.com");
 		expect(deployVariablesOf(toml)).toEqual({});
 	});
 
 	it("requires deploy variables instead of stale Worker plain text", () => {
-		const finding = productionEnvironmentFindings({ secretNames, registeredNames: [], plainTextValues: deployVariables, deployVariables: {}, customDomain: null });
-		expect(finding.missing).toEqual(expect.arrayContaining(Object.keys(deployVariables).filter((name) => name !== "FACILITATOR_URL")));
+		const finding = productionEnvironmentFindings({
+			secretNames,
+			registeredNames: [],
+			plainTextValues: deployVariables,
+			deployVariables: {},
+			customDomain: null,
+		});
+		expect(finding.missing).toEqual(Object.keys(requiredDeployVariables));
 	});
 
 	it("reports all missing, conflicting, invalid, and MAIL_SENDER names", () => {
-		const finding = productionEnvironmentFindings({ secretNames: [...secretNames, "APP_BASE_URL", "MAIL_SENDER"], registeredNames: ["MAIL_SENDER"], plainTextValues: { MAIL_SENDER: "console" }, deployVariables: { ...deployVariables, PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "1099", PAID_SIGN_UP_ENABLED: "yes" }, customDomain: "facilitator.uminoseisaku.com" });
-		expect(finding.conflicting).toEqual(expect.arrayContaining(["APP_BASE_URL"]));
-		expect(finding.invalid).toEqual(expect.arrayContaining(["PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN", "PAID_SIGN_UP_ENABLED"]));
+		const finding = productionEnvironmentFindings({
+			secretNames: [...secretNames, "APP_BASE_URL", "MAIL_SENDER"],
+			registeredNames: ["MAIL_SENDER"],
+			plainTextValues: { MAIL_SENDER: "console" },
+			deployVariables: {
+				...deployVariables,
+				PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "1099",
+				PAID_SIGN_UP_ENABLED: "yes",
+			},
+			customDomain: "facilitator.uminoseisaku.com",
+		});
+		expect(finding.conflicting).toEqual(
+			expect.arrayContaining(["APP_BASE_URL"]),
+		);
+		expect(finding.invalid).toEqual(
+			expect.arrayContaining([
+				"PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN",
+				"PAID_SIGN_UP_ENABLED",
+			]),
+		);
 		expect(finding.mailSenderOverride).toEqual(["MAIL_SENDER"]);
 	});
 });
@@ -188,7 +271,28 @@ describe("readProductionEnvironment", () => {
 			fetchFunction: fetchAnswering(404, workerNotDeployedBody),
 			...productionAccount,
 		});
-		expect(production).toEqual({ secretNames: [], registeredNames: [], plainTextValues: {} });
+		expect(production).toEqual({
+			secretNames: [],
+			registeredNames: [],
+			plainTextValues: {},
+		});
+	});
+
+	it("reports required values missing when the Worker is not deployed yet", async () => {
+		const production = await readProductionEnvironment({
+			fetchFunction: fetchAnswering(404, workerNotDeployedBody),
+			...productionAccount,
+		});
+		expect(
+			productionEnvironmentFindings({ ...production, deployVariables: {} })
+				.missing,
+		).toEqual([
+			...Object.keys(requiredDeployVariables),
+			"SECRET_ENCRYPTION_KEY",
+			"BOT_API_TOKEN",
+			"BOT_PROFILE_ENCRYPTION_KEY",
+			"OPENAI_API_KEY",
+		]);
 	});
 
 	it.each([
@@ -245,15 +349,16 @@ describe("productionEnvironmentFindings with empty plain text values", () => {
 			expected: [],
 		},
 		{
-			name: "requires nothing while paid sign-up is off",
+			name: "requires deploy variables while paid sign-up is off",
 			plainTextValues: { PAID_SIGN_UP_ENABLED: "false", APP_BASE_URL: "" },
-			expected: [],
+			expected: ["APP_BASE_URL"],
 		},
 	])("$name", ({ plainTextValues, expected }) => {
+		const deployVariables = { ...requiredDeployVariables, ...plainTextValues };
 		expect(
 			productionEnvironmentFindings({
-				secretNames: ["SECRET_ENCRYPTION_KEY", "BOT_API_TOKEN", "BOT_PROFILE_ENCRYPTION_KEY", "CODE_HASH_KEY", "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "OPERATOR_EMAIL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
-				deployVariables: { ...plainTextValues },
+				secretNames: [...requiredSecrets, ...paidSecrets],
+				deployVariables,
 				registeredNames: [...everyRequiredName, "PAID_SIGN_UP_ENABLED"],
 				plainTextValues,
 			}).missing,

@@ -156,6 +156,21 @@ export function createPaidSaasHarness() {
 				body: String(init?.body ?? ""),
 			});
 			if (method === "POST" && url.pathname === "/v1/checkout/sessions") {
+				const parameters = new URLSearchParams(String(init?.body ?? ""));
+				if (
+					[...parameters.keys()].some((key) =>
+						key.startsWith("payment_method_types["),
+					)
+				)
+					return jsonResponse(
+						{
+							error: {
+								message:
+									"The `payment_method_types` parameter is no longer supported when creating a Checkout Session.",
+							},
+						},
+						400,
+					);
 				const id = `cs_${sessions.size + 1}`;
 				const checkoutUrl = `https://checkout.stripe.example.com/${id}`;
 				sessions.set(id, { status: "open", url: checkoutUrl });

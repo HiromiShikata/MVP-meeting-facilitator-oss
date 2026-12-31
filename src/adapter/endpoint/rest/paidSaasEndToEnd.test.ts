@@ -127,11 +127,27 @@ function installFakeNetwork(
 		}
 		if (url.hostname === "api.stripe.com") {
 			stripeCalls.push({ path: url.pathname, body: String(init?.body ?? "") });
-			if (url.pathname === "/v1/checkout/sessions")
+			if (url.pathname === "/v1/checkout/sessions") {
+				const parameters = new URLSearchParams(String(init?.body ?? ""));
+				if (
+					[...parameters.keys()].some((key) =>
+						key.startsWith("payment_method_types["),
+					)
+				)
+					return jsonResponse(
+						{
+							error: {
+								message:
+									"The `payment_method_types` parameter is no longer supported when creating a Checkout Session.",
+							},
+						},
+						400,
+					);
 				return jsonResponse({
 					id: "cs_e2e",
 					url: "https://checkout.stripe.test/cs_e2e",
 				});
+			}
 			return jsonResponse({ id: "sub_1" });
 		}
 		throw new Error(`unexpected network call: ${url.href}`);

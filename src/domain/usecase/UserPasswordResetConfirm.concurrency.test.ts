@@ -9,7 +9,6 @@ import {
 	InMemoryUserRepository,
 } from "./testing/inMemoryRepositories";
 
-// Each read yields control before it returns the row it read, as a database round trip does.
 class YieldingUserPasswordResetRepository extends InMemoryUserPasswordResetRepository {
 	override async findByUserId(userId: string) {
 		const reset = await super.findByUserId(userId);

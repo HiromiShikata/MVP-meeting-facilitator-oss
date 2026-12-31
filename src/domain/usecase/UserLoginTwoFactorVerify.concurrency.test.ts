@@ -43,7 +43,6 @@ const challenge: UserLoginChallenge = {
 	usedAtIso: null,
 };
 
-// Each read yields control before it returns the row it read, as a database round trip does.
 class YieldingUserLoginChallengeRepository extends InMemoryUserLoginChallengeRepository {
 	override async findByTokenHash(tokenHash: string) {
 		const value = await super.findByTokenHash(tokenHash);

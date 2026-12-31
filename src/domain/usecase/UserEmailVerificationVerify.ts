@@ -27,7 +27,6 @@ export async function UserEmailVerificationVerify(
 		MAX_FAILED_ATTEMPT_COUNT,
 	);
 	if (failedAttemptCount === null) {
-		// A simultaneous request used the code or counted the last allowed attempt after this read.
 		const latest = await deps.verifications.findLatestByEmail(input.email);
 		return latest?.id === verification.id && latest.usedAtIso !== null
 			? { ok: false as const, reason: "codeUsed" as const }

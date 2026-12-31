@@ -3,7 +3,6 @@ import type { UserEmailVerification } from "../entity/UserEmailVerification";
 import { InMemoryUserEmailVerificationRepository } from "./testDoubles";
 import { UserEmailVerificationVerify } from "./UserEmailVerificationVerify";
 
-// Each read yields control before it returns the row it read, as a database round trip does.
 class YieldingUserEmailVerificationRepository extends InMemoryUserEmailVerificationRepository {
 	override async findLatestByEmail(email: string) {
 		const verification = await super.findLatestByEmail(email);

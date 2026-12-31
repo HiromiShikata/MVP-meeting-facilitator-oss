@@ -712,7 +712,11 @@ test("shows Japanese meeting join choices", async ({ page }) => {
 				.boundingBox();
 			expect(headingBox).not.toBeNull();
 			expect(sentenceBox).not.toBeNull();
-			expect(sentenceBox?.y).toBeGreaterThan(headingBox?.bottom ?? 0);
+			const headingBounds = headingBox as NonNullable<typeof headingBox>;
+			const sentenceBounds = sentenceBox as NonNullable<typeof sentenceBox>;
+			expect(sentenceBounds.y).toBeGreaterThanOrEqual(
+				headingBounds.y + headingBounds.height,
+			);
 		}
 		await expect(
 			page.getByRole("main").locator("input, textarea, select"),

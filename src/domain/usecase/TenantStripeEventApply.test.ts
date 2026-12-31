@@ -337,6 +337,56 @@ describe("TenantStripeEventApply payments", () => {
 		);
 	});
 
+	it("does not let an invoice of another subscription decide the bound subscription's state", async () => {
+		const { contractRepository, paymentRepository, deps } = setup([
+			contractOf("paymentFailed"),
+		]);
+		paymentRepository.rows.push({
+			stripeInvoiceId: "in_a_first",
+			tenantId: "tenant-a",
+			result: "failed",
+			amountIncludingTaxYen: 1100,
+			occurredAtIso: "2026-01-02T00:00:00.000Z",
+		});
+		await TenantStripeEventApply(deps, {
+			id: "evt_other_failed",
+			createdAtIso: "2026-01-04T00:00:00.000Z",
+			type: "invoice.payment_failed",
+			productKey: STRIPE_PRODUCT_KEY,
+			tenantId: "tenant-a",
+			subscriptionId: "sub_old",
+			invoiceId: "in_other_failed",
+			amountDueYen: 1100,
+		});
+		await TenantStripeEventApply(
+			deps,
+			invoicePaid("evt_paid", "2026-01-03T00:00:00.000Z"),
+		);
+		expect((await contractRepository.findByTenantId("tenant-a"))?.status).toBe(
+			"active",
+		);
+	});
+
+	it("answers an invoice of another subscription with a retry while the contract is ended", async () => {
+		const { paymentRepository, eventRepository, deps } = setup([
+			contractOf("ended"),
+		]);
+		expect(
+			await TenantStripeEventApply(deps, {
+				id: "evt_old_failed",
+				createdAtIso: "2026-01-02T00:00:00.000Z",
+				type: "invoice.payment_failed",
+				productKey: STRIPE_PRODUCT_KEY,
+				tenantId: "tenant-a",
+				subscriptionId: "sub_new",
+				invoiceId: "in_new",
+				amountDueYen: 1100,
+			}),
+		).toEqual({ applied: false, reason: "contractNotReady" });
+		expect(paymentRepository.rows).toEqual([]);
+		expect(await eventRepository.hasProcessed("evt_old_failed")).toBe(false);
+	});
+
 	it("keeps awaitingPayment and records the failure when the first card payment is declined", async () => {
 		const { contractRepository, paymentRepository, deps } = setup([
 			contractOf("awaitingPayment"),

@@ -38,9 +38,7 @@ export default function AppShellPage({ route }: AppShellPageProps) {
 		<AuthConfigContext.Provider
 			value={
 				session === null
-					? rememberedPaidSignUpEnabled()
-						? { googleLogin: false, paidSignUpEnabled: true }
-						: null
+					? null
 					: {
 							googleLogin: false,
 							paidSignUpEnabled: session.paidSignUpEnabled,
@@ -60,8 +58,12 @@ function AppShellContent({
 	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const { session, loading } = state;
 	if (loading)
-		return paidSignUpEnabled ? (
-			<AppShellLoadingFrame productName={productName} />
+		return rememberedPaidSignUpEnabled() ? (
+			<AuthConfigContext.Provider
+				value={{ googleLogin: false, paidSignUpEnabled: true }}
+			>
+				<AppShellLoadingFrame productName={productName} />
+			</AuthConfigContext.Provider>
 		) : (
 			<p>読み込み中</p>
 		);

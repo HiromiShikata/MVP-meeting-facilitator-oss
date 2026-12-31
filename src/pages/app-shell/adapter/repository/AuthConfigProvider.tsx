@@ -3,6 +3,7 @@ import { facilitatorApiClient } from "../../../../adapter/repository/http/facili
 import {
 	AuthConfigContext,
 	paidSignUpOnAuthConfig,
+	rememberPaidSignUpEnabled,
 	type AuthConfig,
 } from "../../../../components/ui/paidSignUpFlag";
 
@@ -20,12 +21,14 @@ export function AuthConfigProvider({
 			googleLogin?: boolean;
 			paidSignUpEnabled?: boolean;
 		}>("/auth/config")
-			.then((body) =>
+			.then((body) => {
+				const paidSignUpEnabled = body.paidSignUpEnabled === true;
+				rememberPaidSignUpEnabled(paidSignUpEnabled);
 				setFetchedConfig({
 					googleLogin: body.googleLogin === true,
-					paidSignUpEnabled: body.paidSignUpEnabled === true,
-				}),
-			)
+					paidSignUpEnabled,
+				});
+			})
 			.catch(() =>
 				setFetchedConfig({ googleLogin: false, paidSignUpEnabled: false }),
 			);

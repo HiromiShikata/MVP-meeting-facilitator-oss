@@ -340,6 +340,7 @@ export async function TenantStripeEventApply(
 		await deps.payments.save({
 			stripeInvoiceId: event.invoiceId,
 			tenantId,
+			stripeSubscriptionId: event.subscriptionId,
 			result: event.type === "invoice.paid" ? "succeeded" : "failed",
 			amountIncludingTaxYen: event.amountDueYen,
 			occurredAtIso: event.createdAtIso,
@@ -374,6 +375,12 @@ export async function TenantStripeEventApply(
 		if (contract.stripeSubscriptionId === null)
 			return { applied: false, reason: "contractNotReady" };
 		if (contract.stripeSubscriptionId !== event.subscriptionId) {
+			if (
+				contract.status === "ended" &&
+				(event.type === "invoice.paid" ||
+					event.type === "invoice.payment_failed")
+			)
+				return { applied: false, reason: "contractNotReady" };
 			await savePaymentRow(contract.tenantId);
 			await markProcessed(contract.tenantId);
 			return { applied: false, reason: "otherSubscription" };
@@ -383,7 +390,10 @@ export async function TenantStripeEventApply(
 	const next = transition(
 		contract,
 		event,
-		await deps.payments.listByTenant(contract.tenantId),
+		(await deps.payments.listByTenant(contract.tenantId)).filter(
+			(payment) =>
+				payment.stripeSubscriptionId === contract.stripeSubscriptionId,
+		),
 	);
 	if (next === contract && isOutdatedSubscriptionChange(contract, event)) {
 		await markProcessed(contract.tenantId);

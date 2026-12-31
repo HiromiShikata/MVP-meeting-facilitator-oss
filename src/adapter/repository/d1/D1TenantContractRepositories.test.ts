@@ -157,6 +157,7 @@ describe("D1TenantPaymentRepository", () => {
 		const failed = {
 			stripeInvoiceId: "in_1",
 			tenantId: "tenant-a",
+			stripeSubscriptionId: "sub_a",
 			result: "failed" as const,
 			amountIncludingTaxYen: 1100,
 			occurredAtIso: "2026-01-02T00:00:00.000Z",
@@ -173,6 +174,7 @@ describe("D1TenantPaymentRepository", () => {
 			...failed,
 			stripeInvoiceId: "in_2",
 			tenantId: "tenant-b",
+			stripeSubscriptionId: "sub_b",
 		});
 		expect(await repository.listByTenant("tenant-a")).toEqual([
 			succeeded,

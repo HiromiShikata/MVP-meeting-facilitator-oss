@@ -74,6 +74,7 @@ const row = (
 ): TenantPayment => ({
 	stripeInvoiceId,
 	tenantId: "tenant-a",
+	stripeSubscriptionId: "sub_a",
 	result,
 	amountIncludingTaxYen: 1100,
 	occurredAtIso,

@@ -279,6 +279,7 @@ describe("TenantStripeEventApply payments", () => {
 			{
 				stripeInvoiceId: "in_evt_1",
 				tenantId: "tenant-a",
+				stripeSubscriptionId: "sub_a",
 				result: "succeeded",
 				amountIncludingTaxYen: 1100,
 				occurredAtIso: "2026-01-02T00:00:00.000Z",
@@ -286,6 +287,7 @@ describe("TenantStripeEventApply payments", () => {
 			{
 				stripeInvoiceId: "in_evt_2",
 				tenantId: "tenant-a",
+				stripeSubscriptionId: "sub_a",
 				result: "failed",
 				amountIncludingTaxYen: 1100,
 				occurredAtIso: "2026-01-03T00:00:00.000Z",
@@ -327,6 +329,7 @@ describe("TenantStripeEventApply payments", () => {
 			{
 				stripeInvoiceId: "in_other",
 				tenantId: "tenant-a",
+				stripeSubscriptionId: "sub_old",
 				result: "succeeded",
 				amountIncludingTaxYen: 1100,
 				occurredAtIso: "2026-01-02T00:00:00.000Z",
@@ -435,6 +438,7 @@ describe("TenantStripeEventApply idempotency and ordering", () => {
 		await paymentRepository.save({
 			stripeInvoiceId: "in_evt_later",
 			tenantId: "tenant-a",
+			stripeSubscriptionId: "sub_a",
 			result: "succeeded",
 			amountIncludingTaxYen: 1100,
 			occurredAtIso: "2026-01-08T00:00:00.000Z",

@@ -15,4 +15,6 @@ export type TenantContract = {
 	stoppedAtIso?: string | null;
 	lastSubscriptionEventAtIso?: string | null;
 	lastPeriodEventAtIso?: string | null;
+	cancelResumedAtIso?: string | null;
+	cancelLastRequestedAtIso?: string | null;
 };

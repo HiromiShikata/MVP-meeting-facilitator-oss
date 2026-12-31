@@ -421,7 +421,10 @@ describe("the cancellation request time does not depend on the delivery order", 
 	const sequences = [
 		{
 			label: "two cancel requests keep the earliest",
-			events: [cancelAt("evt_c1", day("01-10")), cancelAt("evt_c2", day("01-20"))],
+			events: [
+				cancelAt("evt_c1", day("01-10")),
+				cancelAt("evt_c2", day("01-20")),
+			],
 			expected: day("01-10"),
 		},
 		{
@@ -443,13 +446,16 @@ describe("the cancellation request time does not depend on the delivery order", 
 			expected: null,
 		},
 	];
-	it.each(sequences)("$label in every delivery order", async ({ events, expected }) => {
-		for (const order of orders(events)) {
-			const result = await applyInOrder(
-				{ contract: activeContract, rows: [] },
-				order,
-			);
-			expect(result.cancelRequestedAtIso ?? null).toBe(expected);
-		}
-	});
+	it.each(sequences)(
+		"$label in every delivery order",
+		async ({ events, expected }) => {
+			for (const order of orders(events)) {
+				const result = await applyInOrder(
+					{ contract: activeContract, rows: [] },
+					order,
+				);
+				expect(result.cancelRequestedAtIso ?? null).toBe(expected);
+			}
+		},
+	);
 });

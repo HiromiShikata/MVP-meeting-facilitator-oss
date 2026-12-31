@@ -49,7 +49,9 @@ export function productionEnvironmentFindings({
 		paidSignUpEnabled,
 		mailSenderOverride,
 		missing: missingRequiredEnvironmentNames({
-			registeredNames,
+			registeredNames: registeredNames.filter(
+				(name) => plainTextValues[name] !== "",
+			),
 			paidSignUpEnabled,
 		}),
 	};

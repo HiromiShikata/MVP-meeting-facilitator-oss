@@ -33,12 +33,12 @@ Put each secret with `npx wrangler secret put NAME`. Answering yes creates the W
 
 ## First deploy and paid sign-up
 
-1. Create the D1 database and R2 buckets.
+1. Create the D1 database `facilitator-mvp` and the R2 buckets `facilitator-recordings` and `facilitator-bot-profiles`.
 2. Register the GitHub variables and `CLOUDFLARE_API_TOKEN`.
 3. Put each Worker secret with `npx wrangler secret put NAME`.
 4. Run the Deploy workflow with target `production`.
 
-To open paid sign-up, put the paid secrets, set `PAID_SIGN_UP_ENABLED=true`, and rerun. To close it, delete that variable or set it empty and rerun. Existing contracts remain active; the code only disables new paid sign-up routes.
+To open paid sign-up, put the paid secrets, set `PAID_SIGN_UP_ENABLED=true`, and rerun. To close it, delete that variable or set it empty and rerun. Closing hides the paid sign-up, pricing, billing and other paid-only screens and APIs, while contract-based suspension, two-factor verification for users who enabled it and deletion 90 days after contract end keep running. Closing does not cancel Stripe subscriptions.
 
 ## Rollback
 

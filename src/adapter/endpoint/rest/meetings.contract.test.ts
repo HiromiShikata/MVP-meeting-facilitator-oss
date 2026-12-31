@@ -10,6 +10,7 @@ import {
 	owner,
 	root,
 } from "./testApp";
+import { createFacilitatorApp } from "./createFacilitatorApp";
 import { InMemoryMeetingRecordRepository } from "../../../domain/usecase/testing/inMemoryRepositories";
 import {
 	InMemoryTenantContractRepository,
@@ -780,5 +781,165 @@ describe("meetings and facilitators REST contract", () => {
 			});
 			expect(response.status).toBe(400);
 		}
+	});
+});
+
+describe("facilitator meeting settings contract", () => {
+	const facilitatorPath = "/api/facilitators/facilitator";
+	const fixedSettings = {
+		joinCondition: "always",
+		joinTiming: "atStart",
+		consentCriterion: "oneExternalParticipant",
+	};
+
+	it.each([
+		{ joinCondition: "scheduled" },
+		{ joinCondition: "" },
+		{ joinCondition: null },
+		{ joinTiming: "onTime" },
+		{ joinTiming: "" },
+		{ joinTiming: null },
+		{ consentCriterion: "both" },
+		{ consentCriterion: "" },
+		{ consentCriterion: null },
+		{ ...fixedSettings, consentCriterion: "both" },
+	])("rejects %j and saves nothing", async (settings) => {
+		const { app, cookie } = await signedIn();
+		const before = await json(
+			await request(app, facilitatorPath, auth(cookie)),
+		);
+		const response = await request(app, facilitatorPath, {
+			method: "PUT",
+			...auth(cookie),
+			body: JSON.stringify({ name: "変更後の名前", ...settings }),
+		});
+		expect(response.status).toBe(400);
+		expect(
+			await json(await request(app, facilitatorPath, auth(cookie))),
+		).toEqual(before);
+	});
+
+	it.each([
+		["the fixed values", fixedSettings],
+		["no meeting settings", {}],
+	])("accepts %s", async (_name, settings) => {
+		const { app, cookie } = await signedIn();
+		const response = await request(app, facilitatorPath, {
+			method: "PUT",
+			...auth(cookie),
+			body: JSON.stringify({ name: "変更後の名前", ...settings }),
+		});
+		expect(response.status).toBe(200);
+		expect(
+			await json(await request(app, facilitatorPath, auth(cookie))),
+		).toMatchObject({ name: "変更後の名前", ...fixedSettings });
+	});
+
+	it("keeps progression fields saved as empty", async () => {
+		const { app, cookie } = await signedIn();
+		const facilitation = {
+			opening: "",
+			agendaHandOff: "",
+			timeKeeping: "",
+			closing: "",
+			free: "",
+		};
+		const response = await request(app, facilitatorPath, {
+			method: "PUT",
+			...auth(cookie),
+			body: JSON.stringify({ facilitation }),
+		});
+		expect(response.status).toBe(200);
+		expect(
+			await json(await request(app, facilitatorPath, auth(cookie))),
+		).toMatchObject({ facilitation });
+	});
+});
+
+function launchableApp(meetingBotAddress: string | undefined) {
+	const meeting = {
+		id: "meeting-launch",
+		tenantId: "tenant-kakuu",
+		organizationId: "organization-root",
+		calendarEventId: "event-launch",
+		title: "打ち合わせ",
+		startsAt: "2026-12-25T20:49:50Z",
+		endsAt: "2026-12-25T20:54:50Z",
+		meetUrl: "https://meet.google.com/abc-wxyz-def",
+		status: "scheduled",
+		facilitatorId: "facilitator",
+	};
+	const tenant = {
+		id: "tenant-kakuu",
+		slug: "kakuu",
+		companyName: "架空商事株式会社",
+		mailDomain: "kakuu.example",
+		retentionDays: null,
+		status: "active",
+	};
+	return createFacilitatorApp({
+		meetings: {
+			findById: async () => ({ ...meeting }),
+			listParticipants: async () => [
+				{
+					meetingId: meeting.id,
+					name: "Guest",
+					email: "guest@example.com",
+					side: "external",
+				},
+			],
+			claimLaunch: async () => "claimed",
+		},
+		tenants: { findById: async () => tenant, list: async () => [tenant] },
+		facilitators: {
+			findById: async () => ({
+				id: "facilitator",
+				tenantId: tenant.id,
+				name: "進行役",
+				voice: "marin",
+				iconKey: null,
+				cameraImageKey: null,
+				lines: [],
+				facilitation: {
+					opening: "",
+					agendaHandOff: "",
+					timeKeeping: "",
+					closing: "",
+					free: "",
+				},
+				joinTiming: "atStart",
+				consentCriterion: "oneExternalParticipant",
+			}),
+		},
+		users: { listByTenant: async () => [] },
+		botApiToken: "test-bot-token",
+		meetingBotAccount: "kakuu-bot",
+		meetingBotAddress,
+		clock: { nowIso: () => "2026-01-05T00:00:00.000Z" },
+	} as never);
+}
+
+describe("bot launch account email", () => {
+	const launch = (app: ReturnType<typeof launchableApp>) =>
+		app.request("/api/bot/meetings/meeting-launch/launch", {
+			method: "POST",
+			headers: { authorization: "Bearer test-bot-token" },
+		});
+
+	it("returns the configured meeting bot address as accountEmail", async () => {
+		const response = await launch(launchableApp("recorder@kakuu.example"));
+		expect(response.status).toBe(200);
+		expect(await json(response)).toMatchObject({
+			account: "kakuu-bot",
+			accountEmail: "recorder@kakuu.example",
+		});
+	});
+
+	it("launches without accountEmail when no meeting bot address is configured", async () => {
+		const response = await launch(launchableApp(undefined));
+		expect(response.status).toBe(200);
+		const body = await json(response);
+		expect(body).toMatchObject({ account: "kakuu-bot" });
+		expect(body).not.toHaveProperty("accountEmail");
 	});
 });

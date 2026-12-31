@@ -46,6 +46,70 @@ describe("OpenAI adapters", () => {
 		expect(fetchImpl).toHaveBeenCalledOnce();
 	});
 
+	it("sends the meeting title and transcript lines to the authorized responses endpoint", async () => {
+		const fetchImpl = vi.fn(
+			async (_input: RequestInfo | URL, _init?: RequestInit) =>
+				new Response(
+					JSON.stringify({
+						output: [{ content: [{ type: "output_text", text: "{}" }] }],
+					}),
+					{ status: 200 },
+				),
+		);
+		await new OpenAiMinutesDraftGenerator("key", fetchImpl).generate({
+			meetingTitle: "社内の試験の会議",
+			lines: [
+				{
+					meetingId: "meeting-1",
+					sequence: 1,
+					spokenAt: "2026-01-01T00:00:00.000Z",
+					speaker: "架空太郎",
+					text: "始めます",
+				},
+				{
+					meetingId: "meeting-1",
+					sequence: 2,
+					spokenAt: "2026-01-01T00:00:01.000Z",
+					speaker: null,
+					text: "はい",
+				},
+			],
+		});
+		const [url, init] = fetchImpl.mock.calls[0];
+		expect(String(url)).toBe("https://api.openai.com/v1/responses");
+		expect(init?.headers).toEqual({
+			authorization: "Bearer key",
+			"content-type": "application/json",
+		});
+		const body = JSON.parse(String(init?.body));
+		expect(body.input).toBe(
+			"会議: 社内の試験の会議\n架空太郎: 始めます\n: はい",
+		);
+		expect(body.text.format.name).toBe("meeting_minutes");
+		expect(body.text.format.schema.required).toEqual([
+			"summary",
+			"decisions",
+			"openItems",
+			"nextActions",
+		]);
+	});
+
+	it.each([
+		{ status: 500, body: "{}", message: "OpenAI request failed: 500" },
+		{ status: 200, body: '{"output":[]}', message: "OpenAI output missing" },
+	])(
+		"rejects a minutes response with $message",
+		async ({ status, body, message }) => {
+			const fetchImpl = vi.fn(async () => new Response(body, { status }));
+			await expect(
+				new OpenAiMinutesDraftGenerator("key", fetchImpl).generate({
+					meetingTitle: "会議",
+					lines: [],
+				}),
+			).rejects.toThrow(message);
+		},
+	);
+
 	it.each([null, "bad"])(
 		"does not call OpenAI for missing or non-success configuration: %s",
 		async (apiKey) => {

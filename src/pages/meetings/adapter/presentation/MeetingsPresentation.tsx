@@ -53,6 +53,7 @@ export default function MeetingsPresentation({
 		canChangeFacilitator && row.status !== "notJoining" ? (
 			<select
 				aria-label="ファシリテーター"
+				className="ui-select"
 				value={row.facilitatorId ?? ""}
 				onChange={(event) => onFacilitatorChange(row.id, event.target.value)}
 			>
@@ -78,6 +79,7 @@ export default function MeetingsPresentation({
 				/>
 				<select
 					aria-label="すべての状態"
+					className="ui-select"
 					value={status}
 					onChange={(event) => onFilterChange("status", event.target.value)}
 				>
@@ -105,6 +107,7 @@ export default function MeetingsPresentation({
 				</select>
 				<select
 					aria-label="すべての組織"
+					className="ui-select"
 					value={organization}
 					onChange={(event) =>
 						onFilterChange("organization", event.target.value)

@@ -6,6 +6,7 @@ import type { MeetingParticipant } from "../entity/MeetingParticipant";
 import { FacilitatorLineReadingApply } from "./FacilitatorLineReadingApply";
 export function MeetingBotLaunchBuild(input: {
 	account: string;
+	accountEmail?: string;
 	meeting: Meeting;
 	facilitator: MeetingFacilitator;
 	tenant: Tenant;
@@ -24,30 +25,61 @@ export function MeetingBotLaunchBuild(input: {
 	]
 		.filter(Boolean)
 		.join("\n");
-	const internal = [
+	const internalParticipants = input.participants.filter(
+		(p) => p.side === "internal",
+	);
+	const emailLocalPartWords = (email: string) =>
+		email
+			.split("@", 1)[0]
+			.split(/[._-]/)
+			.filter((word) => word !== "");
+	const derivedInternalNames = [
+		...input.users.map((user) => user.email),
+		...internalParticipants.map((participant) => participant.email),
+	]
+		.map(emailLocalPartWords)
+		.filter((words) => words.length >= 2)
+		.map((words) => words.join(" "));
+	const existingInternalNames = [
 		"あなた",
 		f.name,
 		...input.users.map((u) => u.name),
-		...input.participants
-			.filter((p) => p.side === "internal")
-			.map((p) => p.name),
-	].filter((name) => name.trim() !== "");
-	const unique = (v: string[]) => [
-		...new Set(v.filter((name) => name.trim() !== "")),
+		...internalParticipants.map((p) => p.name),
 	];
+	const internal = [...existingInternalNames, ...derivedInternalNames];
+	const unique = (v: string[]) => [
+		...new Set(v.filter((name) => name.trim() !== "" && !name.includes("@"))),
+	];
+	const internalGuestNamesComplete = internalParticipants.every(
+		(participant) => {
+			if (participant.name.trim() !== "" && !participant.name.includes("@")) {
+				return true;
+			}
+			const matchingUser = input.users.find(
+				(user) => user.email.toLowerCase() === participant.email.toLowerCase(),
+			);
+			return Boolean(
+				matchingUser &&
+					matchingUser.name.trim() !== "" &&
+					!matchingUser.name.includes("@"),
+			);
+		},
+	);
 	const closingLine = line("closing");
 	const greetingText = [line("selfIntroduction"), line("agendaConfirmation")]
 		.filter((x): x is NonNullable<typeof x> => x !== undefined)
 		.map((x) => FacilitatorLineReadingApply(x))
+		.filter((text) => text.trim() !== "")
 		.join("");
 	return {
+		...(input.accountEmail ? { accountEmail: input.accountEmail } : {}),
 		internalSpeakerNames: unique(internal),
 		externalSpeakerNames: unique(
 			input.participants
 				.filter((p) => p.side === "external" && p.name)
 				.map((p) => p.name)
 				.filter((name) => !name.includes("@"))
-				.filter((n) => !internal.includes(n)),
+				.filter((n) => !existingInternalNames.includes(n)),
 		),
 		meetUrl: input.meeting.meetUrl,
 		account: input.account,
@@ -71,19 +103,23 @@ export function MeetingBotLaunchBuild(input: {
 			meetingStartAt: input.meeting.startsAt,
 			meetingEndAt: input.meeting.endsAt,
 			...(greetingText ? { greetingText } : {}),
-			...(closingLine
+			...(closingLine && FacilitatorLineReadingApply(closingLine).trim() !== ""
 				? { closingText: FacilitatorLineReadingApply(closingLine) }
 				: {}),
 			agenda: [],
 			timeAnnouncementMinutesBeforeEnd: [10, 5],
 			botSpeakerName: "あなた",
+			externalGuestCount: input.participants.filter(
+				(participant) => participant.side === "external",
+			).length,
+			internalGuestNamesComplete,
 			internalSpeakerNames: unique(internal),
 			externalSpeakerNames: unique(
 				input.participants
 					.filter((p) => p.side === "external" && p.name)
 					.map((p) => p.name)
 					.filter((name) => !name.includes("@"))
-					.filter((n) => !internal.includes(n)),
+					.filter((n) => !existingInternalNames.includes(n)),
 			),
 		},
 	};

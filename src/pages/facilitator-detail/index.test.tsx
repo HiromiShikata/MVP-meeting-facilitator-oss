@@ -67,27 +67,31 @@ describe("facilitator detail page", () => {
 		expect(
 			screen.queryByRole("columnheader", { name: "場面" }),
 		).not.toBeInTheDocument();
+		const readingFields = screen.getAllByRole("textbox", {
+			name: "読みの指定",
+		});
+		expect(readingFields.map((field) => field.tagName)).toEqual(
+			Array(14).fill("INPUT"),
+		);
 		expect(
 			screen
 				.getAllByRole("textbox")
-				.every((field) => field.tagName === "INPUT"),
-		).toBe(true);
+				.filter((field) => !readingFields.includes(field))
+				.map((field) => field.tagName),
+		).toEqual(Array(14).fill("TEXTAREA"));
 	});
 
-	it.each(["話す文", "基本", "進行", "入る会議"])(
-		"saves from the %s tab",
-		async (tab) => {
-			const fetchMock = await renderLines();
-			fireEvent.click(screen.getByText(tab));
-			fireEvent.click(screen.getByText("保存"));
-			await waitFor(() =>
-				expect(fetchMock).toHaveBeenCalledWith(
-					expect.stringContaining("/facilitators/fac-1"),
-					expect.objectContaining({ method: "PUT" }),
-				),
-			);
-		},
-	);
+	it.each(["話す文", "基本", "進行"])("saves from the %s tab", async (tab) => {
+		const fetchMock = await renderLines();
+		fireEvent.click(screen.getByText(tab));
+		fireEvent.click(screen.getByText("保存"));
+		await waitFor(() =>
+			expect(fetchMock).toHaveBeenCalledWith(
+				expect.stringContaining("/facilitators/fac-1"),
+				expect.objectContaining({ method: "PUT" }),
+			),
+		);
+	});
 
 	it("uploads an image and reports voice preview failure", async () => {
 		const fetchMock = vi.fn(
@@ -146,43 +150,51 @@ describe("facilitator detail page", () => {
 		).not.toBeNull();
 	});
 
-	it("renders meeting settings as labeled multi-line textareas", async () => {
-		const defaultMeetingSettings = {
-			...facilitator,
-			joinCondition: "always",
-			joinTiming: "atStart",
-			consentCriterion: "oneExternalParticipant",
-		};
-		vi.stubGlobal(
-			"fetch",
-			vi
-				.fn()
-				.mockResolvedValue(
-					new Response(JSON.stringify(defaultMeetingSettings)),
+	it.each([
+		["current", "always", "atStart", "oneExternalParticipant"],
+		["previously stored", "scheduled", "onTime", "both"],
+	])(
+		"states the meeting join behaviour as read-only sentences with %s values",
+		async (_name, joinCondition, joinTiming, consentCriterion) => {
+			vi.stubGlobal(
+				"fetch",
+				vi.fn().mockResolvedValue(
+					new Response(
+						JSON.stringify({
+							...facilitator,
+							joinCondition,
+							joinTiming,
+							consentCriterion,
+						}),
+					),
 				),
-		);
-		history.replaceState(null, "", "/kakuu/facilitators/fac-1/meetings");
-		render(
-			<FacilitatorDetailPage
-				tenantSlug="kakuu"
-				facilitatorId="fac-1"
-				tab="meetings"
-			/>,
-		);
-		await waitFor(() =>
-			expect(screen.getByText("入る会議")).toBeInTheDocument(),
-		);
-		const fields = [
-			["入る会議の条件", "このアドレスがカレンダーの招待に入っている会議"],
-			["入る時刻", "開始時刻ちょうど。主催者が入るまで待つ"],
-			["同意の基準", "社外の参加者のうち1人が許可し、誰も断らない"],
-		] as const;
-		for (const [label, value] of fields) {
-			const field = screen.getByRole("textbox", { name: label });
-			expect(field.tagName).toBe("TEXTAREA");
-			expect(field).toHaveValue(value);
-		}
-	});
+			);
+			history.replaceState(null, "", "/kakuu/facilitators/fac-1/meetings");
+			render(
+				<FacilitatorDetailPage
+					tenantSlug="kakuu"
+					facilitatorId="fac-1"
+					tab="meetings"
+				/>,
+			);
+			await waitFor(() =>
+				expect(screen.getByText("入る会議の条件")).toBeVisible(),
+			);
+			for (const text of [
+				"入る時刻",
+				"同意の基準",
+				"このアドレスがカレンダーの招待に入っている会議",
+				"開始時刻ちょうど。主催者が入るまで待つ",
+				"社外の参加者のうち1人が許可し、誰も断らない",
+			])
+				expect(screen.getByText(text)).toBeVisible();
+			expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+			expect(screen.queryAllByRole("combobox")).toHaveLength(0);
+			expect(document.querySelector("input, textarea, select")).toBeNull();
+			expect(document.querySelector("[contenteditable]")).toBeNull();
+			expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
+		},
+	);
 
 	it("keeps an empty purpose editable and sends edited line and facilitation values", async () => {
 		const emptyPurpose = { ...facilitator, purpose: "" };
@@ -250,22 +262,23 @@ describe("facilitator detail page", () => {
 		await waitFor(() => expect(screen.getByRole("audio")).toBeInTheDocument());
 	});
 
-	it("does not show unsaved facilitation defaults when the API returns empty fields", async () => {
-		const emptyFacilitation = {
-			...facilitator,
-			facilitation: {
-				opening: "",
-				agendaHandOff: "",
-				timeKeeping: "",
-				closing: "",
-				free: "",
-			},
-		};
+	it("shows empty saved progression values as empty fields", async () => {
 		vi.stubGlobal(
 			"fetch",
-			vi
-				.fn()
-				.mockResolvedValue(new Response(JSON.stringify(emptyFacilitation))),
+			vi.fn().mockResolvedValue(
+				new Response(
+					JSON.stringify({
+						...facilitator,
+						facilitation: {
+							opening: "",
+							agendaHandOff: "",
+							timeKeeping: "",
+							closing: "",
+							free: "",
+						},
+					}),
+				),
+			),
 		);
 		history.replaceState(null, "", "/kakuu/facilitators/fac-1/facilitation");
 		render(
@@ -276,45 +289,108 @@ describe("facilitator detail page", () => {
 			/>,
 		);
 		await waitFor(() => expect(screen.getByText("進行")).toBeInTheDocument());
-		expect(screen.getAllByRole("textbox").map((field) => field.value)).toEqual([
-			"名乗り、録画と文字起こしの許可を伺い、本日の目的と進め方を確認する",
-			"相手の課題を伺い終えたら「では弊社からご提案させてください」と担当者に渡す",
-			"",
-			"",
-			"",
-		]);
+		expect(
+			screen
+				.getAllByRole("textbox")
+				.map((field) => (field as HTMLTextAreaElement).value),
+		).toEqual(["", "", "", "", ""]);
 	});
 
-	it("saves edited meeting settings", async () => {
-		const fetchMock = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) =>
-			Promise.resolve(new Response(JSON.stringify(facilitator))),
-		);
+	const renderStored = async (
+		tab: "lines" | "facilitation",
+		initial: unknown,
+	) => {
+		let stored = JSON.stringify(initial);
+		const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+			if (init?.method === "PUT") stored = String(init.body);
+			return Promise.resolve(new Response(stored));
+		});
 		vi.stubGlobal("fetch", fetchMock);
-		history.replaceState(null, "", "/kakuu/facilitators/fac-1/meetings");
-		render(
+		history.replaceState(null, "", `/kakuu/facilitators/fac-1/${tab}`);
+		const view = render(
 			<FacilitatorDetailPage
 				tenantSlug="kakuu"
 				facilitatorId="fac-1"
-				tab="meetings"
+				tab={tab}
 			/>,
 		);
-		await waitFor(() =>
-			expect(screen.getByText("入る会議")).toBeInTheDocument(),
-		);
-		const fields = screen.getAllByRole("textbox");
-		fireEvent.change(fields[0], { target: { value: "変更した参加条件" } });
-		fireEvent.change(fields[1], { target: { value: "変更した参加時刻" } });
-		fireEvent.change(fields[2], { target: { value: "変更した同意条件" } });
+		await waitFor(() => expect(screen.getByText("保存")).toBeInTheDocument());
+		return { view, saved: () => JSON.parse(stored) };
+	};
+
+	it("keeps a progression field empty after saving it empty and showing it again", async () => {
+		const first = await renderStored("facilitation", facilitator);
+		for (const label of ["最初の挨拶と進め方の確認", "議題の区切りと渡し方"])
+			fireEvent.change(screen.getByLabelText(label), {
+				target: { value: "" },
+			});
+		expect(screen.getByLabelText("最初の挨拶と進め方の確認")).toHaveValue("");
+		expect(screen.getByLabelText("議題の区切りと渡し方")).toHaveValue("");
 		fireEvent.click(screen.getByRole("button", { name: "保存" }));
-		await waitFor(() => {
-			const request = fetchMock.mock.calls.find(
-				([, init]) => init?.method === "PUT",
-			);
-			expect(request?.[1]?.body).toContain("変更した参加条件");
-			expect(request?.[1]?.body).toContain("変更した参加時刻");
-			expect(request?.[1]?.body).toContain("変更した同意条件");
-		});
+		await waitFor(() =>
+			expect(first.saved().facilitation).toEqual({
+				...facilitator.facilitation,
+				opening: "",
+				agendaHandOff: "",
+			}),
+		);
+		first.view.unmount();
+		await renderStored("facilitation", first.saved());
+		expect(screen.getByLabelText("最初の挨拶と進め方の確認")).toHaveValue("");
+		expect(screen.getByLabelText("議題の区切りと渡し方")).toHaveValue("");
+		expect(screen.getByLabelText("タイムキーピング")).toHaveValue("時間");
 	});
+
+	const oneLine = (reading: { term: string; yomi: string } | null) => ({
+		...facilitator,
+		lines: [{ sceneKey: "closing", text: "締めます", reading }],
+	});
+	const readingField = () =>
+		screen.getByRole("textbox", { name: "読みの指定" }) as HTMLInputElement;
+	const typeByCharacter = (text: string) => {
+		for (const character of text) {
+			const expected = readingField().value + character;
+			fireEvent.change(readingField(), { target: { value: expected } });
+			expect(readingField().value).toBe(expected);
+		}
+	};
+
+	it("shows an empty reading as an empty field without an example value", async () => {
+		await renderStored("lines", oneLine(null));
+		expect(readingField().value).toBe("");
+		expect(screen.queryByDisplayValue("架空商事 → かくうしょうじ")).toBeNull();
+	});
+
+	it("shows a saved reading as its field value", async () => {
+		await renderStored("lines", oneLine({ term: "議事録", yomi: "ぎじろく" }));
+		expect(readingField().value).toBe("議事録 → ぎじろく");
+	});
+
+	it("stores a reading typed character by character", async () => {
+		const { saved } = await renderStored("lines", oneLine(null));
+		typeByCharacter("議事録 → ぎじろく");
+		fireEvent.click(screen.getByRole("button", { name: "保存" }));
+		await waitFor(() =>
+			expect(saved().lines[0].reading).toEqual({
+				term: "議事録",
+				yomi: "ぎじろく",
+			}),
+		);
+	});
+
+	it.each(["", "議事録", "議事録 → ", " → ぎじろく"])(
+		"stores no reading for the empty or incomplete input %j",
+		async (input) => {
+			const { saved } = await renderStored(
+				"lines",
+				oneLine({ term: "会議", yomi: "かいぎ" }),
+			);
+			fireEvent.change(readingField(), { target: { value: input } });
+			expect(readingField().value).toBe(input);
+			fireEvent.click(screen.getByRole("button", { name: "保存" }));
+			await waitFor(() => expect(saved().lines[0].reading).toBeNull());
+		},
+	);
 
 	it("shows an empty state instead of a table with no rows when the facilitator has no lines", async () => {
 		vi.stubGlobal(

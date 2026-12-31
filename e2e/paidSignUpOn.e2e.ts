@@ -58,4 +58,23 @@ test.describe("signed in", () => {
 			await expect(page.getByRole("heading").first()).toBeVisible();
 		}
 	});
+
+	test("a button inside a dialog can be clicked above the overlay", async ({
+		page,
+	}) => {
+		await page.goto("/kakuu/meetings?q=&status=&organization=");
+		await openNavigation(page);
+		await page
+			.getByRole("navigation", { name: "サイドバー" })
+			.getByRole("link", { name: "ユーザー", exact: true })
+			.click();
+		await expect(page.getByRole("heading", { name: "ユーザー" })).toBeVisible();
+		await page.getByRole("button", { name: "招待", exact: true }).click();
+		const dialog = page.getByRole("dialog");
+		await expect(dialog.getByText("ユーザーを招待")).toBeVisible();
+		await dialog
+			.getByRole("button", { name: "キャンセル", exact: true })
+			.click();
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+	});
 });

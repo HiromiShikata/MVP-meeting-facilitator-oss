@@ -186,8 +186,11 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 			currentSession?.status === "open" && currentSession.url !== null
 				? currentSession.url
 				: null;
+		const latest = await deps.contracts.findByTenantId(caller.tenant.id);
+		if (latest && !acceptsNewCheckout(latest, nowIso))
+			return errorJson(context, "contractExists", 409);
 		const nextContract = {
-			...(existing ?? emptyContract(caller.tenant.id)),
+			...(latest ?? emptyContract(caller.tenant.id)),
 			planId:
 				reusedSessionUrl !== null && current !== null
 					? current.planId
@@ -266,17 +269,21 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 			cancelAtPeriodEnd: true,
 			idempotencyKey: deps.newId(),
 		});
-		const saved = await deps.contracts.saveIfLastStripeEventIs(
-			{
-				...contract,
-				status:
-					contract.status === "paymentFailed"
-						? "paymentFailed"
-						: "cancelScheduled",
-				cancelRequestedAtIso: deps.clock.nowIso(),
-			},
-			contract.lastStripeEventAtIso,
-		);
+		const current = await deps.contracts.findByTenantId(tenantId);
+		const saved =
+			current !== null &&
+			current.status !== "ended" &&
+			(await deps.contracts.saveIfLastStripeEventIs(
+				{
+					...current,
+					status:
+						current.status === "paymentFailed"
+							? "paymentFailed"
+							: "cancelScheduled",
+					cancelRequestedAtIso: deps.clock.nowIso(),
+				},
+				contract.lastStripeEventAtIso,
+			));
 		if (!saved) {
 			const latest = await deps.contracts.findByTenantId(tenantId);
 			if (latest?.status === "ended") return context.json({ status: "ended" });
@@ -316,15 +323,19 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 			cancelAtPeriodEnd: false,
 			idempotencyKey: deps.newId(),
 		});
-		const saved = await deps.contracts.saveIfLastStripeEventIs(
-			{
-				...contract,
-				status:
-					contract.status === "paymentFailed" ? "paymentFailed" : "active",
-				cancelRequestedAtIso: null,
-			},
-			contract.lastStripeEventAtIso,
-		);
+		const current = await deps.contracts.findByTenantId(tenantId);
+		const saved =
+			current !== null &&
+			current.status !== "ended" &&
+			(await deps.contracts.saveIfLastStripeEventIs(
+				{
+					...current,
+					status:
+						current.status === "paymentFailed" ? "paymentFailed" : "active",
+					cancelRequestedAtIso: null,
+				},
+				contract.lastStripeEventAtIso,
+			));
 		if (!saved) {
 			const latest = await deps.contracts.findByTenantId(tenantId);
 			if (latest?.status === "ended") return context.json({ status: "ended" });

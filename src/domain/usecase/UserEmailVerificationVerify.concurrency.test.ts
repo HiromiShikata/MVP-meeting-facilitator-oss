@@ -56,3 +56,26 @@ describe("UserEmailVerificationVerify under simultaneous requests", () => {
 		expect(results.some((result) => result.ok)).toBe(false);
 	});
 });
+
+describe("UserEmailVerificationVerify one-time use under simultaneous requests", () => {
+	it("accepts the correct code exactly once when four identical requests arrive at once", async () => {
+		const verifications = new YieldingUserEmailVerificationRepository([
+			sentRow,
+		]);
+		const hashedCodes: string[] = [];
+		const results = await Promise.all(
+			Array.from({ length: 4 }, () =>
+				UserEmailVerificationVerify(deps(verifications, hashedCodes), {
+					email,
+					code: "123456",
+				}),
+			),
+		);
+		expect(results.filter((result) => result.ok)).toHaveLength(1);
+		expect(
+			results
+				.filter((result) => !result.ok)
+				.every((result) => result.reason === "codeUsed"),
+		).toBe(true);
+	});
+});

@@ -32,7 +32,9 @@ const challengeOf = (
 const storedAttempts = (raw: DatabaseSync): number =>
 	(
 		raw
-			.prepare("SELECT failed_attempts FROM user_login_challenges WHERE token_hash = ?")
+			.prepare(
+				"SELECT failed_attempts FROM user_login_challenges WHERE token_hash = ?",
+			)
 			.get("hash:challenge-token") as { failed_attempts: number }
 	).failed_attempts;
 
@@ -78,5 +80,32 @@ describe("D1UserLoginChallengeRepository.recordFailedAttempt", () => {
 				testCase.expectedStoredAttempts,
 			);
 		}
+	});
+});
+
+describe("D1UserLoginChallengeRepository.markUsed", () => {
+	it("marks an unused challenge once and changes no row on the second call", async () => {
+		const { raw, db } = createDatabase();
+		const repository = new D1UserLoginChallengeRepository(db);
+		await repository.save(challengeOf({}));
+		expect([
+			await repository.markUsed(
+				"hash:challenge-token",
+				"2026-01-01T00:05:00.000Z",
+			),
+			await repository.markUsed(
+				"hash:challenge-token",
+				"2026-01-01T00:06:00.000Z",
+			),
+		]).toEqual([true, false]);
+		expect(
+			(
+				raw
+					.prepare(
+						"SELECT used_at_iso FROM user_login_challenges WHERE token_hash = ?",
+					)
+					.get("hash:challenge-token") as { used_at_iso: string }
+			).used_at_iso,
+		).toBe("2026-01-01T00:05:00.000Z");
 	});
 });

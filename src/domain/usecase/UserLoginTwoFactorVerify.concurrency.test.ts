@@ -56,10 +56,7 @@ const setup = async (factor: Partial<UserTwoFactorAuthentication> = {}) => {
 	const secretKey = await importSecretKey(new Uint8Array(32).fill(7));
 	const twoFactor: UserTwoFactorAuthentication = {
 		userId: "u1",
-		encryptedSecret: await encryptSecret(
-			secretKey,
-			base32Encode(secretBytes),
-		),
+		encryptedSecret: await encryptSecret(secretKey, base32Encode(secretBytes)),
 		enabled: true,
 		lastUsedTimeStep: null,
 		backupCodeHashes: ["hash:backup-a"],
@@ -102,5 +99,32 @@ describe("UserLoginTwoFactorVerify under simultaneous requests", () => {
 		);
 		expect(hashedCodes.length).toBeLessThanOrEqual(5);
 		expect(results.some((result) => result.ok)).toBe(false);
+	});
+});
+
+describe("UserLoginTwoFactorVerify one-time use under simultaneous requests", () => {
+	it("accepts each second-factor code exactly once when identical requests arrive at once", async () => {
+		const cases = [
+			{
+				name: "totp code",
+				code: await totpCode(secretBytes, totpTimeStep(nowIso)),
+			},
+			{ name: "backup code", code: "backup-a" },
+		];
+		for (const testCase of cases) {
+			const { deps } = await setup();
+			const results = await Promise.all(
+				Array.from({ length: 4 }, () =>
+					UserLoginTwoFactorVerify(deps, {
+						challengeToken: "challenge-token",
+						code: testCase.code,
+					}),
+				),
+			);
+			expect(
+				results.filter((result) => result.ok),
+				testCase.name,
+			).toHaveLength(1);
+		}
 	});
 });

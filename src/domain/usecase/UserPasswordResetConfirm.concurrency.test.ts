@@ -75,3 +75,19 @@ describe("UserPasswordResetConfirm under simultaneous requests", () => {
 		expect(results.some((result) => result.ok)).toBe(false);
 	});
 });
+
+describe("UserPasswordResetConfirm one-time use under simultaneous requests", () => {
+	it("accepts the correct code exactly once when four identical requests arrive at once", async () => {
+		const { deps } = setup();
+		const results = await Promise.all(
+			Array.from({ length: 4 }, () =>
+				UserPasswordResetConfirm(deps, {
+					email: user.email,
+					code: "123456",
+					newPassword: "new-secret",
+				}),
+			),
+		);
+		expect(results.filter((result) => result.ok)).toHaveLength(1);
+	});
+});

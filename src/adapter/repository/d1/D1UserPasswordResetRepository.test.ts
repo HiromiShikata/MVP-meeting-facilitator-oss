@@ -29,7 +29,9 @@ const resetOf = (overrides: Partial<UserPasswordReset>): UserPasswordReset => ({
 const storedAttempts = (raw: DatabaseSync): number =>
 	(
 		raw
-			.prepare("SELECT failed_attempts FROM user_password_resets WHERE user_id = ?")
+			.prepare(
+				"SELECT failed_attempts FROM user_password_resets WHERE user_id = ?",
+			)
 			.get("u1") as { failed_attempts: number }
 	).failed_attempts;
 
@@ -67,13 +69,33 @@ describe("D1UserPasswordResetRepository.recordFailedAttempt", () => {
 			const { raw, db } = createDatabase();
 			const repository = new D1UserPasswordResetRepository(db);
 			await repository.save(resetOf(testCase.saved));
-			expect(
-				await repository.recordFailedAttempt("u1", 5),
-				testCase.name,
-			).toBe(testCase.expectedResult);
+			expect(await repository.recordFailedAttempt("u1", 5), testCase.name).toBe(
+				testCase.expectedResult,
+			);
 			expect(storedAttempts(raw), testCase.name).toBe(
 				testCase.expectedStoredAttempts,
 			);
 		}
+	});
+});
+
+describe("D1UserPasswordResetRepository.markUsed", () => {
+	it("marks an unused reset once and changes no row on the second call", async () => {
+		const { raw, db } = createDatabase();
+		const repository = new D1UserPasswordResetRepository(db);
+		await repository.save(resetOf({}));
+		expect([
+			await repository.markUsed("u1", "2026-01-01T00:05:00.000Z"),
+			await repository.markUsed("u1", "2026-01-01T00:06:00.000Z"),
+		]).toEqual([true, false]);
+		expect(
+			(
+				raw
+					.prepare(
+						"SELECT used_at_iso FROM user_password_resets WHERE user_id = ?",
+					)
+					.get("u1") as { used_at_iso: string }
+			).used_at_iso,
+		).toBe("2026-01-01T00:05:00.000Z");
 	});
 });

@@ -84,3 +84,24 @@ describe("D1UserEmailVerificationRepository.recordFailedAttempt", () => {
 		}
 	});
 });
+
+describe("D1UserEmailVerificationRepository.markUsed", () => {
+	it("marks an unused verification once and changes no row on the second call", async () => {
+		const { raw, db } = createDatabase();
+		const repository = new D1UserEmailVerificationRepository(db);
+		await repository.save(verificationOf({}));
+		expect([
+			await repository.markUsed("verification-1", "2026-01-01T00:05:00.000Z"),
+			await repository.markUsed("verification-1", "2026-01-01T00:06:00.000Z"),
+		]).toEqual([true, false]);
+		expect(
+			(
+				raw
+					.prepare(
+						"SELECT used_at_iso FROM user_email_verifications WHERE id = ?",
+					)
+					.get("verification-1") as { used_at_iso: string }
+			).used_at_iso,
+		).toBe("2026-01-01T00:05:00.000Z");
+	});
+});

@@ -1,6 +1,10 @@
 import { Hono } from "hono";
 import { UserInvite } from "../../../domain/usecase/UserInvite";
 import { UserCsvImport } from "../../../domain/usecase/UserCsvImport";
+import {
+	listDescendantOrganizationIds,
+	type OrganizationTreeNode,
+} from "../../../domain/entity/Organization";
 import { hasRootOrganizationFullReach } from "../../../domain/usecase/RootOrganizationFullReach";
 import { UserRoleGrantReplace } from "../../../domain/usecase/UserRoleGrantReplace";
 import { parseUserCsv } from "../../../domain/entity/UserCsvRow";
@@ -116,6 +120,17 @@ export function createUserRoutes(
 	};
 	const grantOrganizationIds = (grant: { viewableOrganizationIds: string[] }) =>
 		grant.viewableOrganizationIds;
+	const grantReachesUnmanagedChild = (
+		grant: { viewableOrganizationIds: string[]; includeChildren: boolean },
+		organizations: OrganizationTreeNode[],
+		managed: string[],
+	) =>
+		grant.includeChildren &&
+		grant.viewableOrganizationIds.some((id) =>
+			listDescendantOrganizationIds(organizations, id).some(
+				(childId) => !managed.includes(childId),
+			),
+		);
 	const grantsRespectScope = (
 		existing: {
 			roleId: string;
@@ -128,11 +143,14 @@ export function createUserRoutes(
 			includeChildren: boolean;
 		}[],
 		managed: string[] | null,
+		organizations: OrganizationTreeNode[],
 	) => {
 		if (managed === null) return true;
 		if (
-			next.some((grant) =>
-				grantOrganizationIds(grant).some((id) => !managed.includes(id)),
+			next.some(
+				(grant) =>
+					grantOrganizationIds(grant).some((id) => !managed.includes(id)) ||
+					grantReachesUnmanagedChild(grant, organizations, managed),
 			)
 		)
 			return false;
@@ -318,6 +336,30 @@ export function createUserRoutes(
 		if (managed !== null && organizationIds.some((id) => !managed.includes(id)))
 			return errorResponse(context, "forbidden");
 		if (
+			managed !== null &&
+			grants.some((grant) => {
+				const organizationValues = Array.isArray(
+					(grant as Record<string, unknown>).organizations,
+				)
+					? ((grant as Record<string, unknown>).organizations as Record<
+							string,
+							unknown
+						>[])
+					: [];
+				return grantReachesUnmanagedChild(
+					{
+						viewableOrganizationIds: organizationValues.map((organization) =>
+							String(organization.organizationId),
+						),
+						includeChildren: Boolean(organizationValues[0]?.includeChildren),
+					},
+					organizations,
+					managed,
+				);
+			})
+		)
+			return errorResponse(context, "forbidden");
+		if (
 			organizationIds.some(
 				(id) => !organizations.some((organization) => organization.id === id),
 			) ||
@@ -497,6 +539,7 @@ export function createUserRoutes(
 					await deps.grants.listByUser(user.id),
 					requested,
 					managed,
+					await deps.organizations.listByTenant(current.tenant.id),
 				)
 			)
 				return errorResponse(context, "forbidden");
@@ -691,6 +734,7 @@ export function createUserRoutes(
 				await deps.grants.listByUser(user.id),
 				grants,
 				managed,
+				await deps.organizations.listByTenant(current.tenant.id),
 			)
 		)
 			return errorResponse(context, "forbidden");

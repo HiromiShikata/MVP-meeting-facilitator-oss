@@ -97,34 +97,28 @@ describe("child organisation grant scope contract", () => {
 		for (const testCase of testCases) {
 			const app = scopedApp(testCase.managerIncludesChildren);
 			const { cookie } = await login(app, manager.email);
-			const response = await request(
-				app,
-				`/api/users/${shiraishi.id}/grants`,
-				{
-					method: "PUT",
-					...authenticatedBody(cookie, {
-						grants: [
-							{
-								roleId: memberRole.id,
-								organizations: [
-									{
-										organizationId: development.id,
-										includeChildren: testCase.grantIncludesChildren,
-									},
-								],
-							},
-						],
-					}),
-				},
-			);
+			const response = await request(app, `/api/users/${shiraishi.id}/grants`, {
+				method: "PUT",
+				...authenticatedBody(cookie, {
+					grants: [
+						{
+							roleId: memberRole.id,
+							organizations: [
+								{
+									organizationId: development.id,
+									includeChildren: testCase.grantIncludesChildren,
+								},
+							],
+						},
+					],
+				}),
+			});
 			expect(response.status, testCase.name).toBe(testCase.status);
 			const { cookie: ownerCookie } = await login(app, aoyama.email);
 			const detail = await json(
 				await request(app, `/api/users/${shiraishi.id}`, auth(ownerCookie)),
 			);
-			expect(detail.user.roleNames, testCase.name).toEqual(
-				testCase.roleNames,
-			);
+			expect(detail.user.roleNames, testCase.name).toEqual(testCase.roleNames);
 		}
 	});
 

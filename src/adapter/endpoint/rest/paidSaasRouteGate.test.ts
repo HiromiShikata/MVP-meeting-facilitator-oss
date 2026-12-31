@@ -26,7 +26,6 @@ const paidSaasOnlyRoutes = [
 	["POST", "/api/me/two-factor/setup"],
 	["POST", "/api/me/two-factor/enable"],
 	["POST", "/api/me/two-factor/disable"],
-	["POST", "/api/login/two-factor"],
 	["GET", "/api/tenant/identity-provider"],
 	["PUT", "/api/tenant/identity-provider"],
 	["DELETE", "/api/tenant/identity-provider"],
@@ -47,6 +46,21 @@ const paidSaasOnlyRoutes = [
 	["POST", "/api/stripe/webhook"],
 ] as const;
 
+const routesServedWithEitherFlag = [["POST", "/api/login/two-factor"]] as const;
+
+describe("two-factor verification while the flag is off", () => {
+	it("is mounted and reports a missing encryption key explicitly", async () => {
+		const app = makeApp({}, { extra: extraWithPaidSignUp(false) });
+		const response = await request(app, "/api/login/two-factor", {
+			method: "POST",
+		});
+		expect(response.status).toBe(503);
+		expect(await json(response)).toEqual({
+			error: { code: "twoFactorKeyMissing" },
+		});
+	});
+});
+
 describe("paid SaaS API routes are absent while the flag is off", () => {
 	it.each(paidSaasOnlyRoutes)(
 		"%s %s answers exactly like an unknown path",
@@ -61,11 +75,14 @@ describe("paid SaaS API routes are absent while the flag is off", () => {
 });
 
 describe("paid SaaS API routes are mounted while the flag is on", () => {
-	it.each(paidSaasOnlyRoutes)("%s %s is mounted", async (method, path) => {
-		const app = makeApp({}, { extra: extraWithPaidSignUp(true) });
-		const response = await request(app, path, { method });
-		expect(response.status).not.toBe(404);
-	});
+	it.each([...paidSaasOnlyRoutes, ...routesServedWithEitherFlag])(
+		"%s %s is mounted",
+		async (method, path) => {
+			const app = makeApp({}, { extra: extraWithPaidSignUp(true) });
+			const response = await request(app, path, { method });
+			expect(response.status).not.toBe(404);
+		},
+	);
 });
 
 describe("auth config keeps the base response while the flag is off", () => {

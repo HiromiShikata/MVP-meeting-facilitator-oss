@@ -88,7 +88,7 @@ describe("API and scheduled jobs with only the base bindings", () => {
 		expect(response.status).toBe(200);
 	});
 
-	it("finishes the daily job and rethrows only the base calendar error from the minute job when the paid and mail bindings are absent", async () => {
+	it("finishes the daily job and skips calendar invitation sync from the minute job when the paid and mail bindings are absent", async () => {
 		const environment = environmentOf(harness);
 		for (const key of paidOnlyBindings) delete environment[key];
 		switchPaidSignUpOff(harness);
@@ -104,7 +104,7 @@ describe("API and scheduled jobs with only the base bindings", () => {
 				{ cron: "* * * * *", scheduledTime },
 				harness.env,
 			),
-		).rejects.toThrow("GOOGLE_CALENDAR_CLIENT_ID");
+		).resolves.toBeUndefined();
 	});
 });
 

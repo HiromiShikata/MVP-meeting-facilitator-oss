@@ -175,7 +175,7 @@ const situations = [
 			contracts: [contractStop(status)],
 			paid: true,
 			startedAtIso: startedBeforeStop,
-			accepted: ["recording", "result"],
+			accepted: ["recording", "meetingStatus", "result"],
 		},
 		{
 			situation: `${status}, meeting started after the stop`,

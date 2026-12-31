@@ -199,7 +199,7 @@ const botRoutes: BotRoute[] = [
 	},
 	{
 		label: "PUT /api/bot/meetings/:id/status",
-		kind: "active",
+		kind: "delivery",
 		path: "/api/bot/meetings/meeting-running/status",
 		init: json({ status: "transcribing" }),
 		openStatus: 200,

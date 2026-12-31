@@ -45,13 +45,13 @@ const starts = [before, stoppedAtIso, after, null];
 
 const acceptedWhen = (
 	stop: Stop,
-	write: (typeof writes)[number],
+	_write: (typeof writes)[number],
 	startedAtIso: string | null,
 ) => {
 	if (stop === "noContract" || stop === "active" || stop === "cancelScheduled")
 		return true;
 	if (stop === "paymentFailed" || stop === "ended")
-		return write !== "meetingStatus" && startedAtIso === before;
+		return startedAtIso === before;
 	return false;
 };
 

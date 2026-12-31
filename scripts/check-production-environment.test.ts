@@ -51,6 +51,7 @@ describe("paidSignUpEnabledInProduction", () => {
 		{ value: "1", expected: true },
 		{ value: "false", expected: false },
 		{ value: "0", expected: false },
+		{ value: "invited", expected: true },
 		{ value: "", expected: false },
 	])(
 		"reads the plain-text switch value $value as $expected",
@@ -69,7 +70,7 @@ describe("paidSignUpEnabledInProduction", () => {
 		expect(() =>
 			paidSignUpEnabledInProduction({ PAID_SIGN_UP_ENABLED: "yes" }),
 		).toThrow(
-			'PAID_SIGN_UP_ENABLED must be "true", "1", "false", "0" or empty',
+			'PAID_SIGN_UP_ENABLED must be "true", "1", "false", "0", "invited" or empty',
 		);
 	});
 });
@@ -109,6 +110,15 @@ describe("productionEnvironmentFindings", () => {
 				PAID_SIGN_UP_ENABLED: "true",
 			},
 			expectedMissing: [],
+		},
+		{
+			name: "requires the invited email secret only for invited sign-up",
+			secretNames: [...requiredSecrets, ...paidSecrets],
+			deployVariables: {
+				...requiredDeployVariables,
+				PAID_SIGN_UP_ENABLED: "invited",
+			},
+			expectedMissing: ["PAID_SIGN_UP_INVITED_EMAILS"],
 		},
 	])("$name", ({ secretNames, deployVariables, expectedMissing }) => {
 		expect(

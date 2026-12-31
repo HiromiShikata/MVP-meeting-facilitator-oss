@@ -41,6 +41,12 @@ describe("missingRequiredEnvironmentNames", () => {
 			expected: allPaid,
 		},
 		{
+			name: "requires the invited email secret for invited sign-up",
+			registeredNames: allAlways,
+			paidSignUpEnabled: "invited" as never,
+			expected: [...allPaid, "PAID_SIGN_UP_INVITED_EMAILS"],
+		},
+		{
 			name: "reports a missing paid name only when paid sign-up is on",
 			registeredNames: [...allAlways, ...allPaid.slice(1)],
 			paidSignUpEnabled: true,

@@ -109,6 +109,7 @@ describe("PAID_SIGN_UP_ENABLED switches paid sign-up on only for true or 1", () 
 	it.each([
 		{ label: "true", value: "true" },
 		{ label: "1", value: "1" },
+		{ label: "invited", value: "invited" },
 	])("reads the plan when the flag is $label", ({ value }) => {
 		expect(
 			readPaidSignUpConfig({

@@ -471,6 +471,52 @@ describe("the cancellation request time does not depend on the delivery order", 
 	);
 });
 
+describe("a late cancel request does not change the kept request time after a deletion", () => {
+	const earlier = day("01-05");
+	const starts = [
+		{ label: "active", contract: activeContract, expected: day("01-10") },
+		{
+			label: "paymentFailed",
+			contract: { ...activeContract, status: "paymentFailed" as const },
+			expected: day("01-10"),
+		},
+		{
+			label: "cancelScheduled",
+			contract: {
+				...activeContract,
+				status: "cancelScheduled" as const,
+				cancelRequestedAtIso: earlier,
+				cancelRequestTimesIso: [earlier],
+			},
+			expected: earlier,
+		},
+		{
+			label: "cancelScheduled stored with a request time but no request list",
+			contract: {
+				...activeContract,
+				status: "cancelScheduled" as const,
+				cancelRequestedAtIso: earlier,
+			},
+			expected: earlier,
+		},
+	];
+	it.each(starts)(
+		"keeps the earliest request from $label in every delivery order",
+		async ({ contract, expected }) => {
+			const events = [
+				cancelAt("evt_c1", day("01-10")),
+				cancelAt("evt_c2", day("01-20")),
+				deleted(day("01-25")),
+			];
+			for (const order of orders(events)) {
+				const result = await applyInOrder({ contract, rows: [] }, order);
+				expect(result.status).toBe("ended");
+				expect(result.cancelRequestedAtIso).toBe(expected);
+			}
+		},
+	);
+});
+
 describe("an invoice that arrives before its reopening checkout", () => {
 	const endedContract: TenantContract = {
 		...activeContract,

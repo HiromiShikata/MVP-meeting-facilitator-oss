@@ -58,7 +58,13 @@ const unmanagedUser = {
 	name: "管理外ユーザー",
 };
 
-function scopedApp(users = [aoyama, manager, shiraishi], extraGrants = []) {
+function scopedApp(
+	users = [aoyama, manager, shiraishi],
+	extraGrants = [],
+	managerOrganizations = [
+		{ organizationId: development.id, includeChildren: true },
+	],
+) {
 	return makeApp({
 		users,
 		roles: [owner, managerRole, memberRole],
@@ -72,9 +78,7 @@ function scopedApp(users = [aoyama, manager, shiraishi], extraGrants = []) {
 			{
 				userId: manager.id,
 				roleId: managerRole.id,
-				organizations: [
-					{ organizationId: development.id, includeChildren: true },
-				],
+				organizations: managerOrganizations,
 			},
 			...extraGrants,
 		],
@@ -240,6 +244,7 @@ describe("user route organization scope contract", () => {
 					organizations: [{ organizationId: child.id, includeChildren: false }],
 				},
 			],
+			[],
 		);
 		const { cookie } = await login(app, manager.email);
 		const list = await json(await request(app, "/api/users", auth(cookie)));

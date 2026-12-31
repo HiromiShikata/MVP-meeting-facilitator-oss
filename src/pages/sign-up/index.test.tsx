@@ -5,7 +5,13 @@ vi.mock("../../components/ui/paidSignUpFlag", async (importOriginal) => ({
 	>()),
 	usePaidSignUpEnabled: () => paidSignUpFlag.enabled,
 }));
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { useLayoutEffect, useState } from "react";
 import {
 	type MockInstance,
@@ -17,6 +23,7 @@ import {
 	vi,
 } from "vitest";
 import { SignUpPage } from "./index";
+import { formatSignUpVersion } from "./adapter/presentation/signUpText";
 import type { SignUpStep } from "./domain/SignUp";
 
 type Call = { method: string; path: string; body: unknown };
@@ -885,5 +892,66 @@ describe("SignUpPage titles", () => {
 		});
 		await screen.findByText(/41,800円/);
 		expect(document.title).toBe("申込みの最終確認");
+	});
+});
+
+describe("SignUpPage consent gate", () => {
+	it("keeps the consent checkbox disabled until the document links are shown (C1)", async () => {
+		let resolveTerms: (response: Response) => void = () => undefined;
+		handlers.set(
+			"GET /terms/current",
+			() =>
+				new Promise<Response>((resolve) => {
+					resolveTerms = resolve;
+				}),
+		);
+		render(<SignUpHost />);
+		await reachVerification();
+		enterCode(CODE);
+		await waitFor(() => {
+			expect(window.location.pathname).toBe("/signup/confirm");
+		});
+		await screen.findByText(/41,800円/);
+		const consent = screen.getByRole("checkbox", { name: CONSENT });
+		expect(consent).toBeDisabled();
+		expect(screen.queryByRole("link", { name: "利用規約" })).toBeNull();
+		tickConsent();
+		expect(consent).not.toBeChecked();
+
+		await act(async () => {
+			resolveTerms(termsResponse());
+		});
+		const terms = await screen.findByRole("link", { name: "利用規約" });
+		expect(terms.closest("p")?.textContent ?? "").toContain(
+			formatSignUpVersion("2026-04-01T00:00:00.000Z"),
+		);
+		expect(consent).toBeEnabled();
+		tickConsent();
+		expect(consent).toBeChecked();
+	});
+
+	it("keeps the consent checkbox unticked and disabled when the documents fail to load (C2)", async () => {
+		handlers.set("GET /terms/current", () =>
+			respond(500, { error: { code: "unavailable" } }),
+		);
+		render(<SignUpHost />);
+		await reachVerification();
+		enterCode(CODE);
+		await waitFor(() => {
+			expect(window.location.pathname).toBe("/signup/confirm");
+		});
+		expect(await screen.findByRole("alert")).toHaveTextContent(LOAD_ERROR);
+		const consent = screen.getByRole("checkbox", { name: CONSENT });
+		expect(consent).toBeDisabled();
+		tickConsent();
+		expect(consent).not.toBeChecked();
+	});
+
+	it("lets the consent checkbox be ticked once the documents are loaded at first render (C3)", async () => {
+		render(<SignUpHost />);
+		await reachConfirmation();
+		const consent = screen.getByRole("checkbox", { name: CONSENT });
+		expect(consent).toBeEnabled();
+		expect(consent).toBeChecked();
 	});
 });

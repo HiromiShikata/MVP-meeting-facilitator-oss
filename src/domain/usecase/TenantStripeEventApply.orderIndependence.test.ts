@@ -437,6 +437,17 @@ describe("the cancellation request time does not depend on the delivery order", 
 			expected: day("01-20"),
 		},
 		{
+			label:
+				"cancel, resume, cancel, cancel keeps the earliest request after the resume",
+			events: [
+				cancelAt("evt_c1", day("01-10")),
+				resumeAt("evt_r", day("01-15")),
+				cancelAt("evt_c3", day("01-20")),
+				cancelAt("evt_c4", day("01-25")),
+			],
+			expected: day("01-20"),
+		},
+		{
 			label: "cancel, resume, then an older cancel is ignored",
 			events: [
 				cancelAt("evt_c1", day("01-10")),

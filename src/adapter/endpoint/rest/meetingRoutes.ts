@@ -386,6 +386,13 @@ export function createMeetingRoutes(
 		if (!f || f.tenantId !== x.tenant.id)
 			return errorResponse(c, "notFound", 404);
 		const b = await readJson(c);
+		if (
+			("joinCondition" in b && b.joinCondition !== "always") ||
+			("joinTiming" in b && b.joinTiming !== "atStart") ||
+			("consentCriterion" in b &&
+				b.consentCriterion !== "oneExternalParticipant")
+		)
+			return errorResponse(c, "invalidReference", 400);
 		if (typeof b.name === "string") f.name = b.name.trim();
 		if (typeof b.inviteEmail === "string") f.inviteEmail = b.inviteEmail.trim();
 		if (!f.name || !f.inviteEmail)

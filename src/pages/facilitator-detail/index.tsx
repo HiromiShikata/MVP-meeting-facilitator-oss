@@ -22,17 +22,10 @@ export default function FacilitatorDetailPage({
 		).then(setFacilitator);
 	}, [facilitatorId]);
 	if (!facilitator) return <p>読み込み中</p>;
-	const save = (
-		value: MeetingFacilitator,
-		settings?: {
-			joinCondition: string;
-			joinTiming: string;
-			consentCriterion: string;
-		},
-	) =>
+	const save = (value: MeetingFacilitator) =>
 		void facilitatorApiClient(`/facilitators/${facilitatorId}`, {
 			method: "PUT",
-			body: JSON.stringify(settings ? { ...value, ...settings } : value),
+			body: JSON.stringify(value),
 		});
 	const preview = async (sceneKey: string, offerSdp: string | undefined) => {
 		const response = await facilitatorApiClient<{ answerSdp?: string }>(

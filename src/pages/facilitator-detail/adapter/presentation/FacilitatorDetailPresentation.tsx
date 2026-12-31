@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MeetingFacilitator } from "../../../../domain/entity/MeetingFacilitator";
 import { Alert } from "../../../../components/ui";
 const labels: Record<string, string> = {
@@ -50,14 +50,7 @@ export default function FacilitatorDetailPresentation({
 	facilitator: MeetingFacilitator;
 	facilitatorId: string;
 	tab: "basic" | "lines" | "facilitation" | "meetings";
-	onSave: (
-		facilitator: MeetingFacilitator,
-		meetingSettings?: {
-			joinCondition: string;
-			joinTiming: string;
-			consentCriterion: string;
-		},
-	) => void;
+	onSave: (facilitator: MeetingFacilitator) => void;
 	onPreview: (
 		sceneKey: string,
 		offerSdp: string | undefined,
@@ -74,41 +67,36 @@ export default function FacilitatorDetailPresentation({
 	const [imagePreviewUrls, setImagePreviewUrls] = useState<
 		Partial<Record<"icon" | "camera", string>>
 	>({});
-	const [meetingSettings, setMeetingSettings] = useState({
-		joinCondition: initialFacilitator.joinCondition,
-		joinTiming: initialFacilitator.joinTiming,
-		consentCriterion: initialFacilitator.consentCriterion,
-	});
-	const [meetingSettingDisplay, setMeetingSettingDisplay] = useState<{
-		joinCondition: string;
-		joinTiming: string;
-		consentCriterion: string;
-	}>({
-		joinCondition:
-			meetingSettingLabels.joinCondition[
-				initialFacilitator.joinCondition as "always"
-			] ?? initialFacilitator.joinCondition,
-		joinTiming:
-			meetingSettingLabels.joinTiming[
-				initialFacilitator.joinTiming as "atStart"
-			] ?? initialFacilitator.joinTiming,
-		consentCriterion:
-			meetingSettingLabels.consentCriterion[
-				initialFacilitator.consentCriterion as "oneExternalParticipant"
-			] ?? initialFacilitator.consentCriterion,
-	});
-	const save = () => onSave(facilitator);
-	const setReading = (sceneKey: string, value: string) => {
-		const [term, yomi] = value.split("→").map((part) => part.trim());
-		setFacilitator({
+	const [readingDrafts, setReadingDrafts] = useState(() =>
+		Object.fromEntries(
+			initialFacilitator.lines.map((line) => [
+				line.sceneKey,
+				line.reading ? `${line.reading.term} → ${line.reading.yomi}` : "",
+			]),
+		),
+	);
+	const lineTextRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+	useEffect(() => {
+		for (const textarea of Object.values(lineTextRefs.current)) {
+			if (textarea) {
+				textarea.style.height = "auto";
+				textarea.style.height = `${textarea.scrollHeight + 2}px`;
+			}
+		}
+	}, [facilitator.lines]);
+	const save = () =>
+		onSave({
 			...facilitator,
-			lines: facilitator.lines.map((line) =>
-				line.sceneKey === sceneKey
-					? { ...line, reading: term && yomi ? { term, yomi } : null }
-					: line,
-			),
+			lines: facilitator.lines.map((line) => {
+				const [term, yomi] = (readingDrafts[line.sceneKey] ?? "")
+					.split("→")
+					.map((part) => part.trim());
+				return {
+					...line,
+					reading: term && yomi ? { term, yomi } : null,
+				};
+			}),
 		});
-	};
 	const preview = async (sceneKey: string) => {
 		try {
 			const pc = new RTCPeerConnection();
@@ -155,7 +143,7 @@ export default function FacilitatorDetailPresentation({
 		["meetings", "入る会議"],
 	] as const;
 	return (
-		<main>
+		<main className="facilitator-detail-page">
 			<h1>{facilitator.name}</h1>
 			<nav className="detail-tabs">
 				{tabs.map(([key, label]) => (
@@ -266,7 +254,11 @@ export default function FacilitatorDetailPresentation({
 								<tr key={line.sceneKey}>
 									<td>{labels[line.sceneKey] ?? line.sceneKey}</td>
 									<td>
-										<input
+										<textarea
+											ref={(textarea) => {
+												lineTextRefs.current[line.sceneKey] = textarea;
+											}}
+											rows={3}
 											value={line.text}
 											onChange={(event) =>
 												setFacilitator({
@@ -283,13 +275,13 @@ export default function FacilitatorDetailPresentation({
 									<td>
 										<input
 											aria-label="読みの指定"
-											value={
-												line.reading
-													? `${line.reading.term} → ${line.reading.yomi}`
-													: "架空商事 → かくうしょうじ"
-											}
+											value={readingDrafts[line.sceneKey] ?? ""}
+											placeholder="例: 架空商事 → かくうしょうじ"
 											onChange={(event) =>
-												setReading(line.sceneKey, event.target.value)
+												setReadingDrafts({
+													...readingDrafts,
+													[line.sceneKey]: event.target.value,
+												})
 											}
 										/>
 									</td>
@@ -348,20 +340,11 @@ export default function FacilitatorDetailPresentation({
 						<label key={key}>
 							{value}
 							<textarea
+								className="ui-input progression-input"
 								value={
 									facilitator.facilitation?.[
 										key as keyof typeof facilitator.facilitation
-									] ||
-									{
-										opening:
-											"名乗り、録画と文字起こしの許可を伺い、本日の目的と進め方を確認する",
-										agendaHandOff:
-											"相手の課題を伺い終えたら「では弊社からご提案させてください」と担当者に渡す",
-										timeKeeping: "",
-										closing: "",
-										free: "",
-									}[key] ||
-									""
+									] ?? ""
 								}
 								onChange={(event) =>
 									setFacilitator({
@@ -382,66 +365,20 @@ export default function FacilitatorDetailPresentation({
 			)}
 			{active === "meetings" && (
 				<section className="facilitator-detail-form">
-					<label>
-						入る会議の条件
-						<textarea
-							aria-label="入る会議の条件"
-							className="progression-input"
-							value={meetingSettingDisplay.joinCondition}
-							onChange={(event) => {
-								setMeetingSettingDisplay({
-									...meetingSettingDisplay,
-									joinCondition: event.target.value,
-								});
-								setMeetingSettings({
-									...meetingSettings,
-									joinCondition: event.target.value,
-								});
-							}}
-						/>
-					</label>
-					<label>
-						入る時刻
-						<textarea
-							aria-label="入る時刻"
-							className="progression-input"
-							value={meetingSettingDisplay.joinTiming}
-							onChange={(event) => {
-								setMeetingSettingDisplay({
-									...meetingSettingDisplay,
-									joinTiming: event.target.value,
-								});
-								setMeetingSettings({
-									...meetingSettings,
-									joinTiming: event.target.value,
-								});
-							}}
-						/>
-					</label>
-					<label>
-						同意の基準
-						<textarea
-							aria-label="同意の基準"
-							className="progression-input"
-							value={meetingSettingDisplay.consentCriterion}
-							onChange={(event) => {
-								setMeetingSettingDisplay({
-									...meetingSettingDisplay,
-									consentCriterion: event.target.value,
-								});
-								setMeetingSettings({
-									...meetingSettings,
-									consentCriterion: event.target.value,
-								});
-							}}
-						/>
-					</label>
-					<button
-						type="button"
-						onClick={() => onSave(facilitator, meetingSettings)}
-					>
-						保存
-					</button>
+					<div>
+						<strong>入る会議の条件</strong>
+						<span>{meetingSettingLabels.joinCondition.always}</span>
+					</div>
+					<div>
+						<strong>入る時刻</strong>
+						<span>{meetingSettingLabels.joinTiming.atStart}</span>
+					</div>
+					<div>
+						<strong>同意の基準</strong>
+						<span>
+							{meetingSettingLabels.consentCriterion.oneExternalParticipant}
+						</span>
+					</div>
 				</section>
 			)}
 		</main>

@@ -1,10 +1,4 @@
-import {
-	Alert,
-	Button,
-	Input,
-	Label,
-	SectionCard,
-} from "../../../../components/ui";
+import { Alert, Button, Input, Label } from "../../../../components/ui";
 import "../../../../components/ui/form-stack.css";
 
 export type LoginFormProps = {
@@ -32,103 +26,24 @@ export default function LoginForm({
 	paidSignUpEnabled = false,
 	paidLayout,
 }: LoginFormProps) {
-	if (!(paidLayout ?? paidSignUpEnabled))
-		return (
-			<BaseLoginForm
-				onSubmit={onSubmit}
-				errorMessage={errorMessage}
-				googleLogin={googleLogin}
-			/>
-		);
+	// The form element is always the direct child of the page's main element and
+	// its inputs keep their positions in both layouts, so a config switch does not
+	// remount the inputs. Paid-only parts are placeholders (false) in the flag-OFF output.
+	const paid = paidLayout ?? paidSignUpEnabled;
 	const ssoPath =
-		ssoTenantSlug === null || !paidSignUpEnabled
-			? null
-			: `/api/sso/${encodeURIComponent(ssoTenantSlug)}/start`;
-	return (
-		<SectionCard title="ログイン">
-			<form
-				className="form-stack"
-				aria-label="ログイン"
-				onSubmit={(e) => {
-					e.preventDefault();
-					onSubmit(readCredentials(e.currentTarget));
-				}}
-			>
-				<Label htmlFor="email">メール</Label>
-				<Input
-					id="email"
-					name="email"
-					type="email"
-					autoComplete="email"
-					placeholder="メール"
-					required
-				/>
-				<Label htmlFor="password">パスワード</Label>
-				<Input
-					id="password"
-					name="password"
-					type="password"
-					autoComplete="current-password"
-					placeholder="パスワード"
-					required
-				/>
-				{paidSignUpEnabled && (
-					<a href="/password-reset">パスワードを忘れた場合</a>
-				)}
-				{paidSignUpEnabled && <a href="/signup">新規登録</a>}
-				{errorMessage && <Alert>{errorMessage}</Alert>}
-				<Button type="submit">ログイン</Button>
-				{(googleLogin || ssoPath !== null) && (
-					<div className="form-separator">または</div>
-				)}
-				{googleLogin && (
-					<Button
-						type="button"
-						variant="secondary"
-						data-oauth-path="/api/auth/google"
-						onClick={() => {
-							location.href = "/api/auth/google";
-						}}
-					>
-						Google でログイン
-					</Button>
-				)}
-				{ssoPath !== null && (
-					<Button
-						type="button"
-						variant="secondary"
-						data-sso-path={ssoPath}
-						onClick={() => {
-							location.href = ssoPath;
-						}}
-					>
-						会社の SSO でログイン
-					</Button>
-				)}
-			</form>
-		</SectionCard>
-	);
-}
-
-function BaseLoginForm({
-	onSubmit,
-	errorMessage,
-	googleLogin,
-}: {
-	onSubmit: (v: { email: string; password: string }) => void;
-	errorMessage: string | null;
-	googleLogin: boolean;
-}) {
+		paid && ssoTenantSlug !== null
+			? `/api/sso/${encodeURIComponent(ssoTenantSlug)}/start`
+			: null;
 	return (
 		<form
-			className="login-form"
+			className={paid ? "form-stack ui-card" : "login-form"}
 			aria-label="ログイン"
 			onSubmit={(e) => {
 				e.preventDefault();
 				onSubmit(readCredentials(e.currentTarget));
 			}}
 		>
-			<h1>ログイン</h1>
+			{paid ? <h2 className="ui-card-title">ログイン</h2> : <h1>ログイン</h1>}
 			<Label htmlFor="email">メール</Label>
 			<Input
 				id="email"
@@ -147,21 +62,55 @@ function BaseLoginForm({
 				placeholder="パスワード"
 				required
 			/>
+			{paid && <a href="/password-reset">パスワードを忘れた場合</a>}
+			{paid && <a href="/signup">新規登録</a>}
 			{errorMessage && <Alert>{errorMessage}</Alert>}
 			<Button type="submit">ログイン</Button>
-			{googleLogin && (
+			{paid ? (
 				<>
-					<div className="login-separator">または</div>
-					<Button
-						type="button"
-						data-oauth-path="/api/auth/google"
-						onClick={() => {
-							location.href = "/api/auth/google";
-						}}
-					>
-						Google でログイン
-					</Button>
+					{(googleLogin || ssoPath !== null) && (
+						<div className="form-separator">または</div>
+					)}
+					{googleLogin && (
+						<Button
+							type="button"
+							variant="secondary"
+							data-oauth-path="/api/auth/google"
+							onClick={() => {
+								location.href = "/api/auth/google";
+							}}
+						>
+							Google でログイン
+						</Button>
+					)}
+					{ssoPath !== null && (
+						<Button
+							type="button"
+							variant="secondary"
+							data-sso-path={ssoPath}
+							onClick={() => {
+								location.href = ssoPath;
+							}}
+						>
+							会社の SSO でログイン
+						</Button>
+					)}
 				</>
+			) : (
+				googleLogin && (
+					<>
+						<div className="login-separator">または</div>
+						<Button
+							type="button"
+							data-oauth-path="/api/auth/google"
+							onClick={() => {
+								location.href = "/api/auth/google";
+							}}
+						>
+							Google でログイン
+						</Button>
+					</>
+				)
 			)}
 		</form>
 	);

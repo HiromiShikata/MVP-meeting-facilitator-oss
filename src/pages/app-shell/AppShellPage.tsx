@@ -47,19 +47,20 @@ export default function AppShellPage({ route }: AppShellPageProps) {
 		) : (
 			<RouteContent route={visibleRoute} tenantSlug={session.tenantSlug} />
 		);
-	const content =
-		!paidSignUpEnabled || isStopExemptRoute(visibleRoute) ? (
-			routeContent
-		) : (
-			<TenantAccessStoppedPage
-				tenantName={session.tenantName}
-				tenantSlug={session.tenantSlug}
-				permissions={session.permissions}
-				stop={session.tenantAccessStop}
-			>
-				{routeContent}
-			</TenantAccessStoppedPage>
-		);
+	const content = (
+		<TenantAccessStoppedPage
+			tenantName={session.tenantName}
+			tenantSlug={session.tenantSlug}
+			permissions={session.permissions}
+			stop={
+				paidSignUpEnabled && !isStopExemptRoute(visibleRoute)
+					? session.tenantAccessStop
+					: null
+			}
+		>
+			{routeContent}
+		</TenantAccessStoppedPage>
+	);
 	return (
 		<AppShellLayout
 			productName={productName}

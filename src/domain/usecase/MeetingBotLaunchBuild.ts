@@ -16,15 +16,44 @@ const derivedNameFromEmail = (email: string) => {
 	return words.length >= 2 ? words.join(" ") : "";
 };
 
-const normalizedNameForms = (name: string) => {
+const normalizedNameParts = (name: string) => {
 	const normalized = name.normalize("NFKC").toLocaleLowerCase();
-	const words = normalized.split(/\s+/).filter(Boolean);
-	return new Set([normalized.replace(/\s/g, ""), [...words].sort().join("")]);
+	return {
+		compact: normalized.replace(/\s/g, ""),
+		words: normalized.split(/\s+/).filter(Boolean),
+	};
+};
+
+const hasPermutationConcatenation = (words: string[], target: string) => {
+	if (words.length > 8) return false;
+	const visit = (remainingWords: string[], concatenated: string): boolean => {
+		if (concatenated.length > target.length) return false;
+		if (remainingWords.length === 0) return concatenated === target;
+		for (let index = 0; index < remainingWords.length; index += 1) {
+			if (
+				visit(
+					[
+						...remainingWords.slice(0, index),
+						...remainingWords.slice(index + 1),
+					],
+					concatenated + remainingWords[index],
+				)
+			) {
+				return true;
+			}
+		}
+		return false;
+	};
+	return visit(words, "");
 };
 
 const namesMatch = (left: string, right: string) => {
-	const rightForms = normalizedNameForms(right);
-	return [...normalizedNameForms(left)].some((form) => rightForms.has(form));
+	const leftParts = normalizedNameParts(left);
+	const rightParts = normalizedNameParts(right);
+	return (
+		hasPermutationConcatenation(leftParts.words, rightParts.compact) ||
+		hasPermutationConcatenation(rightParts.words, leftParts.compact)
+	);
 };
 
 const titleHonorificNames = (title: string) => {

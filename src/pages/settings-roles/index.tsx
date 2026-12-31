@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogTitle } from "../../components/ui";
 import RoleListTable from "./adapter/presentation/RoleListTable";
 import RoleCreateForm from "./adapter/presentation/RoleCreateForm";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
-import { PERMISSION_KEYS } from "../../domain/entity/Permission";
+import { rolePermissionOptions } from "../settings-role-detail/domain/rolePermissionOptions";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { usePaidSignUpEnabled } from "../../components/ui/paidSignUpFlag";
 type Role = {
@@ -48,7 +48,7 @@ export default function SettingsRolesPage({
 					name: r.name,
 					permissionCount:
 						r.fixed === "superAdmin" || r.name === "SuperAdmin"
-							? PERMISSION_KEYS.length
+							? rolePermissionOptions(paidSignUpEnabled).length
 							: r.permissions.length,
 					memberCount: r.memberCount,
 				}))}

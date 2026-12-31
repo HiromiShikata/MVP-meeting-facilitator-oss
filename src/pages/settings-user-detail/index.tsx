@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Card, Select, Label } from "../../components/ui";
+import { Alert, Card, Select, Label } from "../../components/ui";
 import UserDetailProfile from "./adapter/presentation/UserDetailProfile";
 import UserDetailGrantsTable from "./adapter/presentation/UserDetailGrantsTable";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
@@ -42,6 +42,7 @@ export default function SettingsUserDetailPage({
 	const [draftIncludeChildren, setDraftIncludeChildren] = useState(false);
 	const [error, setError] = useState("");
 	const [denied, setDenied] = useState(false);
+	const [loadFailed, setLoadFailed] = useState(false);
 
 	const load = () =>
 		Promise.all([
@@ -81,10 +82,16 @@ export default function SettingsUserDetailPage({
 				setRoles(assignable);
 				setDraftRoleId((current) => current || assignable[0]?.id || "");
 			})
-			.catch(() => setDenied(true));
+			.catch((caught: unknown) => {
+				const refused =
+					caught instanceof Error && ["403", "404"].includes(caught.message);
+				if (refused) setDenied(true);
+				else setLoadFailed(true);
+			});
 
 	useEffect(() => {
 		setDenied(false);
+		setLoadFailed(false);
 		void load();
 	}, [userId]);
 
@@ -155,6 +162,15 @@ export default function SettingsUserDetailPage({
 				<Card>
 					<p>このユーザーを表示する権限がありません</p>
 				</Card>
+			</>
+		);
+	}
+
+	if (loadFailed) {
+		return (
+			<>
+				<h1>ユーザー詳細</h1>
+				<Alert>ユーザーを読み込めませんでした</Alert>
 			</>
 		);
 	}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TenantIdentityProviderSave } from "./TenantIdentityProviderSave";
 import { TenantIdentityProviderFind } from "./TenantIdentityProviderFind";
+import { identityProviderSecretAssociatedData } from "../entity/TenantIdentityProvider";
 import {
 	InMemoryTenantIdentityProviderRepository,
 	ReversibleFakeSecretCipher,
@@ -103,5 +104,93 @@ describe("TenantIdentityProviderSave", () => {
 				{ tenantId: "tenant-b" },
 			),
 		).resolves.toBeNull();
+	});
+
+	describe("with an empty client secret on a stored provider", () => {
+		it.each([
+			{
+				name: "the provider is switched off",
+				initialEnabled: true,
+				enabled: false,
+			},
+			{
+				name: "the provider is switched on",
+				initialEnabled: false,
+				enabled: true,
+			},
+			{
+				name: "the enabled flag stays the same",
+				initialEnabled: true,
+				enabled: true,
+			},
+		])(
+			"keeps the stored encrypted secret when $name",
+			async (row) => {
+				const { identityProviders, deps } = setup();
+				await TenantIdentityProviderSave(deps, {
+					...validInput,
+					enabled: row.initialEnabled,
+				});
+				const before = await identityProviders.findByTenantId("tenant-a");
+				const result = await TenantIdentityProviderSave(deps, {
+					...validInput,
+					enabled: row.enabled,
+					clientSecret: "",
+				});
+				expect(result).toEqual({
+					ok: true,
+					identityProvider: {
+						protocol: "openIdConnect",
+						enabled: row.enabled,
+						issuer: "https://idp.example.com",
+						clientId: "facilitator-client",
+						updatedAtIso: "2026-12-28T00:00:00.000Z",
+					},
+				});
+				const stored = await identityProviders.findByTenantId("tenant-a");
+				expect(stored?.enabled).toBe(row.enabled);
+				expect(stored?.provider).toEqual(before?.provider);
+				expect(stored?.provider.protocol).toBe("openIdConnect");
+				if (stored?.provider.protocol !== "openIdConnect") return;
+				await expect(
+					deps.secretCipher.decrypt(
+						stored.provider.encryptedClientSecret,
+						identityProviderSecretAssociatedData(
+							"tenant-a",
+							"https://idp.example.com",
+							"facilitator-client",
+						),
+					),
+				).resolves.toBe("client-secret-value");
+			},
+		);
+
+		it.each([
+			{
+				name: "the issuer changed",
+				patch: { issuer: "https://other-idp.example.com" },
+			},
+			{
+				name: "the client ID changed",
+				patch: { clientId: "other-client" },
+			},
+		])(
+			"refuses an empty client secret when $name, and stores nothing",
+			async (row) => {
+				const { identityProviders, deps } = setup();
+				await TenantIdentityProviderSave(deps, validInput);
+				const before = await identityProviders.findByTenantId("tenant-a");
+				await expect(
+					TenantIdentityProviderSave(deps, {
+						...validInput,
+						...row.patch,
+						clientSecret: "",
+					}),
+				).resolves.toEqual({ ok: false, reason: "invalidClientSecret" });
+				await expect(
+					identityProviders.findByTenantId("tenant-a"),
+				).resolves.toEqual(before);
+			},
+		);
 	});
 });

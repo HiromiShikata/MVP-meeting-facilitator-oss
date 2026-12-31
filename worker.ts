@@ -81,6 +81,7 @@ import { MeetingBotDurableObject } from "./src/adapter/container/MeetingBotDurab
 import { BotProfileOutbound } from "./src/adapter/container/BotProfileOutbound";
 import { CalendarInvitationSyncRun } from "./src/adapter/endpoint/scheduled/CalendarInvitationSyncRun";
 import { CalendarInvitationMeetingReceiver } from "./src/adapter/endpoint/scheduled/CalendarInvitationMeetingReceiver";
+import { facilitatorDisabledResponse } from "./src/adapter/endpoint/facilitatorAvailability";
 export { MeetingBotDurableObject, BotProfileOutbound };
 type Bindings = {
 	DB: D1Database;
@@ -122,6 +123,7 @@ type Bindings = {
 	GOOGLE_CALENDAR_REFRESH_TOKEN: string;
 	MEETING_BOT_ADDRESS?: string;
 	MEETING_BOT_ACCOUNT?: string;
+	FACILITATOR_ENABLED?: string;
 };
 type AssetRequest = Parameters<Fetcher["fetch"]>[0];
 
@@ -289,6 +291,10 @@ async function buildExtraDeps(
 
 const handler = {
 	async fetch(request: Request, env: Bindings) {
+		const requestUrl = new URL(request.url);
+		if (env.FACILITATOR_ENABLED !== "true")
+			return facilitatorDisabledResponse(requestUrl.pathname);
+
 		const database = env.DB as unknown as D1RepositoryDatabase;
 		const base: FacilitatorDeps = {
 			users: new D1UserRepository(env.DB),
@@ -335,12 +341,15 @@ const handler = {
 			base,
 			await buildExtraDeps(env, database),
 		);
-		if (new URL(request.url).pathname.startsWith("/api/"))
-			return wired.fetch(request);
-		const assetUrl = new URL(request.url);
-		assetUrl.pathname = "/";
+		if (requestUrl.pathname.startsWith("/api/")) return wired.fetch(request);
+		const assetResponse = await env.ASSETS.fetch(
+			request as unknown as AssetRequest,
+		);
+		if (assetResponse.status !== 404) return assetResponse;
+		const indexUrl = new URL(request.url);
+		indexUrl.pathname = "/";
 		return env.ASSETS.fetch(
-			new Request(assetUrl, request) as unknown as AssetRequest,
+			new Request(indexUrl, request) as unknown as AssetRequest,
 		);
 	},
 	async scheduled(
@@ -408,6 +417,7 @@ const handler = {
 			return;
 		}
 		if (controller.cron === "* * * * *") {
+			if (env.FACILITATOR_ENABLED !== "true") return;
 			const errors: unknown[] = [];
 			try {
 				await CalendarInvitationSyncRun({

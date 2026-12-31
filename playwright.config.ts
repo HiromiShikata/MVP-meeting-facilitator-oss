@@ -64,9 +64,17 @@ const sharedEnvironment = {
 	OPERATOR_EMAIL: "operator@example.com",
 };
 
-const sharedWranglerVars = `--var BOT_API_TOKEN:test-bot-token --var MEETING_BOT_ADDRESS:meeting@kakuu.example --var MEETING_BOT_ACCOUNT:kakuu-bot --var SECRET_ENCRYPTION_KEY:${secretEncryptionKey} --var CODE_HASH_KEY:${codeHashKey} --var MAIL_SENDER:console --var SES_REGION:ap-northeast-1 --var SES_ACCESS_KEY_ID:test-ses-access-id --var SES_SECRET_ACCESS_KEY:e2e-ses-secret --var MAIL_FROM_ADDRESS:no-reply@example.com --var OPERATOR_EMAIL:operator@example.com`;
+const sharedWranglerVars = `--var FACILITATOR_ENABLED:true --var BOT_API_TOKEN:test-bot-token --var MEETING_BOT_ADDRESS:meeting@kakuu.example --var MEETING_BOT_ACCOUNT:kakuu-bot --var SECRET_ENCRYPTION_KEY:${secretEncryptionKey} --var CODE_HASH_KEY:${codeHashKey} --var MAIL_SENDER:console --var SES_REGION:ap-northeast-1 --var SES_ACCESS_KEY_ID:test-ses-access-id --var SES_SECRET_ACCESS_KEY:e2e-ses-secret --var MAIL_FROM_ADDRESS:no-reply@example.com --var OPERATOR_EMAIL:operator@example.com`;
 
 const paidSignUpWranglerVars = `--var PAID_SIGN_UP_ENABLED:true --var APP_BASE_URL:${paidBaseURL} --var STRIPE_SECRET_KEY:sk_test_e2e --var STRIPE_WEBHOOK_SECRET:whsec_e2e_placeholder --var PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN:1000 --var PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN:1100 --var PAID_PLAN_INCLUDED_MEETING_MINUTES:600 --var PAID_PLAN_STRIPE_PRICE_ID:price_e2e_placeholder --var PAID_PLAN_STRIPE_TAX_RATE_ID:txr_e2e_placeholder`;
+const closedPort = process.env.E2E_CLOSED_PORT
+	? Number(process.env.E2E_CLOSED_PORT)
+	: findFreePort();
+process.env.E2E_CLOSED_PORT = String(closedPort);
+process.env.E2E_CLOSED_BASE_URL = `http://localhost:${closedPort}`;
+const closedPersistDir = mkdtempSync(
+	join(tmpdir(), "facilitator-mvp-e2e-closed-"),
+);
 
 export default defineConfig({
 	testDir: "./e2e",
@@ -124,6 +132,12 @@ export default defineConfig({
 				PAID_PLAN_STRIPE_PRICE_ID: "price_e2e_placeholder",
 				PAID_PLAN_STRIPE_TAX_RATE_ID: "txr_e2e_placeholder",
 			},
+		},
+		{
+			command: `wrangler dev --local --enable-containers=false --persist-to ${closedPersistDir} --var BOT_API_TOKEN:test-bot-token --port ${closedPort}`,
+			port: closedPort,
+			reuseExistingServer: false,
+			timeout: 120000,
 		},
 	],
 });

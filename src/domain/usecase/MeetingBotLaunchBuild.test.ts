@@ -36,6 +36,12 @@ type LaunchParts = {
 	users?: User[];
 	participants?: MeetingParticipant[];
 	accountEmail?: string;
+	facilitation?: Partial<
+		Record<
+			"opening" | "agendaHandOff" | "timeKeeping" | "closing" | "free",
+			string
+		>
+	>;
 };
 
 const launch = ({
@@ -43,6 +49,7 @@ const launch = ({
 	users = [],
 	participants = [],
 	accountEmail,
+	facilitation = {},
 }: LaunchParts) =>
 	MeetingBotLaunchBuild({
 		account: "kakuu-bot",
@@ -76,6 +83,7 @@ const launch = ({
 				timeKeeping: "",
 				closing: "",
 				free: "",
+				...facilitation,
 			},
 			joinCondition: "always",
 			joinTiming: "atStart",
@@ -373,5 +381,18 @@ describe("MeetingBotLaunchBuild retained payload", () => {
 			},
 		});
 		expect(launch({})).not.toHaveProperty("accountEmail");
+	});
+});
+
+describe("MeetingBotLaunchBuild voice agenda", () => {
+	it.each([
+		{ name: "all fields saved empty", facilitation: {}, expected: "" },
+		{
+			name: "opening and agenda hand-off saved empty",
+			facilitation: { timeKeeping: "時間を伝える", free: "丁寧に話す" },
+			expected: "時間を伝える\n丁寧に話す",
+		},
+	])("includes only saved text with $name", ({ facilitation, expected }) => {
+		expect(launch({ facilitation }).voiceAgenda).toBe(expected);
 	});
 });

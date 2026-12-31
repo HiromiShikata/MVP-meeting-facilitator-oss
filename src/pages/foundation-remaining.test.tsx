@@ -161,20 +161,20 @@ describe("remaining approved-screen contracts", () => {
 			/>,
 		);
 		await waitFor(() =>
-			expect(screen.getByLabelText("入る会議の条件")).toBeVisible(),
+			expect(screen.getByText("入る会議の条件")).toBeVisible(),
 		);
-		expect(screen.getByLabelText("入る会議の条件")).toHaveValue(
-			"このアドレスがカレンダーの招待に入っている会議",
-		);
-		expect(screen.getByLabelText("入る時刻")).toHaveValue(
-			"開始時刻ちょうど。主催者が入るまで待つ",
-		);
-		expect(screen.getByLabelText("同意の基準")).toHaveValue(
-			"社外の参加者のうち1人が許可し、誰も断らない",
-		);
+		expect(
+			screen.getByText("このアドレスがカレンダーの招待に入っている会議"),
+		).toBeVisible();
+		expect(
+			screen.getByText("開始時刻ちょうど。主催者が入るまで待つ"),
+		).toBeVisible();
+		expect(
+			screen.getByText("社外の参加者のうち1人が許可し、誰も断らない"),
+		).toBeVisible();
 	});
 
-	it("starts facilitation fields with the approved text and an empty free instruction", async () => {
+	it("starts facilitation fields empty when nothing is saved", async () => {
 		vi.stubGlobal(
 			"fetch",
 			vi.fn().mockResolvedValue(new Response(JSON.stringify(facilitator))),
@@ -187,12 +187,8 @@ describe("remaining approved-screen contracts", () => {
 			/>,
 		);
 		await waitFor(() => expect(screen.getByText("自由な指示")).toBeVisible());
-		expect(screen.getByLabelText("最初の挨拶と進め方の確認")).toHaveValue(
-			"名乗り、録画と文字起こしの許可を伺い、本日の目的と進め方を確認する",
-		);
-		expect(screen.getByLabelText("議題の区切りと渡し方")).toHaveValue(
-			"相手の課題を伺い終えたら「では弊社からご提案させてください」と担当者に渡す",
-		);
+		expect(screen.getByLabelText("最初の挨拶と進め方の確認")).toHaveValue("");
+		expect(screen.getByLabelText("議題の区切りと渡し方")).toHaveValue("");
 		expect(screen.getByLabelText("自由な指示")).toHaveValue("");
 	});
 
@@ -216,7 +212,7 @@ describe("remaining approved-screen contracts", () => {
 			screen
 				.getAllByLabelText("読みの指定")
 				.map((field) => (field as HTMLInputElement).value),
-		).toEqual(["架空商事 → かくうしょうじ", "架空商事 → かくうしょうじ"]);
+		).toEqual(["", ""]);
 	});
 
 	it("shows the minutes action set and places it beside the draft heading", () => {

@@ -392,6 +392,74 @@ async function openSidebarLink(
 	await page.getByRole("link", { name: label, exact: true }).click();
 }
 
+async function assertSharedFieldLook(
+	fields: import("@playwright/test").Locator,
+) {
+	await expect(fields.first()).toBeVisible();
+	const looks = await fields.evaluateAll((elements) => {
+		const reference = document.createElement("input");
+		reference.className = "ui-input";
+		document.body.append(reference);
+		const look = (element: Element) => {
+			const style = getComputedStyle(element);
+			return {
+				fontFamily: style.fontFamily,
+				fontWeight: style.fontWeight,
+				borderStyle: style.borderTopStyle,
+				borderWidth: style.borderTopWidth,
+				borderColor: style.borderTopColor,
+				borderRadius: style.borderTopLeftRadius,
+				padding: style.padding,
+			};
+		};
+		const expected = look(reference);
+		reference.remove();
+		return elements.map((element) => ({ actual: look(element), expected }));
+	});
+	for (const { actual, expected } of looks)
+		expect.soft(actual).toEqual(expected);
+}
+
+async function assertLineTextsFullyVisible(
+	page: import("@playwright/test").Page,
+) {
+	const lineFields = page
+		.getByRole("main")
+		.locator('textarea, input:not([aria-label="読みの指定"])');
+	const firstLine = lineFields.first();
+	const originalText = await firstLine.inputValue();
+	const longText = "本日の進め方と目的を順番に確認させてください。".repeat(12);
+	const save = page.getByRole("button", { name: "保存", exact: true });
+	await firstLine.fill(longText);
+	await saveAndWaitForSuccess(page, save, /\/api\/facilitators\/[^/]+$/);
+	for (const width of [1440, 390]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.reload();
+		await expect(firstLine).toHaveValue(longText);
+		const clipped = await lineFields.evaluateAll((elements) =>
+			elements
+				.map((element) => {
+					const box = element.getBoundingClientRect();
+					return {
+						text: (element as HTMLTextAreaElement).value,
+						hiddenWidth: element.scrollWidth - element.clientWidth,
+						hiddenHeight: element.scrollHeight - element.clientHeight,
+						outsideViewport: box.left < 0 || box.right > window.innerWidth,
+					};
+				})
+				.filter(
+					(field) =>
+						field.hiddenWidth > 0 ||
+						field.hiddenHeight > 0 ||
+						field.outsideViewport,
+				),
+		);
+		expect.soft(clipped, `clipped line fields at ${width}px`).toEqual([]);
+	}
+	await firstLine.fill(originalText);
+	await saveAndWaitForSuccess(page, save, /\/api\/facilitators\/[^/]+$/);
+}
+
 async function openFacilitatorDetail(page: import("@playwright/test").Page) {
 	await openSidebarLink(page, "ファシリテーター");
 	await expect(
@@ -613,15 +681,23 @@ test("shows Japanese meeting join choices", async ({ page }) => {
 	await login(page);
 	await openFacilitatorDetail(page);
 	await page.getByRole("tab", { name: "入る会議" }).click();
-	await expect(
-		page.getByRole("textbox", { name: "入る会議の条件" }),
-	).toHaveValue("このアドレスがカレンダーの招待に入っている会議");
-	await expect(page.getByRole("textbox", { name: "入る時刻" })).toHaveValue(
+	for (const text of [
+		"入る会議の条件",
+		"このアドレスがカレンダーの招待に入っている会議",
+		"入る時刻",
 		"開始時刻ちょうど。主催者が入るまで待つ",
-	);
-	await expect(page.getByRole("textbox", { name: "同意の基準" })).toHaveValue(
+		"同意の基準",
 		"社外の参加者のうち1人が許可し、誰も断らない",
-	);
+	])
+		await expect(
+			page.getByRole("main").getByText(text, { exact: true }),
+		).toBeVisible();
+	await expect(
+		page.getByRole("main").locator("input, textarea, select"),
+	).toHaveCount(0);
+	await expect(
+		page.getByRole("button", { name: "保存", exact: true }),
+	).toHaveCount(0);
 });
 
 test("keeps voice preview failure inside the viewport", async ({ page }) => {
@@ -679,6 +755,9 @@ test("shows the facilitation defaults and spoken-line reading", async ({
 }) => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await login(page);
+	const statusFilter = page.getByRole("combobox", { name: "すべての状態" });
+	await expect(statusFilter).toBeVisible();
+	await assertSharedFieldLook(page.getByRole("main").locator("select"));
 	await openFacilitatorDetail(page);
 	await page.getByRole("tab", { name: "進行" }).click();
 	await expect(page.getByLabel("最初の挨拶と進め方の確認")).toHaveValue(
@@ -692,10 +771,12 @@ test("shows the facilitation defaults and spoken-line reading", async ({
 	);
 	await expect(page.getByLabel("締め")).toHaveValue("提案と次の一歩の確認");
 	await expect(page.getByText("自由な指示")).toBeVisible();
+	await assertSharedFieldLook(page.getByRole("main").getByRole("textbox"));
 	await page.getByRole("tab", { name: "話す文" }).click();
-	await expect(
-		page.getByRole("textbox", { name: "読みの指定" }).first(),
-	).toHaveValue("架空商事 → かくうしょうじ");
+	await expect
+		.soft(page.getByRole("textbox", { name: "読みの指定" }).first())
+		.toHaveValue("");
+	await assertLineTextsFullyVisible(page);
 });
 
 test("keeps meeting and facilitator links visible at tablet widths", async ({

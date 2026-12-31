@@ -715,6 +715,78 @@ describe("meetings and facilitators REST contract", () => {
 	});
 });
 
+describe("facilitator meeting settings contract", () => {
+	const facilitatorPath = "/api/facilitators/facilitator";
+	const fixedSettings = {
+		joinCondition: "always",
+		joinTiming: "atStart",
+		consentCriterion: "oneExternalParticipant",
+	};
+
+	it.each([
+		{ joinCondition: "scheduled" },
+		{ joinCondition: "" },
+		{ joinCondition: null },
+		{ joinTiming: "onTime" },
+		{ joinTiming: "" },
+		{ joinTiming: null },
+		{ consentCriterion: "both" },
+		{ consentCriterion: "" },
+		{ consentCriterion: null },
+		{ ...fixedSettings, consentCriterion: "both" },
+	])("rejects %j and saves nothing", async (settings) => {
+		const { app, cookie } = await signedIn();
+		const before = await json(
+			await request(app, facilitatorPath, auth(cookie)),
+		);
+		const response = await request(app, facilitatorPath, {
+			method: "PUT",
+			...auth(cookie),
+			body: JSON.stringify({ name: "変更後の名前", ...settings }),
+		});
+		expect(response.status).toBe(400);
+		expect(
+			await json(await request(app, facilitatorPath, auth(cookie))),
+		).toEqual(before);
+	});
+
+	it.each([
+		["the fixed values", fixedSettings],
+		["no meeting settings", {}],
+	])("accepts %s", async (_name, settings) => {
+		const { app, cookie } = await signedIn();
+		const response = await request(app, facilitatorPath, {
+			method: "PUT",
+			...auth(cookie),
+			body: JSON.stringify({ name: "変更後の名前", ...settings }),
+		});
+		expect(response.status).toBe(200);
+		expect(
+			await json(await request(app, facilitatorPath, auth(cookie))),
+		).toMatchObject({ name: "変更後の名前", ...fixedSettings });
+	});
+
+	it("keeps progression fields saved as empty", async () => {
+		const { app, cookie } = await signedIn();
+		const facilitation = {
+			opening: "",
+			agendaHandOff: "",
+			timeKeeping: "",
+			closing: "",
+			free: "",
+		};
+		const response = await request(app, facilitatorPath, {
+			method: "PUT",
+			...auth(cookie),
+			body: JSON.stringify({ facilitation }),
+		});
+		expect(response.status).toBe(200);
+		expect(
+			await json(await request(app, facilitatorPath, auth(cookie))),
+		).toMatchObject({ facilitation });
+	});
+});
+
 function launchableApp(meetingBotAddress: string | undefined) {
 	const meeting = {
 		id: "meeting-launch",

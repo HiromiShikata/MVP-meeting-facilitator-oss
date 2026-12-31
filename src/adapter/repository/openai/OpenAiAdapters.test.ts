@@ -8,7 +8,7 @@ describe("OpenAI adapters", () => {
 			async (_input: RequestInfo | URL, init?: RequestInit) => {
 				expect(init?.method).toBe("POST");
 				const body = JSON.parse(String(init?.body));
-				expect(body.model).toBe("gpt-5");
+				expect(body.model).toBe("gpt-6.2-sol");
 				expect(body.text.format.type).toBe("json_schema");
 				return new Response(
 					JSON.stringify({

@@ -148,6 +148,19 @@ const transition = (
 	}
 };
 
+const isStalePaymentFailureStillCurrent = async (
+	payments: TenantPaymentRepository,
+	contract: TenantContract,
+	event: TenantStripeEvent,
+) => {
+	if (event.type !== "invoice.payment_failed") return false;
+	const rows = await payments.listByTenant(contract.tenantId);
+	return !rows.some(
+		(row) =>
+			row.result === "succeeded" && row.occurredAtIso > event.createdAtIso,
+	);
+};
+
 const statusAfterPaidInvoice = (contract: TenantContract) => {
 	if (
 		contract.status === "cancelScheduled" ||
@@ -222,9 +235,12 @@ export async function TenantStripeEventApply(
 			return { applied: false, reason: "otherSubscription" };
 		}
 	}
-	if (
+	const stale =
 		contract.lastStripeEventAtIso !== null &&
-		event.createdAtIso < contract.lastStripeEventAtIso
+		event.createdAtIso < contract.lastStripeEventAtIso;
+	if (
+		stale &&
+		!(await isStalePaymentFailureStillCurrent(deps.payments, contract, event))
 	) {
 		await markProcessed(contract.tenantId);
 		return { applied: false, reason: "staleEvent" };
@@ -247,7 +263,12 @@ export async function TenantStripeEventApply(
 			occurredAtIso: event.createdAtIso,
 		});
 	const saved = await deps.contracts.saveIfLastStripeEventIs(
-		{ ...next, lastStripeEventAtIso: event.createdAtIso },
+		{
+			...next,
+			lastStripeEventAtIso: stale
+				? contract.lastStripeEventAtIso
+				: event.createdAtIso,
+		},
 		contract.lastStripeEventAtIso,
 	);
 	if (!saved) {

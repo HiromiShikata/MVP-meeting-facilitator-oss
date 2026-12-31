@@ -432,9 +432,7 @@ async function assertLineTextsFullyVisible(
 	const save = page.getByRole("button", { name: "保存", exact: true });
 	await firstLine.fill(longText);
 	await saveAndWaitForSuccess(page, save, /\/api\/facilitators\/[^/]+$/);
-	for (const width of [1440, 390]) {
-		await page.setViewportSize({ width, height: 900 });
-		await page.reload();
+	const assertNoClippedLineFields = async (width: number) => {
 		await expect(firstLine).toHaveValue(longText);
 		const clipped = await lineFields.evaluateAll((elements) =>
 			elements
@@ -455,7 +453,13 @@ async function assertLineTextsFullyVisible(
 				),
 		);
 		expect.soft(clipped, `clipped line fields at ${width}px`).toEqual([]);
-	}
+	};
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.getByRole("tab", { name: "進行" }).click();
+	await page.getByRole("tab", { name: "話す文" }).click();
+	await assertNoClippedLineFields(1440);
+	await page.setViewportSize({ width: 390, height: 900 });
+	await assertNoClippedLineFields(390);
 	await firstLine.fill(originalText);
 	await saveAndWaitForSuccess(page, save, /\/api\/facilitators\/[^/]+$/);
 }

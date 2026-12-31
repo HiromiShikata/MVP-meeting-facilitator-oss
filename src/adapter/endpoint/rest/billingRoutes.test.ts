@@ -960,6 +960,7 @@ describe("POST /stripe/webhook binds each event to this product and the contract
 		);
 		expect(paymentRepository.rows.map((row) => row.result)).toEqual([
 			"succeeded",
+			"failed",
 		]);
 	});
 

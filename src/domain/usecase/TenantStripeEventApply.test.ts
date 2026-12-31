@@ -366,7 +366,11 @@ describe("TenantStripeEventApply idempotency and ordering", () => {
 				deps,
 				invoicePaymentFailed("evt_old", "2026-01-05T00:00:00.000Z"),
 			),
-		).toEqual({ applied: false, reason: "staleEvent" });
+		).toEqual({ applied: true });
+		expect(paymentRepository.rows.map((row) => row.stripeInvoiceId)).toEqual([
+			"in_evt_later",
+			"in_evt_old",
+		]);
 		expect((await contractRepository.findByTenantId("tenant-a"))?.status).toBe(
 			"active",
 		);

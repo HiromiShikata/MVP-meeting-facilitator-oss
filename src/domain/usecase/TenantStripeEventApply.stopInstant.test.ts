@@ -69,10 +69,10 @@ describe("TenantStripeEventApply stop instant", () => {
 			expected: eventIso,
 		},
 		{
-			label: "a second failure keeps the first stop",
+			label: "a second failure moves the stop to the latest failure",
 			contract: contractOf("paymentFailed", earlierStopIso),
 			event: paymentFailed,
-			expected: earlierStopIso,
+			expected: eventIso,
 		},
 		{
 			label: "paymentFailed to ended keeps the first stop",

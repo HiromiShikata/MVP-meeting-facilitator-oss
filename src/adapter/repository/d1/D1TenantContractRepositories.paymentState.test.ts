@@ -150,4 +150,36 @@ describe("D1TenantContractRepository payment-state migration", () => {
 			}
 		},
 	);
+
+	it("stores the two event watermarks through both write paths", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const repository = new D1TenantContractRepository(repositoryDatabase);
+			const contract = {
+				tenantId: "tenant-a",
+				planId: "standard",
+				status: "active" as const,
+				currentPeriodStartIso: null,
+				currentPeriodEndIso: null,
+				cancelRequestedAtIso: null,
+				deletionScheduledAtIso: null,
+				stripeCustomerId: "cus_a",
+				stripeSubscriptionId: "sub_a",
+				lastStripeEventAtIso: null,
+				lastSubscriptionEventAtIso: "2026-01-10T00:00:00.000Z",
+				lastPeriodEventAtIso: "2026-01-11T00:00:00.000Z",
+			};
+			await repository.save(contract);
+			expect(await repository.findByTenantId("tenant-a")).toEqual(contract);
+			const next = {
+				...contract,
+				lastSubscriptionEventAtIso: "2026-01-12T00:00:00.000Z",
+				lastPeriodEventAtIso: "2026-01-13T00:00:00.000Z",
+			};
+			expect(await repository.saveIfLastStripeEventIs(next, null)).toBe(true);
+			expect(await repository.findByTenantId("tenant-a")).toEqual(next);
+		} finally {
+			database.close();
+		}
+	});
 });

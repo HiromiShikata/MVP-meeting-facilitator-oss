@@ -131,11 +131,21 @@ describe("TenantStop", () => {
 			tenant,
 			{ ...tenant, id: "other", slug: "other" },
 		]);
-		expect(await TenantStop({ tenants }, { tenantId: "missing" })).toEqual({
+		expect(
+			await TenantStop(
+				{ tenants, clock: new FixedClock("2026-01-01T00:00:00.000Z") },
+				{ tenantId: "missing" },
+			),
+		).toEqual({
 			ok: false,
 			reason: "tenantNotFound",
 		});
-		expect(await TenantStop({ tenants }, { tenantId: "t1" })).toEqual({
+		expect(
+			await TenantStop(
+				{ tenants, clock: new FixedClock("2026-01-01T00:00:00.000Z") },
+				{ tenantId: "t1" },
+			),
+		).toEqual({
 			ok: true,
 		});
 		expect((await tenants.findBySlug("kakuu"))?.status).toBe("stopped");

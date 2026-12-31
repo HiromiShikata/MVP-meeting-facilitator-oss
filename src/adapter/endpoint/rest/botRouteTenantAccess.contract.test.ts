@@ -74,6 +74,7 @@ const runningMeeting: ContractMeeting = {
 	calendarEventId: "event-running",
 	meetUrl: "https://meet.example.test/running",
 	status: "recordingAndTranscribing",
+	startedAtIso: "2026-12-25T01:30:00.000Z",
 };
 
 const foreignScheduledMeeting: ContractMeeting = {
@@ -132,7 +133,7 @@ type UploadIds = { uploadId: string; etag: string };
 
 type BotRoute = {
 	label: string;
-	kind: "start" | "delivery";
+	kind: "active" | "delivery";
 	path: string | ((ids: UploadIds) => string);
 	init: RequestInit | ((ids: UploadIds) => RequestInit);
 	prepare?: "upload" | "uploadedPart";
@@ -176,21 +177,21 @@ const prepareUpload = async (
 const botRoutes: BotRoute[] = [
 	{
 		label: "PUT /api/bot/invitations/:calendarEventId",
-		kind: "start",
+		kind: "active",
 		path: "/api/bot/invitations/event-invited",
 		init: json(invitation),
 		openStatus: 200,
 	},
 	{
 		label: "GET /api/bot/meetings/due",
-		kind: "start",
+		kind: "active",
 		path: "/api/bot/meetings/due?tenantSlug=kakuu&before=2026-12-25T21:00:00Z",
 		init: { headers: botAuthorization },
 		openStatus: 200,
 	},
 	{
 		label: "POST /api/bot/meetings/:id/launch",
-		kind: "start",
+		kind: "active",
 		path: "/api/bot/meetings/meeting-scheduled/launch",
 		init: { method: "POST", headers: botAuthorization },
 		openStatus: 409,
@@ -198,7 +199,7 @@ const botRoutes: BotRoute[] = [
 	},
 	{
 		label: "PUT /api/bot/meetings/:id/status",
-		kind: "delivery",
+		kind: "active",
 		path: "/api/bot/meetings/meeting-running/status",
 		init: json({ status: "transcribing" }),
 		openStatus: 200,
@@ -264,17 +265,25 @@ const contractStates = {
 	noContract: {
 		tenants: [tenant],
 		contracts: [] as TenantContract[],
-		startOpen: true,
+		activeOpen: true,
+		deliveryOpen: true,
 	},
 	active: {
 		tenants: [tenant],
 		contracts: [contractFor({ status: "active" })],
-		startOpen: true,
+		activeOpen: true,
+		deliveryOpen: true,
 	},
 	paymentFailed: {
 		tenants: [tenant],
-		contracts: [contractFor({ status: "paymentFailed" })],
-		startOpen: false,
+		contracts: [
+			contractFor({
+				status: "paymentFailed",
+				stoppedAtIso: "2026-12-25T02:00:00.000Z",
+			}),
+		],
+		activeOpen: false,
+		deliveryOpen: true,
 	},
 	endedInDeletionWindow: {
 		tenants: [tenant],
@@ -282,14 +291,17 @@ const contractStates = {
 			contractFor({
 				status: "ended",
 				deletionScheduledAtIso: "2027-03-25T00:00:00.000Z",
+				stoppedAtIso: "2026-12-25T02:00:00.000Z",
 			}),
 		],
-		startOpen: false,
+		activeOpen: false,
+		deliveryOpen: true,
 	},
 	adminStopped: {
 		tenants: [{ ...tenant, status: "stopped" as const }],
 		contracts: [contractFor({ status: "active" })],
-		startOpen: false,
+		activeOpen: false,
+		deliveryOpen: false,
 	},
 };
 
@@ -297,7 +309,7 @@ const cases = botRoutes.flatMap((route) =>
 	Object.entries(contractStates).map(([state, setup]) => ({
 		route,
 		state,
-		open: route.kind === "delivery" || setup.startOpen,
+		open: route.kind === "delivery" ? setup.deliveryOpen : setup.activeOpen,
 		setup,
 	})),
 );
@@ -311,9 +323,10 @@ describe("bot routes honour the tenant's contract and stop state", () => {
 			},
 			{ extra: extraWith(setup.contracts) },
 		);
-		const ids = route.prepare
-			? await prepareUpload(app, route.prepare)
-			: { uploadId: "", etag: "" };
+		const ids =
+			route.prepare && open
+				? await prepareUpload(app, route.prepare)
+				: { uploadId: "unprepared-upload", etag: "unprepared-etag" };
 		const response = await request(
 			app,
 			resolveRoute(route.path, ids),

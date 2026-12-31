@@ -81,6 +81,7 @@ export type ContractMeeting = {
 	meetUrl: string;
 	status: string;
 	facilitatorId: string | null;
+	startedAtIso?: string | null;
 };
 
 class ContractMeetingRepository {

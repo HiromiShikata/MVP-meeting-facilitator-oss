@@ -130,6 +130,7 @@ export function createPaidSaasHarness() {
 		MAIL_FROM_ADDRESS: "no-reply@example.com",
 		OPERATOR_EMAIL,
 		BOT_API_TOKEN: "bot-example",
+		FACILITATOR_ENABLED: "true",
 		PAID_SIGN_UP_ENABLED: "1",
 		APP_BASE_URL: ORIGIN,
 		STRIPE_SECRET_KEY: "sk_test_example",

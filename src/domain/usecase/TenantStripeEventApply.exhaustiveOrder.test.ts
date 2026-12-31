@@ -138,9 +138,6 @@ const startStates: Array<{ label: string; contract: TenantContract }> = [
 	},
 ];
 
-// Runs the events in the given order against a fresh contract and returns the
-// observable outcome: the status, the period end, the cancellation request time,
-// the deletion date and the payment rows.
 const outcomeOf = async (
 	start: TenantContract,
 	events: TenantStripeEvent[],

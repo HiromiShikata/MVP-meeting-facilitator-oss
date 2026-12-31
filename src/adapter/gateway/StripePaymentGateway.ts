@@ -35,7 +35,7 @@ export class StripePaymentGateway implements StripeGateway {
 	}) {
 		const parameters = new URLSearchParams([
 			["mode", "subscription"],
-			["payment_method_types[0]", "card"],
+			["allowed_payment_method_types[0]", "card"],
 			["client_reference_id", input.tenantId],
 			["metadata[product]", input.productKey],
 			["metadata[tenant_id]", input.tenantId],

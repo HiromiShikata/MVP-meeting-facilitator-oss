@@ -1,6 +1,6 @@
 # Production deployment
 
-The Deploy workflow requires the GitHub secret `CLOUDFLARE_API_TOKEN`. Its token needs Workers Scripts, D1, R2, and Containers edit permissions; for the custom domain it also needs Workers Routes/DNS edit permission on the zone.
+The Deploy workflow requires the GitHub secret `CLOUDFLARE_API_TOKEN`. Its token needs Account Workers Scripts Write, Workers Containers Write, D1 Write, Workers R2 Storage Write, and Account Settings Read permissions. On the zone, it needs Workers Routes Write. No DNS edit permission is required for a custom domain ([Cloudflare authorization](https://developers.cloudflare.com/workers/authorization/workers/)). The hostname should have no existing DNS record; a non-interactive `wrangler deploy` overrides conflicting records or origins without asking.
 
 ## GitHub configuration
 
@@ -16,7 +16,7 @@ The Deploy workflow requires the GitHub secret `CLOUDFLARE_API_TOKEN`. Its token
 | `PAID_PLAN_INCLUDED_MEETING_MINUTES` | Included monthly meeting minutes |
 | `PAID_PLAN_STRIPE_PRICE_ID` | Stripe Price identifier |
 | `PAID_PLAN_STRIPE_TAX_RATE_ID` | Stripe Tax Rate identifier |
-| `VOICE_COST_LIMIT_USD` | Voice cost limit in USD |
+| `VOICE_COST_LIMIT_USD` | Required positive number: per-meeting estimated GPT-Live cost cap in USD |
 | `PAID_SIGN_UP_ENABLED` | Optional `true`, `1`, `false`, or `0` |
 
 Plain values in the Cloudflare dashboard are removed by every deploy because the workflow writes the complete `[vars]` table.
@@ -38,8 +38,10 @@ Put each secret with `npx wrangler secret put NAME`. Answering yes creates the W
 3. Put each Worker secret with `npx wrangler secret put NAME`.
 4. Run the Deploy workflow with target `production`.
 
-To open paid sign-up, put the paid secrets, set `PAID_SIGN_UP_ENABLED=true`, and rerun. To close it, delete that variable or set it empty and rerun. Closing hides the paid sign-up, pricing, billing and other paid-only screens and APIs, while contract-based suspension, two-factor verification for users who enabled it and deletion 90 days after contract end keep running. Closing does not cancel Stripe subscriptions.
+To open paid sign-up, put the paid secrets, set `PAID_SIGN_UP_ENABLED=true`, and rerun. To close it, delete that variable or set it empty and rerun. Closing removes the paid sign-up and contract routes, billing routes, paid plans and paid feature routes, and the paid-only pricing, billing, sign-up and contract screens from the application; the base auth, user, meeting, invitation, role and admin APIs continue, as do contract-based suspension, two-factor verification for users who enabled it, and deletion 90 days after contract end. Closing does not cancel Stripe subscriptions.
+
+`VOICE_COST_LIMIT_USD` is the per-meeting cap on estimated GPT-Live cost, calculated at USD 0.05 per minute with a one-minute margin. After consent, reaching the cap closes only the voice session: recording, captions and result upload continue, but spoken stop requests stop working. Before consent, the bot leaves without recording. Set it to a required positive number.
 
 ## Rollback
 
-For code, run `npx wrangler rollback`. For the database, use D1 Time Travel with the bookmark written to the workflow job summary by `scripts/record-production-rollback-point.mjs`; run `npx wrangler d1 time-travel restore facilitator-mvp --bookmark=<bookmark>` and redeploy the previous Worker version. Time Travel retention is 30 days on Workers Paid and 7 days on the free plan. The workflow records the bookmark before migrations; no other secrets or Durable Object migration limitation is asserted here.
+For code, run `npx wrangler rollback`. This is blocked across Durable Object class migrations or when a bound resource was deleted, and it does not revert connected resources such as D1. For the database, use D1 Time Travel with the bookmark written to the workflow job summary by `scripts/record-production-rollback-point.mjs`; run `npx wrangler d1 time-travel restore facilitator-mvp --bookmark=<bookmark>`, which restores by overwriting the database in place, and redeploy the previous Worker version. Official retention is 30 days on Workers Paid and 7 days on the Free plan. The workflow records the bookmark before migrations.

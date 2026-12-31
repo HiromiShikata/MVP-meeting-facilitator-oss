@@ -14,10 +14,12 @@ const requiredCredentialVariables = [
 ];
 
 export function paidSignUpEnabledInProduction(deployVariables = {}) {
-	return (
-		deployVariables[paidSignUpSwitchName] === "true" ||
-		deployVariables[paidSignUpSwitchName] === "1"
-	);
+	const value = deployVariables[paidSignUpSwitchName];
+	if (value !== undefined && !["", "true", "1", "false", "0"].includes(value))
+		throw new Error(
+			'PAID_SIGN_UP_ENABLED must be "true", "1", "false", "0" or empty',
+		);
+	return value === "true" || value === "1";
 }
 
 export function mailSenderOverrideNames({
@@ -62,7 +64,7 @@ export function productionEnvironmentFindings({
 	customDomain = null,
 }) {
 	const paidSignUpValue = deployVariables[paidSignUpSwitchName];
-	const paidSignUpEnabled = paidSignUpEnabledInProduction(deployVariables);
+	const paidSignUpEnabled = ["true", "1"].includes(paidSignUpValue);
 	const missing = requiredDeployVariableNames.filter(
 		(name) => !deployVariables[name],
 	);

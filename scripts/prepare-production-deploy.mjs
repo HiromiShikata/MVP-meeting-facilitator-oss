@@ -10,12 +10,17 @@ const requiredVariables = [
 	"CLOUDFLARE_ACCOUNT_ID",
 ];
 const placeholder = "REPLACE_WITH_D1_ID_AT_DEPLOY";
+const facilitatorEnabled = process.env.FACILITATOR_ENABLED;
 const [wranglerTomlPath] = process.argv.slice(2);
 if (!wranglerTomlPath) {
 	console.error(
 		"Usage: node scripts/prepare-production-deploy.mjs <wrangler.toml>",
 	);
 	process.exit(2);
+}
+if (facilitatorEnabled && facilitatorEnabled !== "true") {
+	console.error('FACILITATOR_ENABLED must be empty or "true"');
+	process.exit(1);
 }
 const missing = requiredVariables.filter((name) => !process.env[name]);
 if (missing.length) {

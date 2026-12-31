@@ -30,6 +30,7 @@ export const requiredDeployVariableNames = Object.freeze([
 ]);
 export const optionalDeployVariableNames = Object.freeze([
 	"PAID_SIGN_UP_ENABLED",
+	"FACILITATOR_ENABLED",
 ]);
 export const paidSignUpSwitchName = "PAID_SIGN_UP_ENABLED";
 export const requiredDeploySecretNames = (paidSignUpEnabled) => [

@@ -12,11 +12,7 @@ TypeScript, Cloudflare Workers, D1, R2, shadcn/ui.
 
 No credentials or deployment identifiers are included in this repository. Provide your own values for database and storage bindings, and supply secrets through environment variables or your platform's secret store.
 
-`FACILITATOR_ENABLED` is closed by default. Set it to `true` to open the application. For production, persist the setting as a Worker secret so a later deploy keeps it:
-
-```sh
-npx wrangler secret put FACILITATOR_ENABLED
-```
+`FACILITATOR_ENABLED` is closed by default. For production, set the GitHub repository variable to `true` to open the application; leave it unset or empty to keep it closed. Any other value stops the production deployment before it writes `wrangler.toml`. The Deploy workflow passes this variable on every production deployment, so changing it requires rerunning the workflow.
 
 For local development, pass the setting to Wrangler Dev:
 
@@ -51,6 +47,7 @@ Required while paid sign-up is on (`PAID_SIGN_UP_ENABLED` is `true` or `1`, see 
 - `SES_SECRET_ACCESS_KEY`: secret access key paired with `SES_ACCESS_KEY_ID`.
 - `MAIL_FROM_ADDRESS`: sender address for outgoing mail.
 - `OPERATOR_EMAIL`: operator address that receives error notifications.
+- `FACILITATOR_ENABLED`: production repository variable; `true` opens the application, while unset or empty keeps every request on the preparing page and returns 503. Other values are rejected by the deployment preparation script.
 
 Optional.
 

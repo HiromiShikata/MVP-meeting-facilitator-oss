@@ -35,6 +35,7 @@ jobs:
           PAID_PLAN_STRIPE_TAX_RATE_ID: "${{ vars.PAID_PLAN_STRIPE_TAX_RATE_ID }}"
           VOICE_COST_LIMIT_USD: "${{ vars.VOICE_COST_LIMIT_USD }}"
           PAID_SIGN_UP_ENABLED: "${{ vars.PAID_SIGN_UP_ENABLED }}"
+          FACILITATOR_ENABLED: "${{ vars.FACILITATOR_ENABLED }}"
       - if: inputs.target == 'production'
         run: node scripts/check-production-environment.mjs wrangler.toml
         env:

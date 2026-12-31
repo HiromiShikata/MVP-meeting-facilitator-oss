@@ -18,6 +18,7 @@ The Deploy workflow requires the GitHub secret `CLOUDFLARE_API_TOKEN`. Its token
 | `PAID_PLAN_STRIPE_TAX_RATE_ID` | Stripe Tax Rate identifier |
 | `VOICE_COST_LIMIT_USD` | Required positive number: per-meeting estimated GPT-Live cost cap in USD |
 | `PAID_SIGN_UP_ENABLED` | Optional `true`, `1`, `false`, or `0` |
+| `FACILITATOR_ENABLED` | Optional; `true` opens the application, while unset or empty keeps it closed |
 
 Plain values in the Cloudflare dashboard are removed by every deploy because the workflow writes the complete `[vars]` table.
 
@@ -38,7 +39,21 @@ Put each secret with `npx wrangler secret put NAME`. Answering yes creates the W
 3. Put each Worker secret with `npx wrangler secret put NAME`.
 4. Run the Deploy workflow with target `production`.
 
-To open paid sign-up, put the paid secrets, set `PAID_SIGN_UP_ENABLED=true`, and rerun. To close it, delete that variable or set it empty and rerun. Closing removes the paid sign-up and contract routes, billing routes, paid plans and paid feature routes, and the paid-only pricing, billing, sign-up and contract screens from the application; the base auth, user, meeting, invitation, role and admin APIs continue, as do contract-based suspension, two-factor verification for users who enabled it, and deletion 90 days after contract end. Closing does not cancel Stripe subscriptions.
+To open the application, set `FACILITATOR_ENABLED=true` and rerun. To close it, delete that variable or set it empty and rerun. Any other value stops deployment before `wrangler.toml` is written. While closed, every request receives the preparing response; in particular, `POST /api/stripe/webhook` returns 503 and no payment or subscription event is applied. The 03:00 UTC scheduled job still runs its daily purges, including tenant-data deletion 90 days after contract end, but the per-minute job is skipped. Closing does not cancel Stripe subscriptions.
+
+To open paid sign-up, put the paid secrets, set `PAID_SIGN_UP_ENABLED=true`, and rerun. To close it, delete that variable or set it empty and rerun. Closing paid sign-up removes the paid sign-up and contract routes, billing routes, paid plans and paid feature routes, and the paid-only pricing, billing, sign-up and contract screens from the application; the base auth, user, meeting, invitation, role and admin APIs continue, as do contract-based suspension, two-factor verification for users who enabled it, and deletion 90 days after contract end.
+
+## Closing a production that has contracts
+
+Closing the application does not stop Stripe billing. While closed, `POST /api/stripe/webhook` returns 503, so no payment or subscription event is applied. Before reopening, check that the webhook endpoint is still enabled in the Stripe Dashboard.
+
+In live mode, Stripe retries delivery for up to three days with exponential backoff. Reopening within that window lets pending retries update contracts ([Stripe automatic retries](https://docs.stripe.com/webhooks#automatic-retries)). Do not keep a production with active contracts closed for longer than three days: Stripe keeps charging while the application is closed.
+
+For events whose retries have been exhausted, the Stripe Dashboard **Resend** action works up to 15 days after event creation. The Stripe CLI command `stripe events resend <event_id> --webhook-endpoint=<endpoint_id>` works up to 30 days ([Stripe manual retries](https://docs.stripe.com/webhooks#manual-retries)). List undelivered events with `GET /v1/events?delivery_success=false`; Stripe only returns events from the last 30 days ([Stripe process undelivered events](https://docs.stripe.com/webhooks/process-undelivered-events)). Resend events in creation order. `TenantStripeEventApply` rejects duplicate event IDs and stale subscription events by creation time, so creation order prevents an older event from superseding a newer contract state.
+
+The application has no job that reads current subscription state back from Stripe; only webhook delivery updates contracts. After more than 30 days closed, missed events cannot be redelivered through the listed Stripe mechanisms. Compare each tenant contract with the Stripe Dashboard and reconcile the records manually.
+
+The 03:00 UTC scheduled job continues to delete tenant data 90 days after contract end while the application is closed. A contract whose end event was never applied is not marked ended, so its 90-day deletion period does not begin until that event is applied.
 
 `VOICE_COST_LIMIT_USD` is the per-meeting cap on estimated GPT-Live cost, calculated at USD 0.05 per minute with a one-minute margin. After consent, reaching the cap closes only the voice session: recording, captions and result upload continue, but spoken stop requests stop working. Before consent, the bot leaves without recording. Set it to a required positive number.
 

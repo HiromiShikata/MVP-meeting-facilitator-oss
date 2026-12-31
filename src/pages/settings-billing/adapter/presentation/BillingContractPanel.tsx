@@ -120,6 +120,8 @@ export default function BillingContractPanel({
 	const badge = statusBadge[contract.status];
 	const periodStart = contract.currentPeriodStartIso;
 	const periodEnd = contract.currentPeriodEndIso;
+	const awaitingPaymentWithoutPlan =
+		contract.status === "awaitingPayment" && contract.planId === "";
 	return (
 		<>
 			<PageHeading
@@ -141,18 +143,22 @@ export default function BillingContractPanel({
 				<LabelValueList
 					stackOnNarrow
 					items={[
-						{
-							label: "月額",
-							value: `${yenLabel(contract.monthlyAmountIncludingTaxYen)}（税込）`,
-						},
-						{
-							label: "税抜価格",
-							value: yenLabel(contract.monthlyAmountExcludingTaxYen),
-						},
-						{
-							label: "会議時間",
-							value: `${hoursLabel(contract.includedMeetingMinutes)} 時間 / 月`,
-						},
+						...(awaitingPaymentWithoutPlan
+							? []
+							: [
+									{
+										label: "月額",
+										value: `${yenLabel(contract.monthlyAmountIncludingTaxYen)}（税込）`,
+									},
+									{
+										label: "税抜価格",
+										value: yenLabel(contract.monthlyAmountExcludingTaxYen),
+									},
+									{
+										label: "会議時間",
+										value: `${hoursLabel(contract.includedMeetingMinutes)} 時間 / 月`,
+									},
+								]),
 						{
 							label: "現在の契約期間",
 							value:
@@ -164,15 +170,17 @@ export default function BillingContractPanel({
 				/>
 			</SectionCard>
 			<SectionCardColumns>
-				<SectionCard title="今月の利用状況">
-					<ProgressBar
-						label="会議時間の利用状況"
-						value={contract.usedMeetingMinutes}
-						max={contract.includedMeetingMinutes}
-						valueText={`${hoursLabel(contract.usedMeetingMinutes)} / ${hoursLabel(contract.includedMeetingMinutes)} 時間`}
-						remainingText={`残り ${hoursLabel(contract.remainingMeetingMinutes)} 時間`}
-					/>
-				</SectionCard>
+				{!awaitingPaymentWithoutPlan && (
+					<SectionCard title="今月の利用状況">
+						<ProgressBar
+							label="会議時間の利用状況"
+							value={contract.usedMeetingMinutes}
+							max={contract.includedMeetingMinutes}
+							valueText={`${hoursLabel(contract.usedMeetingMinutes)} / ${hoursLabel(contract.includedMeetingMinutes)} 時間`}
+							remainingText={`残り ${hoursLabel(contract.remainingMeetingMinutes)} 時間`}
+						/>
+					</SectionCard>
+				)}
 				<SectionCard title="お支払い">
 					<LabelValueList
 						items={[

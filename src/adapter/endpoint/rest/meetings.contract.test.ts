@@ -9,6 +9,7 @@ import {
 	owner,
 	root,
 } from "./testApp";
+import { createFacilitatorApp } from "./createFacilitatorApp";
 import { InMemoryMeetingRecordRepository } from "../../../domain/usecase/testing/inMemoryRepositories";
 
 const meetingId = "meeting-a6";
@@ -711,5 +712,92 @@ describe("meetings and facilitators REST contract", () => {
 			});
 			expect(response.status).toBe(400);
 		}
+	});
+});
+
+function launchableApp(meetingBotAddress: string | undefined) {
+	const meeting = {
+		id: "meeting-launch",
+		tenantId: "tenant-kakuu",
+		organizationId: "organization-root",
+		calendarEventId: "event-launch",
+		title: "打ち合わせ",
+		startsAt: "2026-12-25T20:49:50Z",
+		endsAt: "2026-12-25T20:54:50Z",
+		meetUrl: "https://meet.google.com/abc-wxyz-def",
+		status: "scheduled",
+		facilitatorId: "facilitator",
+	};
+	const tenant = {
+		id: "tenant-kakuu",
+		slug: "kakuu",
+		companyName: "架空商事株式会社",
+		mailDomain: "kakuu.example",
+		retentionDays: null,
+		status: "active",
+	};
+	return createFacilitatorApp({
+		meetings: {
+			findById: async () => ({ ...meeting }),
+			listParticipants: async () => [
+				{
+					meetingId: meeting.id,
+					name: "Guest",
+					email: "guest@example.com",
+					side: "external",
+				},
+			],
+			claimLaunch: async () => "claimed",
+		},
+		tenants: { findById: async () => tenant, list: async () => [tenant] },
+		facilitators: {
+			findById: async () => ({
+				id: "facilitator",
+				tenantId: tenant.id,
+				name: "進行役",
+				voice: "marin",
+				iconKey: null,
+				cameraImageKey: null,
+				lines: [],
+				facilitation: {
+					opening: "",
+					agendaHandOff: "",
+					timeKeeping: "",
+					closing: "",
+					free: "",
+				},
+				joinTiming: "atStart",
+				consentCriterion: "oneExternalParticipant",
+			}),
+		},
+		users: { listByTenant: async () => [] },
+		botApiToken: "test-bot-token",
+		meetingBotAccount: "kakuu-bot",
+		meetingBotAddress,
+	} as never);
+}
+
+describe("bot launch account email", () => {
+	const launch = (app: ReturnType<typeof launchableApp>) =>
+		app.request("/api/bot/meetings/meeting-launch/launch", {
+			method: "POST",
+			headers: { authorization: "Bearer test-bot-token" },
+		});
+
+	it("returns the configured meeting bot address as accountEmail", async () => {
+		const response = await launch(launchableApp("recorder@kakuu.example"));
+		expect(response.status).toBe(200);
+		expect(await json(response)).toMatchObject({
+			account: "kakuu-bot",
+			accountEmail: "recorder@kakuu.example",
+		});
+	});
+
+	it("launches without accountEmail when no meeting bot address is configured", async () => {
+		const response = await launch(launchableApp(undefined));
+		expect(response.status).toBe(200);
+		const body = await json(response);
+		expect(body).toMatchObject({ account: "kakuu-bot" });
+		expect(body).not.toHaveProperty("accountEmail");
 	});
 });

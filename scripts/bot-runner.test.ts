@@ -3,7 +3,7 @@ import { chmod, mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { runMeeting } from "./bot-runner.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -240,6 +240,7 @@ describe("bot runner", () => {
 				question: "recording-and-transcription",
 				state: { phase: "granted" },
 				participant: "external",
+				speakerName: "External speaker",
 			}),
 		);
 		const calls: string[] = [];
@@ -370,6 +371,7 @@ describe("bot runner", () => {
 				question: "recording-and-transcription",
 				state: { phase: "granted" },
 				participant: "external",
+				speakerName: "External speaker",
 			}),
 		);
 		const calls: { url: string; method?: string }[] = [];
@@ -449,6 +451,7 @@ describe("bot runner", () => {
 				question: "recording-and-transcription",
 				state: { phase: "granted" },
 				participant: "external",
+				speakerName: "External speaker",
 			}),
 		);
 		const bodies: number[][] = [];
@@ -623,7 +626,7 @@ describe("bot runner", () => {
 			consentBot,
 			`import { writeFile } from "node:fs/promises";
 const path = process.argv[2];
-await writeFile(path, JSON.stringify({ question: "recording-and-transcription", state: { phase: "granted" }, participant: "external" }));
+await writeFile(path, JSON.stringify({ question: "recording-and-transcription", state: { phase: "granted" }, participant: "external", speakerName: "External speaker" }));
 await new Promise((resolve) => setTimeout(resolve, 1200));
 `,
 		);
@@ -692,7 +695,7 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 				consentBot,
 				`import { appendFile, writeFile } from "node:fs/promises";
 const path = process.argv[2];
-await writeFile(path, JSON.stringify({ question: "${question}", state: { phase: "granted" }, participant: "external" }));
+await writeFile(path, JSON.stringify({ question: "${question}", state: { phase: "granted" }, participant: "external", speakerName: "External speaker" }));
 await new Promise((resolve) => setTimeout(resolve, 1200));
 await appendFile(path, "\\n" + JSON.stringify({ question: "${question}", state: { phase: "refused" }, participant: "unidentified" }));
 await new Promise((resolve) => setTimeout(resolve, 1200));
@@ -978,6 +981,8 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 									question: row.question,
 									state: { phase: row.phase },
 									participant: row.participant,
+									speakerName:
+										row.participant === "external" ? "External speaker" : null,
 								}),
 							)
 							.join("\n"),
@@ -1050,6 +1055,7 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 							question: "recording-and-transcription",
 							state: { phase: "granted" },
 							participant: "external",
+							speakerName: "External speaker",
 						}),
 					);
 					return { exitCode: 0 };
@@ -1101,4 +1107,233 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 			}),
 		).rejects.toThrow("spawn failed");
 	});
+
+	const launchResponse = (extra: Record<string, unknown> = {}) =>
+		new Response(
+			JSON.stringify({
+				meetUrl: "https://meet.google.com/abc-wxyz-def",
+				account: "Kakuu-Bot",
+				hardStopAt: "2026-12-25T21:24:50Z",
+				voiceAgenda: "",
+				facilitatorConfig: {},
+				...extra,
+			}),
+			{ status: 200 },
+		);
+	const accountEmail = "meeting@kakuu.example";
+
+	describe("meeting account registry for the bot", () => {
+		afterEach(() => {
+			vi.unstubAllEnvs();
+		});
+
+		const runWithSpawnHook = async (
+			extra: Record<string, unknown>,
+			inspect: (env: NodeJS.ProcessEnv | undefined) => Promise<void>,
+		) => {
+			const workDir = await mkdtemp(
+				join(tmpdir(), "facilitator-runner-registry-"),
+			);
+			await runMeeting({
+				baseUrl: "http://localhost:8787",
+				token: "token",
+				meetingId: "meeting-registry",
+				botCommand: ["node", "fake-bot.mjs"],
+				workDir,
+				costLimitUsd: 1,
+				fetchImpl: async (url: string) =>
+					url.endsWith("/launch") ? launchResponse(extra) : new Response("{}"),
+				spawnImpl: async (
+					_args: string[],
+					options?: { env: NodeJS.ProcessEnv },
+				) => {
+					await inspect(options?.env);
+					return { exitCode: 0 };
+				},
+			});
+		};
+
+		const runWithChildProcess = async (extra: Record<string, unknown>) => {
+			const workDir = await mkdtemp(
+				join(tmpdir(), "facilitator-runner-child-env-"),
+			);
+			const bot = join(workDir, "env-bot.mjs");
+			const observedPath = join(workDir, "observed.json");
+			await writeFile(
+				bot,
+				`import { readFile, writeFile } from "node:fs/promises";
+const path = process.env.MEET_ACCOUNTS_FILE;
+const registry = path ? await readFile(path, "utf8").catch(() => null) : null;
+await writeFile(process.argv[2], JSON.stringify({ path: path ?? null, registry }));
+`,
+			);
+			await runMeeting({
+				baseUrl: "http://localhost:8787",
+				token: "token",
+				meetingId: "meeting-child-env",
+				botCommand: ["node", bot, observedPath],
+				workDir,
+				costLimitUsd: 1,
+				fetchImpl: async (url: string) =>
+					url.endsWith("/launch") ? launchResponse(extra) : new Response("{}"),
+			});
+			return JSON.parse(await readFile(observedPath, "utf8")) as {
+				path: string | null;
+				registry: string | null;
+			};
+		};
+
+		const expectedRegistry = [
+			{
+				key: "kakuu-bot",
+				email: accountEmail,
+				profileDir: "/srv/kakuu/bot-profile",
+				voiceConsentEnabled: true,
+			},
+		];
+
+		it("passes the spawn hook an environment naming a registry for the launch account", async () => {
+			vi.stubEnv("BOT_PROFILE_DIR", "/srv/kakuu/bot-profile");
+			vi.stubEnv("MEET_ACCOUNTS_FILE", undefined);
+			let env: NodeJS.ProcessEnv | undefined;
+			let registry: unknown;
+			await runWithSpawnHook({ accountEmail }, async (childEnv) => {
+				env = childEnv;
+				if (childEnv?.MEET_ACCOUNTS_FILE)
+					registry = JSON.parse(
+						await readFile(childEnv.MEET_ACCOUNTS_FILE, "utf8"),
+					);
+			});
+			expect(env?.MEET_ACCOUNTS_FILE).toEqual(expect.any(String));
+			expect(env?.PATH).toBe(process.env.PATH);
+			expect(registry).toEqual(expectedRegistry);
+		});
+
+		it("gives the real bot process the same registry", async () => {
+			vi.stubEnv("BOT_PROFILE_DIR", "/srv/kakuu/bot-profile");
+			vi.stubEnv("MEET_ACCOUNTS_FILE", undefined);
+			const observed = await runWithChildProcess({ accountEmail });
+			expect(observed.registry).not.toBeNull();
+			expect(JSON.parse(observed.registry ?? "null")).toEqual(expectedRegistry);
+		});
+
+		it("passes an already configured registry to the spawn hook unchanged", async () => {
+			vi.stubEnv("BOT_PROFILE_DIR", "/srv/kakuu/bot-profile");
+			vi.stubEnv("MEET_ACCOUNTS_FILE", "/srv/kakuu/accounts.json");
+			let env: NodeJS.ProcessEnv | undefined;
+			await runWithSpawnHook({ accountEmail }, async (childEnv) => {
+				env = childEnv;
+			});
+			expect(env?.MEET_ACCOUNTS_FILE).toBe("/srv/kakuu/accounts.json");
+		});
+
+		it.each([
+			{
+				name: "a configured registry is inherited",
+				profileDir: "/srv/kakuu/bot-profile",
+				configured: "/srv/kakuu/accounts.json",
+				extra: { accountEmail },
+			},
+			{
+				name: "no registry without an account email",
+				profileDir: "/srv/kakuu/bot-profile",
+				configured: undefined,
+				extra: {},
+			},
+			{
+				name: "no registry without a bot profile directory",
+				profileDir: undefined,
+				configured: undefined,
+				extra: { accountEmail },
+			},
+		])(
+			"real bot process environment: $name",
+			async ({ profileDir, configured, extra }) => {
+				vi.stubEnv("BOT_PROFILE_DIR", profileDir);
+				vi.stubEnv("MEET_ACCOUNTS_FILE", configured);
+				const observed = await runWithChildProcess(extra);
+				expect(observed.path).toBe(configured ?? null);
+			},
+		);
+	});
+
+	it.each(
+		(["recording-and-transcription", "transcription"] as const).flatMap(
+			(question) =>
+				[
+					{ label: "null", speaker: { speakerName: null } },
+					{ label: "empty", speaker: { speakerName: "" } },
+					{ label: "absent", speaker: {} },
+				].map((variant) => ({ question, ...variant })),
+		),
+	)(
+		"treats an external grant with a $label speakerName as no permission: $question",
+		async ({ question, speaker }) => {
+			const workDir = await mkdtemp(
+				join(tmpdir(), "facilitator-runner-unnamed-grant-"),
+			);
+			await writeFile(join(workDir, "meet-recording.mp4"), "recording");
+			await writeFile(join(workDir, "ffmpeg"), "#!/bin/sh\nexit 0\n");
+			await writeFile(join(workDir, "ffprobe"), "#!/bin/sh\nprintf '1\\n'\n");
+			await chmod(join(workDir, "ffmpeg"), 0o755);
+			await chmod(join(workDir, "ffprobe"), 0o755);
+			const rows = [
+				...(question === "transcription"
+					? [
+							{
+								question: "recording-and-transcription",
+								state: { phase: "refused" },
+								participant: "external",
+							},
+						]
+					: []),
+				{ question, state: { phase: "asking" }, participant: null },
+				{
+					question,
+					state: { phase: "granted" },
+					participant: "external",
+					...speaker,
+				},
+			];
+			const statuses: string[] = [];
+			const calls: string[] = [];
+			const fetchImpl = async (url: string, init?: RequestInit) => {
+				calls.push(url);
+				if (url.endsWith("/launch")) return launchResponse();
+				if (url.endsWith("/status"))
+					statuses.push(JSON.parse(String(init?.body)).status);
+				if (url.endsWith("/recording/uploads"))
+					return new Response(
+						JSON.stringify({ uploadId: "upload-unnamed", partSizeBytes: 100 }),
+						{ status: 201 },
+					);
+				return new Response(
+					JSON.stringify({ partNumber: 1, etag: "etag-unnamed" }),
+				);
+			};
+			vi.stubEnv("PATH", `${workDir}:${process.env.PATH ?? ""}`);
+			try {
+				await runMeeting({
+					baseUrl: "http://localhost:8787",
+					token: "token",
+					meetingId: "meeting-unnamed-grant",
+					botCommand: ["node", "fake-bot.mjs"],
+					workDir,
+					costLimitUsd: 1,
+					fetchImpl,
+					spawnImpl: async () => {
+						await writeFile(
+							join(workDir, "voice-consent.jsonl"),
+							rows.map((row) => JSON.stringify(row)).join("\n"),
+						);
+						return { exitCode: 0 };
+					},
+				});
+			} finally {
+				vi.unstubAllEnvs();
+			}
+			expect(statuses).toEqual(["askingConsent"]);
+			expect(calls.filter((url) => url.includes("/recording"))).toEqual([]);
+		},
+	);
 });

@@ -427,6 +427,12 @@ export class InMemoryUserPasswordResetRepository
 	async findByUserId(userId: string) {
 		return this.rows.get(userId) ?? null;
 	}
+	async markUsed(userId: string, usedAtIso: string) {
+		const row = this.rows.get(userId);
+		if (!row || row.usedAtIso !== null) return false;
+		this.rows.set(userId, { ...row, usedAtIso });
+		return true;
+	}
 	async recordFailedAttempt(userId: string, maxFailedAttempts: number) {
 		const row = this.rows.get(userId);
 		if (
@@ -454,6 +460,21 @@ export class InMemoryUserTwoFactorAuthenticationRepository
 	async findByUserId(userId: string) {
 		return this.rows.get(userId) ?? null;
 	}
+	async replaceIfUnchanged(
+		expected: UserTwoFactorAuthentication,
+		next: UserTwoFactorAuthentication,
+	) {
+		const row = this.rows.get(expected.userId);
+		if (
+			!row ||
+			row.lastUsedTimeStep !== expected.lastUsedTimeStep ||
+			JSON.stringify(row.backupCodeHashes) !==
+				JSON.stringify(expected.backupCodeHashes)
+		)
+			return false;
+		this.rows.set(expected.userId, next);
+		return true;
+	}
 	async deleteByUserId(userId: string) {
 		this.rows.delete(userId);
 	}
@@ -468,6 +489,12 @@ export class InMemoryUserLoginChallengeRepository
 	}
 	async findByTokenHash(tokenHash: string) {
 		return this.rows.get(tokenHash) ?? null;
+	}
+	async markUsed(tokenHash: string, usedAtIso: string) {
+		const row = this.rows.get(tokenHash);
+		if (!row || row.usedAtIso !== null) return false;
+		this.rows.set(tokenHash, { ...row, usedAtIso });
+		return true;
 	}
 	async recordFailedAttempt(tokenHash: string, maxFailedAttempts: number) {
 		const row = this.rows.get(tokenHash);

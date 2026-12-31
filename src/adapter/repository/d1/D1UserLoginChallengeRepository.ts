@@ -41,6 +41,16 @@ export class D1UserLoginChallengeRepository
 			.run();
 	}
 
+	async markUsed(tokenHash: string, usedAtIso: string) {
+		const row = await this.db
+			.prepare(
+				"UPDATE user_login_challenges SET used_at_iso = ? WHERE token_hash = ? AND used_at_iso IS NULL RETURNING token_hash",
+			)
+			.bind(usedAtIso, tokenHash)
+			.first<{ token_hash: string }>();
+		return row !== null;
+	}
+
 	async recordFailedAttempt(tokenHash: string, maxFailedAttempts: number) {
 		const row = await this.db
 			.prepare(

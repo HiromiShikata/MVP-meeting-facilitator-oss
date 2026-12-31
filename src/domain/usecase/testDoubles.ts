@@ -249,6 +249,13 @@ export class InMemoryUserEmailVerificationRepository
 		if (index === -1) this.rows.push(verification);
 		else this.rows[index] = verification;
 	}
+	async markUsed(id: string, usedAtIso: string) {
+		const index = this.rows.findIndex((row) => row.id === id);
+		const row = this.rows[index];
+		if (!row || row.usedAtIso !== null) return false;
+		this.rows[index] = { ...row, usedAtIso };
+		return true;
+	}
 	async recordFailedAttempt(id: string, maxFailedAttemptCount: number) {
 		const index = this.rows.findIndex((row) => row.id === id);
 		const row = this.rows[index];

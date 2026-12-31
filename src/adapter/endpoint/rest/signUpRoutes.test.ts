@@ -49,6 +49,12 @@ class MemoryVerificationRepository {
 	async save(verification: UserEmailVerification) {
 		this.rows.set(verification.id, verification);
 	}
+	async markUsed(id: string, usedAtIso: string) {
+		const row = this.rows.get(id);
+		if (!row || row.usedAtIso !== null) return false;
+		this.rows.set(id, { ...row, usedAtIso });
+		return true;
+	}
 	async recordFailedAttempt(id: string, maxFailedAttemptCount: number) {
 		const row = this.rows.get(id);
 		if (

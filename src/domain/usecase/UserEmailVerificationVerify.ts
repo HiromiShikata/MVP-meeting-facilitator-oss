@@ -36,7 +36,8 @@ export async function UserEmailVerificationVerify(
 	if (
 		constantTimeEqual(await deps.hashCode(input.code), verification.codeHash)
 	) {
-		await deps.verifications.save({ ...verification, usedAtIso: nowIso });
+		if (!(await deps.verifications.markUsed(verification.id, nowIso)))
+			return { ok: false as const, reason: "codeUsed" as const };
 		return {
 			ok: true as const,
 			userEmailVerificationId: verification.id,

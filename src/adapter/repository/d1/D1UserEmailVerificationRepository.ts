@@ -59,6 +59,16 @@ export class D1UserEmailVerificationRepository
 			)
 			.run();
 	}
+	async markUsed(id: string, usedAtIso: string) {
+		const row = await this.db
+			.prepare(
+				"UPDATE user_email_verifications SET used_at_iso = ? WHERE id = ? AND used_at_iso IS NULL RETURNING id",
+			)
+			.bind(usedAtIso, id)
+			.first<{ id: string }>();
+		return row !== null;
+	}
+
 	async recordFailedAttempt(id: string, maxFailedAttemptCount: number) {
 		const row = await this.db
 			.prepare(

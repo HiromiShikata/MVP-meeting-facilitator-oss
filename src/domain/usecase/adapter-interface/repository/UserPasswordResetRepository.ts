@@ -6,6 +6,8 @@ export interface UserPasswordResetRepository {
 	 * Atomically counts one attempt on an unused reset that is below the limit.
 	 * Returns the count after the increment, or null when no row changed.
 	 */
+	/** Marks an unused reset as used. Returns false when no row changed. */
+	markUsed(userId: string, usedAtIso: string): Promise<boolean>;
 	recordFailedAttempt(
 		userId: string,
 		maxFailedAttempts: number,

@@ -65,8 +65,12 @@ export async function UserLoginTwoFactorVerify(
 		return { ok: false as const, reason: "tenantStopped" as const };
 	if (user.status === "suspended")
 		return { ok: false as const, reason: "userSuspended" as const };
-	await deps.twoFactors.save(verified.twoFactor);
-	await deps.challenges.save({ ...challenge, usedAtIso: nowIso });
+	if (!(await deps.challenges.markUsed(challenge.tokenHash, nowIso)))
+		return invalid;
+	if (
+		!(await deps.twoFactors.replaceIfUnchanged(twoFactor, verified.twoFactor))
+	)
+		return invalid;
 	const sessionToken = deps.newSessionToken();
 	const now = Date.parse(nowIso);
 	await deps.sessions.save({

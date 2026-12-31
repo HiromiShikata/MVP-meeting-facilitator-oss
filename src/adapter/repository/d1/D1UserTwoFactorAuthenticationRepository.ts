@@ -48,6 +48,27 @@ export class D1UserTwoFactorAuthenticationRepository
 		return row ? map(row) : null;
 	}
 
+	async replaceIfUnchanged(
+		expected: UserTwoFactorAuthentication,
+		next: UserTwoFactorAuthentication,
+	) {
+		const row = await this.db
+			.prepare(
+				"UPDATE user_two_factor_authentications SET encrypted_secret = ?, enabled = ?, last_used_time_step = ?, backup_code_hashes_json = ? WHERE user_id = ? AND last_used_time_step IS ? AND backup_code_hashes_json = ? RETURNING user_id",
+			)
+			.bind(
+				next.encryptedSecret,
+				next.enabled ? 1 : 0,
+				next.lastUsedTimeStep,
+				JSON.stringify(next.backupCodeHashes),
+				expected.userId,
+				expected.lastUsedTimeStep,
+				JSON.stringify(expected.backupCodeHashes),
+			)
+			.first<{ user_id: string }>();
+		return row !== null;
+	}
+
 	async deleteByUserId(userId: string) {
 		await this.db
 			.prepare("DELETE FROM user_two_factor_authentications WHERE user_id = ?")

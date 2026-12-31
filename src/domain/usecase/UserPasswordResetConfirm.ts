@@ -40,7 +40,7 @@ export async function UserPasswordResetConfirm(
 	if (failedAttempts === null) return invalid;
 	const codeHash = await deps.hashToken(`${user.id}:${input.code}`);
 	if (!secureEquals(codeHash, reset.codeHash)) return invalid;
-	await deps.passwordResets.save({ ...reset, usedAtIso: nowIso });
+	if (!(await deps.passwordResets.markUsed(user.id, nowIso))) return invalid;
 	await deps.users.save({
 		...user,
 		passwordHash: await deps.hashPassword(input.newPassword),

@@ -348,11 +348,19 @@ describe("TenantStripeEventApply idempotency and ordering", () => {
 	});
 
 	it("does not move the state back when an older notification arrives later", async () => {
-		const { contractRepository, eventRepository, deps } = setup([
-			contractOf("active", {
-				lastStripeEventAtIso: "2026-01-10T00:00:00.000Z",
-			}),
-		]);
+		const { contractRepository, eventRepository, paymentRepository, deps } =
+			setup([
+				contractOf("active", {
+					lastStripeEventAtIso: "2026-01-10T00:00:00.000Z",
+				}),
+			]);
+		await paymentRepository.save({
+			stripeInvoiceId: "in_evt_later",
+			tenantId: "tenant-a",
+			result: "succeeded",
+			amountIncludingTaxYen: 1100,
+			occurredAtIso: "2026-01-08T00:00:00.000Z",
+		});
 		expect(
 			await TenantStripeEventApply(
 				deps,

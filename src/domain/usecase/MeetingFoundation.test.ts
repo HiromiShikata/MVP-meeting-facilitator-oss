@@ -611,7 +611,7 @@ describe("meeting foundation domain contract", () => {
 			meetUrl: "https://meet.google.com/abc-wxyz-def",
 			account: "kakuu-bot",
 			hardStopAt: "2026-12-25T21:24:50.000Z",
-			internalSpeakerNames: ["あなた", "白石美咲", "青山花子"],
+			internalSpeakerNames: ["あなた", "白石美咲", "青山花子", "aoyama hanako"],
 			externalSpeakerNames: ["Misaki Shiraishi"],
 		});
 	});

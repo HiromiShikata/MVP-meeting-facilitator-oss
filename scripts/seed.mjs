@@ -96,8 +96,8 @@ const wranglerArguments = [
 	...(process.argv.includes("--production")
 		? []
 		: process.env.E2E_PERSIST_DIR
-		? ["--persist-to", process.env.E2E_PERSIST_DIR]
-		: []),
+			? ["--persist-to", process.env.E2E_PERSIST_DIR]
+			: []),
 	"--command",
 	seededSql,
 ];

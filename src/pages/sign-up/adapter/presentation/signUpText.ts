@@ -4,6 +4,9 @@ import { SIGN_UP_MIN_PASSWORD_LENGTH } from "../../domain/SignUp";
 export const SIGN_UP_NETWORK_ERROR =
 	"送信できませんでした。もう一度お試しください";
 
+export const SIGN_UP_NOT_ACCEPTED_TEXT =
+	"現在、新規のお申し込みを受け付けていません。";
+
 export const SIGN_UP_TOO_MANY_MAIL_REQUESTS_TEXT =
 	"確認メールの送信回数が多すぎます。しばらく時間をおいてから、もう一度お試しください";
 

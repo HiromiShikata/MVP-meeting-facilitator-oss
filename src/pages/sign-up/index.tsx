@@ -11,6 +11,7 @@ import {
 	SIGN_UP_ACCOUNT_PROBLEM_TEXT,
 	SIGN_UP_CODE_FORMAT_TEXT,
 	SIGN_UP_NETWORK_ERROR,
+	SIGN_UP_NOT_ACCEPTED_TEXT,
 	SIGN_UP_PAY_ERROR_TEXT,
 	SIGN_UP_TOO_MANY_MAIL_REQUESTS_TEXT,
 	SIGN_UP_VERIFY_ERROR_TEXT,
@@ -48,6 +49,8 @@ export type SignUpPageProps = { step: SignUpStep };
 function errorTextOf(error: unknown, messages: Record<string, string>): string {
 	if (error instanceof SignUpApiError) {
 		if (error.status === 429) return SIGN_UP_TOO_MANY_MAIL_REQUESTS_TEXT;
+		if (error.reason === "http403" || error.reason === "signUpNotAccepted")
+			return SIGN_UP_NOT_ACCEPTED_TEXT;
 		const text = messages[error.reason];
 		if (text !== undefined) return text;
 	}
@@ -100,9 +103,7 @@ function SignUpAccountStep() {
 	};
 	return (
 		<PublicPageLayout productName={productName} width="narrow">
-			{invited && (
-				<p role="status">現在、新規のお申し込みを受け付けていません。</p>
-			)}
+			{invited && <p role="status">{SIGN_UP_NOT_ACCEPTED_TEXT}</p>}
 			<SignUpAccountForm
 				values={values}
 				onFieldChange={onFieldChange}

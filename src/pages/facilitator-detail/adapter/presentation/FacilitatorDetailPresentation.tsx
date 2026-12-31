@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { MeetingFacilitator } from "../../../../domain/entity/MeetingFacilitator";
 import { Alert } from "../../../../components/ui";
 const labels: Record<string, string> = {
@@ -75,15 +75,6 @@ export default function FacilitatorDetailPresentation({
 			]),
 		),
 	);
-	const lineTextRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
-	useEffect(() => {
-		for (const textarea of Object.values(lineTextRefs.current)) {
-			if (textarea) {
-				textarea.style.height = "auto";
-				textarea.style.height = `${textarea.scrollHeight + 2}px`;
-			}
-		}
-	}, [facilitator.lines]);
 	const save = () =>
 		onSave({
 			...facilitator,
@@ -254,23 +245,25 @@ export default function FacilitatorDetailPresentation({
 								<tr key={line.sceneKey}>
 									<td>{labels[line.sceneKey] ?? line.sceneKey}</td>
 									<td>
-										<textarea
-											ref={(textarea) => {
-												lineTextRefs.current[line.sceneKey] = textarea;
-											}}
-											rows={3}
-											value={line.text}
-											onChange={(event) =>
-												setFacilitator({
-													...facilitator,
-													lines: facilitator.lines.map((current) =>
-														current.sceneKey === line.sceneKey
-															? { ...current, text: event.target.value }
-															: current,
-													),
-												})
-											}
-										/>
+										<div
+											className="facilitator-line-textarea"
+											data-value={line.text}
+										>
+											<textarea
+												rows={3}
+												value={line.text}
+												onChange={(event) =>
+													setFacilitator({
+														...facilitator,
+														lines: facilitator.lines.map((current) =>
+															current.sceneKey === line.sceneKey
+																? { ...current, text: event.target.value }
+																: current,
+														),
+													})
+												}
+											/>
+										</div>
 									</td>
 									<td>
 										<input

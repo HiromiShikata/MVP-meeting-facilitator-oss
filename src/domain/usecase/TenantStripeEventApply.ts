@@ -331,6 +331,20 @@ export async function TenantStripeEventApply(
 			processedAtIso,
 		});
 	};
+	const savePaymentRow = async (tenantId: string) => {
+		if (
+			event.type !== "invoice.paid" &&
+			event.type !== "invoice.payment_failed"
+		)
+			return;
+		await deps.payments.save({
+			stripeInvoiceId: event.invoiceId,
+			tenantId,
+			result: event.type === "invoice.paid" ? "succeeded" : "failed",
+			amountIncludingTaxYen: event.amountDueYen,
+			occurredAtIso: event.createdAtIso,
+		});
+	};
 	if (event.type === "unhandled") {
 		await markProcessed(null);
 		return { applied: false, reason: "unhandledEventType" };
@@ -360,18 +374,12 @@ export async function TenantStripeEventApply(
 		if (contract.stripeSubscriptionId === null)
 			return { applied: false, reason: "contractNotReady" };
 		if (contract.stripeSubscriptionId !== event.subscriptionId) {
+			await savePaymentRow(contract.tenantId);
 			await markProcessed(contract.tenantId);
 			return { applied: false, reason: "otherSubscription" };
 		}
 	}
-	if (event.type === "invoice.paid" || event.type === "invoice.payment_failed")
-		await deps.payments.save({
-			stripeInvoiceId: event.invoiceId,
-			tenantId: contract.tenantId,
-			result: event.type === "invoice.paid" ? "succeeded" : "failed",
-			amountIncludingTaxYen: event.amountDueYen,
-			occurredAtIso: event.createdAtIso,
-		});
+	await savePaymentRow(contract.tenantId);
 	const next = transition(
 		contract,
 		event,

@@ -213,10 +213,20 @@ describe("CalendarInvitationSyncRun", () => {
 });
 
 it("skips calendar synchronization when all Google Calendar credentials are empty", async () => {
- const fetch = vi.fn();
- const invitations = { receive: vi.fn(), cancelByCalendarEventId: vi.fn() };
- const result = await CalendarInvitationSyncRun({ env: { DB: {} as never, GOOGLE_CALENDAR_CLIENT_ID: "", GOOGLE_CALENDAR_CLIENT_SECRET: "", GOOGLE_CALENDAR_REFRESH_TOKEN: "", MEETING_BOT_ADDRESS: "" }, invitations, fetch });
- expect(result).toBeDefined();
- expect(fetch).not.toHaveBeenCalled();
- expect(invitations.receive).not.toHaveBeenCalled();
+	const fetch = vi.fn();
+	const invitations = { receive: vi.fn(), cancelByCalendarEventId: vi.fn() };
+	const result = await CalendarInvitationSyncRun({
+		env: {
+			DB: {} as never,
+			GOOGLE_CALENDAR_CLIENT_ID: "",
+			GOOGLE_CALENDAR_CLIENT_SECRET: "",
+			GOOGLE_CALENDAR_REFRESH_TOKEN: "",
+			MEETING_BOT_ADDRESS: "",
+		},
+		invitations,
+		fetch,
+	});
+	expect(result).toBeDefined();
+	expect(fetch).not.toHaveBeenCalled();
+	expect(invitations.receive).not.toHaveBeenCalled();
 });

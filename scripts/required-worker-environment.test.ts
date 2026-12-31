@@ -67,22 +67,37 @@ describe("missingRequiredEnvironmentNames", () => {
 describe("deployment environment contract", () => {
 	it("names every deploy variable and only the optional sign-up variable", () => {
 		expect([...requiredDeployVariableNames]).toEqual([
-			"APP_BASE_URL", "SES_REGION", "MAIL_FROM_ADDRESS",
-			"PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN", "PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN",
-			"PAID_PLAN_INCLUDED_MEETING_MINUTES", "PAID_PLAN_STRIPE_PRICE_ID",
-			"PAID_PLAN_STRIPE_TAX_RATE_ID", "VOICE_COST_LIMIT_USD",
+			"APP_BASE_URL",
+			"SES_REGION",
+			"MAIL_FROM_ADDRESS",
+			"PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN",
+			"PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN",
+			"PAID_PLAN_INCLUDED_MEETING_MINUTES",
+			"PAID_PLAN_STRIPE_PRICE_ID",
+			"PAID_PLAN_STRIPE_TAX_RATE_ID",
+			"VOICE_COST_LIMIT_USD",
 		]);
 		expect([...optionalDeployVariableNames]).toEqual(["PAID_SIGN_UP_ENABLED"]);
 	});
 
 	it("requires core secrets always and paid secrets only when enabled", () => {
 		expect(requiredDeploySecretNames(false)).toEqual([
-			"SECRET_ENCRYPTION_KEY", "BOT_API_TOKEN", "BOT_PROFILE_ENCRYPTION_KEY", "OPENAI_API_KEY",
+			"SECRET_ENCRYPTION_KEY",
+			"BOT_API_TOKEN",
+			"BOT_PROFILE_ENCRYPTION_KEY",
+			"OPENAI_API_KEY",
 		]);
 		expect(requiredDeploySecretNames(true)).toEqual([
-			"SECRET_ENCRYPTION_KEY", "BOT_API_TOKEN", "BOT_PROFILE_ENCRYPTION_KEY", "OPENAI_API_KEY",
-			"CODE_HASH_KEY", "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "OPERATOR_EMAIL",
-			"STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET",
+			"SECRET_ENCRYPTION_KEY",
+			"BOT_API_TOKEN",
+			"BOT_PROFILE_ENCRYPTION_KEY",
+			"OPENAI_API_KEY",
+			"CODE_HASH_KEY",
+			"SES_ACCESS_KEY_ID",
+			"SES_SECRET_ACCESS_KEY",
+			"OPERATOR_EMAIL",
+			"STRIPE_SECRET_KEY",
+			"STRIPE_WEBHOOK_SECRET",
 		]);
 	});
 });

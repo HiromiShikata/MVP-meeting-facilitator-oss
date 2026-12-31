@@ -106,7 +106,9 @@ describe("prepare production deploy script", () => {
 		expect(result.code).toBe(0);
 		for (const [name, value] of Object.entries(deployValues))
 			expect(updated).toContain(`${name} = "${value}"`);
-		expect(updated).toContain(`FACILITATOR_URL = "${deployValues.APP_BASE_URL}"`);
+		expect(updated).toContain(
+			`FACILITATOR_URL = "${deployValues.APP_BASE_URL}"`,
+		);
 	});
 
 	it("does not fail when deploy variables are absent", async () => {
@@ -117,9 +119,15 @@ describe("prepare production deploy script", () => {
 
 	it("escapes TOML deploy variable values", async () => {
 		const path = await createTemporaryWranglerToml();
-		const result = await runPreparation([path], { ...values, ...deployValues, MAIL_FROM_ADDRESS: 'a"b\\c@example.test' });
+		const result = await runPreparation([path], {
+			...values,
+			...deployValues,
+			MAIL_FROM_ADDRESS: 'a"b\\c@example.test',
+		});
 		expect(result.code).toBe(0);
-		expect(await readFile(path, "utf8")).toContain('MAIL_FROM_ADDRESS = "a\\"b\\\\c@example.test"');
+		expect(await readFile(path, "utf8")).toContain(
+			'MAIL_FROM_ADDRESS = "a\\"b\\\\c@example.test"',
+		);
 	});
 
 	it("passes every deploy variable from repository variables in the workflow", async () => {

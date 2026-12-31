@@ -9,6 +9,7 @@ import type {
 	Clock,
 	ObjectStorage,
 } from "../../../domain/usecase/adapter-interface/repository";
+import type { UserRepository } from "../../../domain/usecase/adapter-interface/repository";
 import type { TenantAuditLogRepository } from "../../../domain/usecase/adapter-interface/repository/TenantAuditLogRepository";
 import type { TenantDataExportRepository } from "../../../domain/usecase/adapter-interface/repository/TenantDataExportRepository";
 import type { TenantDataRepository } from "../../../domain/usecase/adapter-interface/repository/TenantDataRepository";
@@ -25,6 +26,8 @@ export type TenantAuditAuthorization =
 	| { status: "forbidden" };
 export type TenantAuditRoutesDeps = {
 	auditLogs: TenantAuditLogRepository;
+	/** Resolves acting-user names. Optional so the audit list works without a user lookup; when absent, userName is null. */
+	users?: UserRepository;
 	dataExports: TenantDataExportRepository;
 	tenantData: TenantDataRepository;
 	objectStorage: ObjectStorage;
@@ -54,9 +57,10 @@ const parseLimit = (value: string | undefined): number | null => {
 	return limit >= 1 && limit <= MAX_LIMIT ? limit : null;
 };
 
-const auditLogJson = (log: TenantAuditLog) => ({
+const auditLogJson = (log: TenantAuditLog, userName: string | null) => ({
 	id: log.id,
 	userId: log.userId,
+	userName,
 	action: log.action,
 	targetType: log.targetType,
 	targetId: log.targetId,
@@ -95,6 +99,36 @@ export function createTenantAuditRoutes(deps: TenantAuditRoutesDeps) {
 			}),
 		);
 
+	// The name is joined on the server and only taken from the same tenant;
+	// a user id that has no row in that tenant maps to null.
+	const actorNamesInTenant = async (
+		items: TenantAuditLog[],
+		tenantId: string,
+	): Promise<Map<string, string>> => {
+		if (!deps.users) return new Map();
+		const users = deps.users;
+		const userIds = [
+			...new Set(
+				items
+					.map((log) => log.userId)
+					.filter((userId): userId is string => userId !== null),
+			),
+		];
+		const entries = await Promise.all(
+			userIds.map(async (userId) => {
+				const user = await users.findById(userId);
+				return user !== null && user.tenantId === tenantId
+					? ([userId, user.name] as const)
+					: null;
+			}),
+		);
+		return new Map(
+			entries.filter(
+				(entry): entry is readonly [string, string] => entry !== null,
+			),
+		);
+	};
+
 	const guard = async (context: Context, permission: TenantAuditPermission) => {
 		const who = await deps.authorize(context, permission);
 		if (who.status === "unauthenticated")
@@ -123,8 +157,14 @@ export function createTenantAuditRoutes(deps: TenantAuditRoutesDeps) {
 			limit: limit + 1,
 		});
 		const items = logs.slice(0, limit);
+		const userNames = await actorNamesInTenant(items, guarded.who.tenantId);
 		return context.json({
-			items: items.map(auditLogJson),
+			items: items.map((log) =>
+				auditLogJson(
+					log,
+					log.userId === null ? null : (userNames.get(log.userId) ?? null),
+				),
+			),
 			nextCursor:
 				logs.length > limit ? (items[items.length - 1]?.id ?? null) : null,
 		});

@@ -7,6 +7,8 @@ import type {
 export type AuditLogItem = {
 	id: string;
 	userId: string | null;
+	/** Display name of the acting user, joined on the server in the same tenant. null when no user row exists. */
+	userName: string | null;
 	action: AuditActionKey;
 	targetType: AuditTargetTypeKey;
 	targetId: string | null;

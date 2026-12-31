@@ -177,6 +177,7 @@ export function mountFeatureRoutes(
 		"/api",
 		createTenantAuditRoutes({
 			auditLogs: extra.audit.auditLogs,
+			users: deps.users,
 			dataExports: extra.audit.dataExports,
 			tenantData: extra.audit.tenantData,
 			objectStorage: extra.audit.objectStorage,

@@ -26,16 +26,11 @@ const occurredAtFormatter = new Intl.DateTimeFormat("ja-JP", {
 	minute: "2-digit",
 });
 
-const toRowView = (
-	item: AuditLogItem,
-	userNames: Map<string, string>,
-): AuditLogRowView => ({
+const toRowView = (item: AuditLogItem): AuditLogRowView => ({
 	id: item.id,
 	occurredAtText: occurredAtFormatter.format(new Date(item.occurredAtIso)),
 	userName:
-		item.userId === null
-			? "システム"
-			: (userNames.get(item.userId) ?? "不明な利用者"),
+		item.userId === null ? "システム" : (item.userName ?? "不明な利用者"),
 	actionLabel: auditActionLabel(item.action),
 	targetLabel: auditTargetTypeLabel(item.targetType),
 });
@@ -87,15 +82,13 @@ export default function SettingsAuditLogPage(
 		};
 	}, [period, userId]);
 
-	const userNames = new Map(users.map((user) => [user.id, user.name]));
-
 	return (
 		<AuditLogPanel
 			status={status}
 			period={period}
 			userId={userId}
 			users={users}
-			rows={items.map((item) => toRowView(item, userNames))}
+			rows={items.map(toRowView)}
 			hasMore={nextCursor !== null}
 			onChangePeriod={setPeriod}
 			onChangeUser={setUserId}

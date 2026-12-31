@@ -5,4 +5,5 @@ export type Tenant = {
 	mailDomain: string | null;
 	retentionDays: number | null;
 	status: "active" | "stopped";
+	stoppedAtIso?: string | null;
 };

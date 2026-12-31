@@ -148,6 +148,18 @@ const transition = (
 	}
 };
 
+const isStoppingStatus = (status: TenantContract["status"]) =>
+	status === "paymentFailed" || status === "ended";
+
+const recordStopInstant = (
+	before: TenantContract,
+	after: TenantContract,
+	eventCreatedAtIso: string,
+): TenantContract =>
+	!isStoppingStatus(before.status) && isStoppingStatus(after.status)
+		? { ...after, stoppedAtIso: eventCreatedAtIso }
+		: after;
+
 const isStalePaymentFailureStillCurrent = async (
 	payments: TenantPaymentRepository,
 	contract: TenantContract,
@@ -245,7 +257,11 @@ export async function TenantStripeEventApply(
 		await markProcessed(contract.tenantId);
 		return { applied: false, reason: "staleEvent" };
 	}
-	const next = transition(contract, event);
+	const next = recordStopInstant(
+		contract,
+		transition(contract, event),
+		event.createdAtIso,
+	);
 	if (event.type === "invoice.paid")
 		await deps.payments.save({
 			stripeInvoiceId: event.invoiceId,

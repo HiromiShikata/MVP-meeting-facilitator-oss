@@ -88,7 +88,10 @@ export interface MeetingRepository {
 		meetingId: string,
 		status: MeetingStatus,
 	): Promise<"saved" | "leftUnchanged">;
-	claimLaunch(id: string): Promise<"claimed" | "notScheduled">;
+	claimLaunch(
+		id: string,
+		startedAtIso: string,
+	): Promise<"claimed" | "notScheduled">;
 	saveFromInvitation(meeting: Meeting): Promise<"saved" | "leftUnchanged">;
 	replaceParticipants(
 		meetingId: string,

@@ -240,10 +240,11 @@ export class InMemoryMeetingRepository implements MeetingRepository {
 		meeting.status = status;
 		return "saved" as const;
 	}
-	async claimLaunch(id: string) {
+	async claimLaunch(id: string, startedAtIso: string) {
 		const meeting = this.rows.get(id);
 		if (meeting?.status !== "scheduled") return "notScheduled" as const;
 		meeting.status = "waitingAdmission";
+		meeting.startedAtIso ??= startedAtIso;
 		return "claimed" as const;
 	}
 	async saveFromInvitation(meeting: Meeting) {

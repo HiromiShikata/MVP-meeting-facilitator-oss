@@ -13,6 +13,7 @@ const map = (r: Record<string, unknown>): Meeting => ({
 	meetUrl: String(r.meet_url),
 	status: r.status as Meeting["status"],
 	facilitatorId: (r.facilitator_id as string | null) ?? null,
+	...(r.started_at_iso ? { startedAtIso: String(r.started_at_iso) } : {}),
 });
 export class D1MeetingRepository implements MeetingRepository {
 	constructor(private readonly db: D1RepositoryDatabase) {}
@@ -84,12 +85,12 @@ export class D1MeetingRepository implements MeetingRepository {
 			? ("saved" as const)
 			: ("leftUnchanged" as const);
 	}
-	async claimLaunch(id: string) {
+	async claimLaunch(id: string, startedAtIso: string) {
 		const result = (await this.db
 			.prepare(
-				"UPDATE meetings SET status = 'waitingAdmission' WHERE id = ? AND status = 'scheduled'",
+				"UPDATE meetings SET status = 'waitingAdmission', started_at_iso = COALESCE(started_at_iso, ?) WHERE id = ? AND status = 'scheduled'",
 			)
-			.bind(id)
+			.bind(startedAtIso, id)
 			.run()) as { meta: { changes: number } };
 		return result.meta.changes === 1 ? "claimed" : "notScheduled";
 	}

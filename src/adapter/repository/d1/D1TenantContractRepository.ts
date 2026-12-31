@@ -16,10 +16,11 @@ type Row = {
 	stripe_customer_id: string | null;
 	stripe_subscription_id: string | null;
 	last_stripe_event_at_iso: string | null;
+	stopped_at_iso: string | null;
 };
 
 const COLUMNS =
-	"tenant_id, plan_id, status, current_period_start_iso, current_period_end_iso, cancel_requested_at_iso, deletion_scheduled_at_iso, stripe_customer_id, stripe_subscription_id, last_stripe_event_at_iso";
+	"tenant_id, plan_id, status, current_period_start_iso, current_period_end_iso, cancel_requested_at_iso, deletion_scheduled_at_iso, stripe_customer_id, stripe_subscription_id, last_stripe_event_at_iso, stopped_at_iso";
 
 const toContract = (row: Row): TenantContract => ({
 	tenantId: row.tenant_id,
@@ -32,6 +33,7 @@ const toContract = (row: Row): TenantContract => ({
 	stripeCustomerId: row.stripe_customer_id,
 	stripeSubscriptionId: row.stripe_subscription_id,
 	lastStripeEventAtIso: row.last_stripe_event_at_iso,
+	...(row.stopped_at_iso ? { stoppedAtIso: row.stopped_at_iso } : {}),
 });
 
 export class D1TenantContractRepository implements TenantContractRepository {
@@ -58,7 +60,7 @@ export class D1TenantContractRepository implements TenantContractRepository {
 	async save(contract: TenantContract) {
 		await this.db
 			.prepare(
-				`INSERT INTO tenant_contracts (${COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(tenant_id) DO UPDATE SET plan_id=excluded.plan_id,status=excluded.status,current_period_start_iso=excluded.current_period_start_iso,current_period_end_iso=excluded.current_period_end_iso,cancel_requested_at_iso=excluded.cancel_requested_at_iso,deletion_scheduled_at_iso=excluded.deletion_scheduled_at_iso,stripe_customer_id=excluded.stripe_customer_id,stripe_subscription_id=excluded.stripe_subscription_id,last_stripe_event_at_iso=excluded.last_stripe_event_at_iso`,
+				`INSERT INTO tenant_contracts (${COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(tenant_id) DO UPDATE SET plan_id=excluded.plan_id,status=excluded.status,current_period_start_iso=excluded.current_period_start_iso,current_period_end_iso=excluded.current_period_end_iso,cancel_requested_at_iso=excluded.cancel_requested_at_iso,deletion_scheduled_at_iso=excluded.deletion_scheduled_at_iso,stripe_customer_id=excluded.stripe_customer_id,stripe_subscription_id=excluded.stripe_subscription_id,last_stripe_event_at_iso=excluded.last_stripe_event_at_iso,stopped_at_iso=excluded.stopped_at_iso`,
 			)
 			.bind(
 				contract.tenantId,
@@ -71,6 +73,7 @@ export class D1TenantContractRepository implements TenantContractRepository {
 				contract.stripeCustomerId,
 				contract.stripeSubscriptionId,
 				contract.lastStripeEventAtIso,
+				contract.stoppedAtIso ?? null,
 			)
 			.run();
 	}
@@ -81,7 +84,7 @@ export class D1TenantContractRepository implements TenantContractRepository {
 	) {
 		const row = await this.db
 			.prepare(
-				"UPDATE tenant_contracts SET plan_id = ?, status = ?, current_period_start_iso = ?, current_period_end_iso = ?, cancel_requested_at_iso = ?, deletion_scheduled_at_iso = ?, stripe_customer_id = ?, stripe_subscription_id = ?, last_stripe_event_at_iso = ? WHERE tenant_id = ? AND last_stripe_event_at_iso IS ? RETURNING tenant_id",
+				"UPDATE tenant_contracts SET plan_id = ?, status = ?, current_period_start_iso = ?, current_period_end_iso = ?, cancel_requested_at_iso = ?, deletion_scheduled_at_iso = ?, stripe_customer_id = ?, stripe_subscription_id = ?, last_stripe_event_at_iso = ?, stopped_at_iso = ? WHERE tenant_id = ? AND last_stripe_event_at_iso IS ? RETURNING tenant_id",
 			)
 			.bind(
 				contract.planId,
@@ -93,6 +96,7 @@ export class D1TenantContractRepository implements TenantContractRepository {
 				contract.stripeCustomerId,
 				contract.stripeSubscriptionId,
 				contract.lastStripeEventAtIso,
+				contract.stoppedAtIso ?? null,
 				contract.tenantId,
 				expectedLastStripeEventAtIso,
 			)

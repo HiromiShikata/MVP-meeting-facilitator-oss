@@ -546,16 +546,18 @@ export function createUserRoutes(
 					csvOrganizationIds.some((id) => !managed.includes(id))
 				)
 					return errorResponse(context, "forbidden");
+				const target = await deps.users.findByTenantAndEmail(
+					current.tenant.id,
+					row.email,
+				);
+				if (target && !(await userIsManaged(current, target)))
+					return errorResponse(context, "forbidden");
 				const role = csvRoles.find((item) => item.name === row.roleName);
 				if (!role) {
 					if (isFixedRoleReference(row.roleName))
 						return errorResponse(context, "forbidden");
 					continue;
 				}
-				const target = await deps.users.findByTenantAndEmail(
-					current.tenant.id,
-					row.email,
-				);
 				const refusal = await grantWriteRefusal(current, target?.id ?? null, [
 					role.id,
 				]);

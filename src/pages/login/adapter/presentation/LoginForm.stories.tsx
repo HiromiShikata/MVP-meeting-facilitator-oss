@@ -17,6 +17,7 @@ const meta = {
 		errorMessage: null,
 		googleLogin: false,
 		ssoTenantSlug: null,
+		paidLayout: true,
 	},
 };
 export default meta;

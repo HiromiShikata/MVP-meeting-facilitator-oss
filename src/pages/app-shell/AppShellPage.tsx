@@ -15,43 +15,51 @@ import FacilitatorsPage from "../facilitators";
 import MeetingDetailPage from "../meeting-detail";
 import FacilitatorDetailPage from "../facilitator-detail";
 import { useDocumentTitle } from "../useDocumentTitle";
+import {
+	usePaidSignUpEnabled,
+	useAuthConfig,
+} from "../../components/ui/paidSignUpFlag";
 export type AppShellPageProps = {
 	route: ShellAppRoute;
 };
 export default function AppShellPage({ route }: AppShellPageProps) {
 	useDocumentTitle(route.screen === "notFound" ? "ページが見つかりません" : "");
+	const paidSignUpEnabled = usePaidSignUpEnabled();
+	const paidSignUpPending = useAuthConfig() === null && isPaidOnlyRoute(route);
 	const { session, loading } = useSessionRead();
-	if (loading) return <AppShellLoadingFrame productName={productName} />;
+	if (loading || paidSignUpPending)
+		return paidSignUpEnabled || paidSignUpPending ? (
+			<AppShellLoadingFrame productName={productName} />
+		) : (
+			<p>読み込み中</p>
+		);
 	if (!session) {
 		location.href = "/login";
 		return null;
 	}
 	const visibleRoute: ShellAppRoute =
-		isPaidOnlyRoute(route) && !session.paidSignUpEnabled
+		isPaidOnlyRoute(route) && !paidSignUpEnabled
 			? { screen: "notFound" }
 			: route;
 	const routeContent =
 		visibleRoute.screen === "account" ? (
 			<AccountContent tenantSlug={session.tenantSlug} />
 		) : (
-			<RouteContent
-				route={visibleRoute}
-				tenantSlug={session.tenantSlug}
-				paidSignUpEnabled={session.paidSignUpEnabled}
-			/>
+			<RouteContent route={visibleRoute} tenantSlug={session.tenantSlug} />
 		);
-	const content = isStopExemptRoute(visibleRoute) ? (
-		routeContent
-	) : (
-		<TenantAccessStoppedPage
-			tenantName={session.tenantName}
-			tenantSlug={session.tenantSlug}
-			permissions={session.permissions}
-			stop={session.tenantAccessStop}
-		>
-			{routeContent}
-		</TenantAccessStoppedPage>
-	);
+	const content =
+		!paidSignUpEnabled || isStopExemptRoute(visibleRoute) ? (
+			routeContent
+		) : (
+			<TenantAccessStoppedPage
+				tenantName={session.tenantName}
+				tenantSlug={session.tenantSlug}
+				permissions={session.permissions}
+				stop={session.tenantAccessStop}
+			>
+				{routeContent}
+			</TenantAccessStoppedPage>
+		);
 	return (
 		<AppShellLayout
 			productName={productName}
@@ -61,7 +69,7 @@ export default function AppShellPage({ route }: AppShellPageProps) {
 			isSuperAdmin={session.isSuperAdmin}
 			userHref={`/${session.tenantSlug}/settings/users?q=&organization=`}
 			permissions={session.permissions}
-			paidSignUpEnabled={session.paidSignUpEnabled}
+			paidSignUpEnabled={paidSignUpEnabled}
 			onLogout={() => {
 				void facilitatorApiClient("/logout", { method: "POST" });
 			}}
@@ -76,11 +84,9 @@ function AccountContent({ tenantSlug }: { tenantSlug: string }) {
 function RouteContent({
 	route,
 	tenantSlug,
-	paidSignUpEnabled,
 }: {
 	route: Exclude<ShellAppRoute, { screen: "account" }>;
 	tenantSlug: string;
-	paidSignUpEnabled: boolean;
 }): ReactNode {
 	switch (route.screen) {
 		case "meetings":
@@ -121,7 +127,6 @@ function RouteContent({
 				<SettingsRoleDetailPage
 					tenantSlug={route.tenantSlug}
 					roleId={route.roleId}
-					paidSignUpEnabled={paidSignUpEnabled}
 				/>
 			);
 		case "settingsTenant":

@@ -1,6 +1,10 @@
 import TermsDocumentStatusCard from "./TermsDocumentStatusCard";
 
-const meta = { component: TermsDocumentStatusCard };
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: TermsDocumentStatusCard,
+};
 export default meta;
 export const Loading = {
 	args: { title: "利用規約", message: "", isError: false, isLoading: true },

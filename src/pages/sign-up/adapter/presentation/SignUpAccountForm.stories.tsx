@@ -1,6 +1,10 @@
 import SignUpAccountForm from "./SignUpAccountForm";
 
-const meta = { component: SignUpAccountForm };
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: SignUpAccountForm,
+};
 export default meta;
 
 const values = {

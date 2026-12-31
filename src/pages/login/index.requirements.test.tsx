@@ -11,6 +11,7 @@ vi.mock("../../adapter/repository/http/facilitatorApiClient", () => ({
 }));
 
 import LoginPage from "./index";
+import { AuthConfigProvider } from "../app-shell/adapter/repository/AuthConfigProvider";
 
 afterEach(() => {
 	cleanup();
@@ -31,7 +32,11 @@ describe("login page with the twoFactor=1 query", () => {
 		async ({ paidSignUpEnabled, expectedTitle }) => {
 			authConfig.paidSignUpEnabled = paidSignUpEnabled;
 			window.history.pushState({}, "", "/login?twoFactor=1");
-			render(<LoginPage />);
+			render(
+				<AuthConfigProvider>
+					<LoginPage />
+				</AuthConfigProvider>,
+			);
 			await act(async () => {
 				await new Promise((resolve) => setTimeout(resolve, 0));
 			});

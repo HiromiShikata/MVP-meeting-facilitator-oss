@@ -1,6 +1,10 @@
 import BillingConfirmationPanel from "./BillingConfirmationPanel";
 
-const meta = { component: BillingConfirmationPanel };
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: BillingConfirmationPanel,
+};
 export default meta;
 export const Polling = {
 	args: {

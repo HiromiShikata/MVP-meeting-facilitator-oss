@@ -1,6 +1,10 @@
 import TermsDocumentBody from "./TermsDocumentBody";
 
-const meta = { component: TermsDocumentBody };
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: TermsDocumentBody,
+};
 export default meta;
 export const Default = {
 	args: {

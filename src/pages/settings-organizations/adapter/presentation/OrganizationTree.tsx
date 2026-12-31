@@ -1,3 +1,4 @@
+import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
 export default function OrganizationTree({
 	rows,
 	showActions = true,
@@ -5,6 +6,7 @@ export default function OrganizationTree({
 	rows: { id: string; name: string; memberCount: number; depth: number }[];
 	showActions?: boolean;
 }) {
+	const paidSignUpEnabled = usePaidSignUpEnabled();
 	return (
 		<>
 			{showActions && (
@@ -13,7 +15,7 @@ export default function OrganizationTree({
 					<button type="button">CSV をダウンロード</button>
 				</div>
 			)}
-			{rows.length === 0 ? (
+			{paidSignUpEnabled && rows.length === 0 ? (
 				<p>組織はありません</p>
 			) : (
 				<table className="ui-table responsive-table organization-table">

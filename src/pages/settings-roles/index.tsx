@@ -5,6 +5,7 @@ import RoleCreateForm from "./adapter/presentation/RoleCreateForm";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import { PERMISSION_KEYS } from "../../domain/entity/Permission";
 import { useDocumentTitle } from "../useDocumentTitle";
+import { usePaidSignUpEnabled } from "../../components/ui/paidSignUpFlag";
 type Role = {
 	id: string;
 	name: string;
@@ -17,6 +18,7 @@ export default function SettingsRolesPage({
 	tenantSlug,
 }: SettingsRolesPageProps) {
 	useDocumentTitle("ロール");
+	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const [roles, setRoles] = useState<Role[]>([]);
 	const [open, setOpen] = useState(false);
 	const [roleErrorMessage, setRoleErrorMessage] = useState<string | null>(null);
@@ -70,6 +72,7 @@ export default function SettingsRolesPage({
 								});
 								location.href = `/${tenantSlug}/settings/roles/${data.role.id}`;
 							} catch (error) {
+								if (!paidSignUpEnabled) throw error;
 								setRoleErrorMessage(
 									error instanceof Error && error.message === "409"
 										? "この名前はすでに使われています"

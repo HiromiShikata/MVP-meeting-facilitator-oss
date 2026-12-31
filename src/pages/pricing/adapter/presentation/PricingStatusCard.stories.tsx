@@ -1,6 +1,10 @@
 import PricingStatusCard from "./PricingStatusCard";
 
-const meta = { component: PricingStatusCard };
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: PricingStatusCard,
+};
 export default meta;
 export const Loading = {
 	args: { message: "", isError: false, isLoading: true },

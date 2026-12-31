@@ -3,6 +3,7 @@ import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as DropdownPrimitive from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, X } from "lucide-react";
+import { usePaidSignUpEnabled } from "./paidSignUpFlag";
 
 const cn = (...v: Array<string | undefined | false>) =>
 	v.filter(Boolean).join(" ");
@@ -168,12 +169,15 @@ export const SectionCardColumns = ({
 }: {
 	children: React.ReactNode;
 }) => <div className="ui-card-columns">{children}</div>;
-export const LoadingStatus = () => (
-	<div role="status" className="ui-loading">
-		<span className="ui-loading-spinner" aria-hidden="true" />
-		読み込み中
-	</div>
-);
+export const LoadingStatus = () =>
+	usePaidSignUpEnabled() ? (
+		<div role="status" className="ui-loading">
+			<span className="ui-loading-spinner" aria-hidden="true" />
+			読み込み中
+		</div>
+	) : (
+		<p>読み込み中</p>
+	);
 export const LabelValueList = ({
 	items,
 	stackOnNarrow = false,

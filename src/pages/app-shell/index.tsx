@@ -3,7 +3,12 @@ import {
 	parseAppRoute,
 	paidSignUpRouteGate,
 } from "./domain/appRoute";
-import { usePaidSignUpEnabled } from "./adapter/repository/usePaidSignUpEnabled";
+import { AuthConfigProvider } from "./adapter/repository/AuthConfigProvider";
+import {
+	AuthConfigContext,
+	paidSignUpOnAuthConfig,
+	useAuthConfig,
+} from "../../components/ui/paidSignUpFlag";
 import AppShellPage from "./AppShellPage";
 import { useSessionRead } from "./adapter/repository/useSessionRead";
 import PublicStatusPage from "./adapter/presentation/PublicStatusPage";
@@ -16,10 +21,18 @@ import { TermsDocumentPage } from "../terms-document";
 import { productName } from "../../domain/productName";
 import { useEffect, useState } from "react";
 export function AppRouter() {
+	return (
+		<AuthConfigProvider>
+			<AppRoutes />
+		</AuthConfigProvider>
+	);
+}
+function AppRoutes() {
 	const [route, setRoute] = useState(() =>
 		parseAppRoute(location.pathname, location.search),
 	);
-	const paidSignUpEnabled = usePaidSignUpEnabled();
+	const config = useAuthConfig();
+	const paidSignUpEnabled = config === null ? null : config.paidSignUpEnabled;
 	useEffect(() => {
 		const update = () =>
 			setRoute(parseAppRoute(location.pathname, location.search));
@@ -29,18 +42,26 @@ export function AppRouter() {
 	if (route.screen === "login") return <LoginPage />;
 	if (route.screen === "invitationAccept")
 		return <InvitationAcceptPage token={route.token} />;
-	if (route.screen === "notFound") return <UnknownAddressPage />;
+	if (route.screen === "notFound")
+		return paidSignUpEnabled === true ? (
+			<UnknownAddressPage />
+		) : (
+			<AppShellPage route={route} />
+		);
 	if (!isPublicAppRoute(route)) return <AppShellPage route={route} />;
 	const gate = paidSignUpRouteGate(route, paidSignUpEnabled);
 	if (gate === "loading")
 		return (
-			<PublicStatusPage
-				productName={productName}
-				title="読み込み中"
-				isLoading
-			/>
+			<AuthConfigContext.Provider value={paidSignUpOnAuthConfig}>
+				<PublicStatusPage
+					productName={productName}
+					title="読み込み中"
+					isLoading
+				/>
+			</AuthConfigContext.Provider>
 		);
-	if (gate === "notFound") return <UnknownAddressPage />;
+	if (gate === "notFound")
+		return <AppShellPage route={{ screen: "notFound" }} />;
 	if (route.screen === "pricing")
 		return <PricingPage productName={productName} />;
 	if (route.screen === "signUp") return <SignUpPage step={route.step} />;

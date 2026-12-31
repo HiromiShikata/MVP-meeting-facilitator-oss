@@ -1,6 +1,10 @@
 import PricingPlanCard from "./PricingPlanCard";
 
-const meta = { component: PricingPlanCard };
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: PricingPlanCard,
+};
 export default meta;
 export const Default = {
 	args: {

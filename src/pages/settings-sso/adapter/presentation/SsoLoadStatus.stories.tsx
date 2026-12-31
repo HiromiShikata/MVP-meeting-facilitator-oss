@@ -1,6 +1,10 @@
 import SsoLoadStatus from "./SsoLoadStatus";
 
-const meta = { component: SsoLoadStatus };
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: SsoLoadStatus,
+};
 export default meta;
 export const Loading = { args: { status: "loading" } };
 export const LoadFailed = { args: { status: "failed" } };

@@ -1,6 +1,10 @@
 import DataExportPanel from "./DataExportPanel";
 
-const meta = { component: DataExportPanel };
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: DataExportPanel,
+};
 export default meta;
 
 const shared = {

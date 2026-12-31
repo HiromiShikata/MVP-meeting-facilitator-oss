@@ -69,7 +69,7 @@ describe("public pages while paid sign-up is switched off", () => {
 	});
 
 	it("shows the not-found card with a link to login for an unknown address", async () => {
-		stubConfig(Promise.resolve(json({ paidSignUpEnabled: false })));
+		stubConfig(Promise.resolve(json({ paidSignUpEnabled: true })));
 		enterPath("/no-such-page");
 		const { container } = render(<AppRouter />);
 		expect(
@@ -94,13 +94,16 @@ const session = {
 	tenantAccessStop: null,
 };
 
-const stubSignedIn = (currentSession: unknown | null) => {
+const stubSignedIn = (
+	currentSession: unknown | null,
+	paidSignUpEnabled = false,
+) => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn((input: RequestInfo | URL) => {
 			const url = String(input);
 			if (url.endsWith("/auth/config"))
-				return Promise.resolve(json({ paidSignUpEnabled: false }));
+				return Promise.resolve(json({ paidSignUpEnabled }));
 			if (url.endsWith("/api/me") || url.endsWith("/me"))
 				return Promise.resolve(
 					currentSession === null
@@ -126,7 +129,7 @@ describe("unknown address", () => {
 	});
 
 	it("shows the public not-found card to a signed-out visitor", async () => {
-		stubSignedIn(null);
+		stubSignedIn(null, true);
 		enterPath("/kakuu/no-such-page");
 		const { container } = render(<AppRouter />);
 		expect(

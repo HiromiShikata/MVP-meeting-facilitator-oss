@@ -1,3 +1,10 @@
+const paidSignUpFlag = vi.hoisted(() => ({ enabled: true }));
+vi.mock("../../../../components/ui/paidSignUpFlag", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("../../../../components/ui/paidSignUpFlag")
+	>()),
+	usePaidSignUpEnabled: () => paidSignUpFlag.enabled,
+}));
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FacilitatorsPresentation from "./FacilitatorsPresentation";

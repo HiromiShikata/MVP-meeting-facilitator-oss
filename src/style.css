@@ -128,7 +128,6 @@ label {
 .ui-checkbox {
 	width: 16px;
 	height: 16px;
-	padding: 0;
 	border: 1px solid #999;
 	background: #fff;
 	display: inline-grid;
@@ -1331,4 +1330,7 @@ label {
 }
 .ui-card-columns + .actions {
 	margin-top: var(--space-6);
+}
+:root[data-paid-sign-up="on"] .ui-checkbox {
+	padding: 0;
 }

@@ -1,3 +1,4 @@
+import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
 export default function UserListTable({
 	rows,
 	onSelect,
@@ -14,7 +15,8 @@ export default function UserListTable({
 	onSelect: (id: string) => void;
 	tenantSlug?: string;
 }) {
-	return rows.length === 0 ? (
+	const paidSignUpEnabled = usePaidSignUpEnabled();
+	return paidSignUpEnabled && rows.length === 0 ? (
 		<p>ユーザーはありません</p>
 	) : (
 		<table className="ui-table responsive-table user-list-table">
@@ -32,7 +34,7 @@ export default function UserListTable({
 					<tr key={row.id}>
 						<td data-label="氏名">
 							<a
-								href={`${tenantSlug ? `/${tenantSlug}` : ""}/settings/users/${row.id}`}
+								href={`${paidSignUpEnabled && tenantSlug ? `/${tenantSlug}` : ""}/settings/users/${row.id}`}
 								onClick={(event) => {
 									event.preventDefault();
 									onSelect(row.id);

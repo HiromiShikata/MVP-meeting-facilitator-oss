@@ -1,5 +1,6 @@
 import TenantAccessStoppedScreen from "./TenantAccessStoppedScreen";
 
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
 const shared = {
 	tenantName: "架空商事株式会社",
 	canManageContract: true,
@@ -10,7 +11,10 @@ const shared = {
 	onStartCheckout: () => undefined,
 };
 
-const meta = { component: TenantAccessStoppedScreen };
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: TenantAccessStoppedScreen,
+};
 export default meta;
 export const PaymentFailed = { args: { ...shared, kind: "paymentFailed" } };
 export const PaymentFailedWithoutPermission = {

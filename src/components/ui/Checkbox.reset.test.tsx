@@ -12,6 +12,7 @@ describe("Checkbox keeps its own box size", () => {
 			"utf8",
 		);
 		document.head.appendChild(style);
+		document.documentElement.setAttribute("data-paid-sign-up", "on");
 	});
 	afterEach(() => {
 		document.body.innerHTML = "";

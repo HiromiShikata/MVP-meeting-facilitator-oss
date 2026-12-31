@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, LoadingStatus } from "../../components/ui";
+import { usePaidSignUpEnabled } from "../../components/ui/paidSignUpFlag";
 import RolePermissionCheckboxes from "./adapter/presentation/RolePermissionCheckboxes";
 import RoleUserList from "./adapter/presentation/RoleUserList";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
@@ -14,14 +15,13 @@ type Role = {
 export type SettingsRoleDetailPageProps = {
 	tenantSlug: string;
 	roleId?: string;
-	paidSignUpEnabled?: boolean;
 };
 export default function SettingsRoleDetailPage({
 	tenantSlug,
 	roleId = "",
-	paidSignUpEnabled = false,
 }: SettingsRoleDetailPageProps) {
 	useDocumentTitle("ロール詳細");
+	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const [role, setRole] = useState<Role>();
 	const [users, setUsers] = useState<{ id: string; name: string }[]>([]);
 	useEffect(() => {
@@ -34,6 +34,20 @@ export default function SettingsRoleDetailPage({
 		});
 	}, [roleId]);
 	if (!role) return <LoadingStatus />;
+	const saveButton = (
+		<Button
+			onClick={async () => {
+				await facilitatorApiClient(`/roles/${roleId}`, {
+					method: "PUT",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(role),
+				});
+				location.href = `/${tenantSlug}/settings/roles`;
+			}}
+		>
+			保存
+		</Button>
+	);
 	return (
 		<>
 			<h1>ロール詳細</h1>
@@ -57,24 +71,21 @@ export default function SettingsRoleDetailPage({
 					})
 				}
 			/>
-			{role.fixed !== "owner" && (
-				<div className="actions">
-					<Button
-						onClick={async () => {
-							await facilitatorApiClient(`/roles/${roleId}`, {
-								method: "PUT",
-								headers: { "content-type": "application/json" },
-								body: JSON.stringify(role),
-							});
-							location.href = `/${tenantSlug}/settings/roles`;
-						}}
-					>
-						保存
-					</Button>
-				</div>
+			{paidSignUpEnabled ? (
+				<>
+					{role.fixed !== "owner" && (
+						<div className="actions">{saveButton}</div>
+					)}
+					<h2>このロールのユーザー</h2>
+					<RoleUserList users={users} />
+				</>
+			) : (
+				<>
+					<h2>このロールのユーザー</h2>
+					<RoleUserList users={users} />
+					{role.fixed !== "owner" && saveButton}
+				</>
 			)}
-			<h2>このロールのユーザー</h2>
-			<RoleUserList users={users} />
 		</>
 	);
 }

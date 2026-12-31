@@ -1,6 +1,8 @@
 import TwoFactorDisablePanel from "./TwoFactorDisablePanel";
 
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
 const meta = {
+	decorators: [paidSignUpOnStory],
 	component: TwoFactorDisablePanel,
 	args: { errorMessage: null, onDisable: () => undefined },
 };

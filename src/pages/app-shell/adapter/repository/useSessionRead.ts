@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { facilitatorApiClient } from "../../../../adapter/repository/http/facilitatorApiClient";
 import type { PermissionKey } from "../../../../domain/entity/Permission";
 import type { TenantAccessStop } from "../../../../domain/entity/TenantAccessStop";
+import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
 import { SESSION_CHANGED_EVENT } from "../../domain/sessionChanged";
 export type Session = {
 	name: string;
@@ -19,8 +20,9 @@ export function useSessionRead(): SessionState {
 		session: null,
 		loading: true,
 	});
-	useEffect(() => {
-		const read = () =>
+	const paidSignUpEnabled = usePaidSignUpEnabled();
+	const read = useCallback(
+		() =>
 			facilitatorApiClient<
 				Omit<Session, "paidSignUpEnabled" | "tenantAccessStop"> & {
 					paidSignUpEnabled?: boolean;
@@ -37,10 +39,16 @@ export function useSessionRead(): SessionState {
 						loading: false,
 					}),
 				)
-				.catch(() => setState({ session: null, loading: false }));
+				.catch(() => setState({ session: null, loading: false })),
+		[],
+	);
+	useEffect(() => {
 		void read();
+	}, [read]);
+	useEffect(() => {
+		if (!paidSignUpEnabled) return;
 		window.addEventListener(SESSION_CHANGED_EVENT, read);
 		return () => window.removeEventListener(SESSION_CHANGED_EVENT, read);
-	}, []);
+	}, [paidSignUpEnabled, read]);
 	return state;
 }

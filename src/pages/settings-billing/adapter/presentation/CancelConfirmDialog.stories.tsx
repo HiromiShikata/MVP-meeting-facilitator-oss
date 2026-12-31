@@ -1,6 +1,10 @@
 import CancelConfirmDialog from "./CancelConfirmDialog";
 
-const meta = { component: CancelConfirmDialog };
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: CancelConfirmDialog,
+};
 export default meta;
 export const Open = {
 	args: {

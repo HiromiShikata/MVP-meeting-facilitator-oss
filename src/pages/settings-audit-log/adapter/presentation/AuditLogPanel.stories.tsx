@@ -1,5 +1,6 @@
 import AuditLogPanel from "./AuditLogPanel";
 
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
 const rows = [
 	{
 		id: "log-1",
@@ -32,6 +33,7 @@ const rows = [
 ];
 
 const meta = {
+	decorators: [paidSignUpOnStory],
 	component: AuditLogPanel,
 	args: {
 		status: "ready" as const,

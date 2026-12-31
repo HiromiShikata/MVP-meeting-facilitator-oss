@@ -1,8 +1,10 @@
 import { useEffect } from "react";
+import { usePaidSignUpEnabled } from "../components/ui/paidSignUpFlag";
 
 export const useDocumentTitle = (title: string) => {
+	const paidSignUpEnabled = usePaidSignUpEnabled();
 	useEffect(() => {
-		if (title === "") return;
+		if (!paidSignUpEnabled || title === "") return;
 		document.title = title;
-	}, [title]);
+	}, [paidSignUpEnabled, title]);
 };

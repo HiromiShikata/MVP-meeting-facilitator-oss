@@ -1,6 +1,7 @@
 import type { BillingContract } from "../../domain/BillingView";
 import BillingContractPanel from "./BillingContractPanel";
 
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
 const contract: BillingContract = {
 	status: "active",
 	planId: "plan-standard",
@@ -36,7 +37,10 @@ const withStatus = (status: BillingContract["status"]) => ({
 	contract: { ...contract, status },
 });
 
-const meta = { component: BillingContractPanel };
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: BillingContractPanel,
+};
 export default meta;
 export const Active = { args: withStatus("active") };
 export const ActiveWithHistory = {

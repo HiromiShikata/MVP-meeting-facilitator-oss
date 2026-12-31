@@ -1,6 +1,10 @@
 import SignUpConfirmation from "./SignUpConfirmation";
 
-const meta = { component: SignUpConfirmation };
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
+const meta = {
+	decorators: [paidSignUpOnStory],
+	component: SignUpConfirmation,
+};
 export default meta;
 
 const plan = {

@@ -3,6 +3,7 @@ import { PublicPageLayout } from "../../../../components/ui";
 import { productName } from "../../../../domain/productName";
 import PasswordResetForm from "./PasswordResetForm";
 
+import { paidSignUpOnStory } from "../../../app-shell/adapter/repository/AuthConfigProvider";
 const withPublicLayout: Decorator = (Story) => (
 	<PublicPageLayout productName={productName} width="narrow">
 		<Story />
@@ -11,7 +12,7 @@ const withPublicLayout: Decorator = (Story) => (
 
 const meta = {
 	component: PasswordResetForm,
-	decorators: [withPublicLayout],
+	decorators: [paidSignUpOnStory, withPublicLayout],
 	args: {
 		errorMessage: null,
 		completed: false,

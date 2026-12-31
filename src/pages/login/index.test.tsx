@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { AuthConfigProvider } from "../app-shell/adapter/repository/AuthConfigProvider";
 import LoginPage from "./index";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 
@@ -14,7 +15,11 @@ describe("LoginPage contract", () => {
 			throw new Error(`unexpected path: ${path}`);
 		});
 
-		render(<LoginPage />);
+		render(
+			<AuthConfigProvider>
+				<LoginPage />
+			</AuthConfigProvider>,
+		);
 
 		expect(
 			await screen.findByRole("button", { name: "Google でログイン" }),
@@ -29,7 +34,11 @@ describe("LoginPage contract", () => {
 		});
 		vi.stubGlobal("location", { href: "/login" });
 
-		render(<LoginPage />);
+		render(
+			<AuthConfigProvider>
+				<LoginPage />
+			</AuthConfigProvider>,
+		);
 		fireEvent.change(screen.getByLabelText("メール"), {
 			target: { value: "shiraishi.misaki@kakuu.example" },
 		});
@@ -52,7 +61,11 @@ describe("LoginPage contract", () => {
 		});
 		vi.stubGlobal("location", { href: "/login", search: "?twoFactor=1" });
 
-		render(<LoginPage />);
+		render(
+			<AuthConfigProvider>
+				<LoginPage />
+			</AuthConfigProvider>,
+		);
 		expect(
 			await screen.findByRole("form", { name: "二要素認証" }),
 		).toBeInTheDocument();

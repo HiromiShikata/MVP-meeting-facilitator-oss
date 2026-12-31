@@ -1,3 +1,4 @@
+import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
 import { useRef, useState } from "react";
 import type { MeetingFacilitator } from "../../../../domain/entity/MeetingFacilitator";
 import { Alert } from "../../../../components/ui";
@@ -65,6 +66,7 @@ export default function FacilitatorDetailPresentation({
 	onUpload: (kind: "icon" | "camera", file: File) => Promise<string>;
 	onTabChange?: (tab: "basic" | "lines" | "facilitation" | "meetings") => void;
 }) {
+	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const [facilitator, setFacilitator] =
 		useState<MeetingFacilitator>(initialFacilitator);
 	const [active, setActive] = useState(tab);
@@ -260,8 +262,10 @@ export default function FacilitatorDetailPresentation({
 			)}
 			{active === "lines" && (
 				<section>
-					{facilitator.lines.length === 0 && <p>話す文はありません</p>}
-					{facilitator.lines.length > 0 && (
+					{paidSignUpEnabled && facilitator.lines.length === 0 && (
+						<p>話す文はありません</p>
+					)}
+					{!(paidSignUpEnabled && facilitator.lines.length === 0) && (
 						<table className="facilitator-lines-table">
 							<tbody>
 								{facilitator.lines.map((line) => (

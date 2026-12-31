@@ -1,5 +1,12 @@
+const paidSignUpFlag = vi.hoisted(() => ({ enabled: false }));
+vi.mock("../../components/ui/paidSignUpFlag", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("../../components/ui/paidSignUpFlag")
+	>()),
+	usePaidSignUpEnabled: () => paidSignUpFlag.enabled,
+}));
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	PERMISSION_KEYS,
 	PERMISSION_LABELS,
@@ -107,6 +114,10 @@ describe("role detail screen contract", () => {
 });
 
 describe("role detail screen offers every permission of the one definition", () => {
+	beforeEach(() => {
+		paidSignUpFlag.enabled = false;
+	});
+
 	const paidOnlyKeys = [
 		"manageContract",
 		"exportTenantData",
@@ -119,6 +130,7 @@ describe("role detail screen offers every permission of the one definition", () 
 	)(
 		"$key has a label and a checkbox when paid sign-up is enabled",
 		async ({ key, label }) => {
+			paidSignUpFlag.enabled = true;
 			expect(label.length).toBeGreaterThan(0);
 			mockRoleApi({
 				id: "role-custom",
@@ -127,11 +139,7 @@ describe("role detail screen offers every permission of the one definition", () 
 				permissions: [],
 			});
 			render(
-				<SettingsRoleDetailPage
-					tenantSlug="kakuu"
-					roleId="role-custom"
-					paidSignUpEnabled
-				/>,
+				<SettingsRoleDetailPage tenantSlug="kakuu" roleId="role-custom" />,
 			);
 			await waitFor(() =>
 				expect(
@@ -150,13 +158,7 @@ describe("role detail screen offers every permission of the one definition", () 
 			fixed: null,
 			permissions: [],
 		});
-		render(
-			<SettingsRoleDetailPage
-				tenantSlug="kakuu"
-				roleId="role-custom"
-				paidSignUpEnabled={false}
-			/>,
-		);
+		render(<SettingsRoleDetailPage tenantSlug="kakuu" roleId="role-custom" />);
 		await waitFor(() =>
 			expect(
 				screen.getByRole("heading", { name: "Custom" }),
@@ -182,13 +184,7 @@ describe("role detail screen offers every permission of the one definition", () 
 			permissions: ["viewMeetingRecords", ...paidOnlyKeys],
 		});
 		vi.stubGlobal("location", { href: "/login" });
-		render(
-			<SettingsRoleDetailPage
-				tenantSlug="kakuu"
-				roleId="role-custom"
-				paidSignUpEnabled={false}
-			/>,
-		);
+		render(<SettingsRoleDetailPage tenantSlug="kakuu" roleId="role-custom" />);
 		await waitFor(() =>
 			expect(
 				screen.getByRole("heading", { name: "Custom" }),
@@ -215,6 +211,7 @@ describe("role detail screen offers every permission of the one definition", () 
 		expect(saved.permissions).not.toContain("viewMeetingRecords");
 	});
 	it("places the save button in the button row directly under the permission list", async () => {
+		paidSignUpFlag.enabled = true;
 		mockRoleApi({
 			id: "role-custom",
 			name: "Custom",

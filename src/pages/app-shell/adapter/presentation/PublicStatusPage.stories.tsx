@@ -1,6 +1,8 @@
 import PublicStatusPage from "./PublicStatusPage";
 
+import { paidSignUpOnStory } from "../repository/AuthConfigProvider";
 const meta = {
+	decorators: [paidSignUpOnStory],
 	component: PublicStatusPage,
 	args: { productName: "Facilitator" },
 };

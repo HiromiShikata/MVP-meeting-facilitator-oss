@@ -868,7 +868,7 @@ describe("POST /stripe/webhook binds each event to this product and the contract
 		);
 	});
 
-	it("ignores an invoice of another subscription of the same customer", async () => {
+	it("records the payment of an invoice of another subscription of the same customer without changing the contract", async () => {
 		const { app, contractRepository, paymentRepository } = setup([
 			contractOf("tenant-a", "paymentFailed"),
 		]);
@@ -885,7 +885,9 @@ describe("POST /stripe/webhook binds each event to this product and the contract
 				),
 			),
 		).toBe(200);
-		expect(paymentRepository.rows).toEqual([]);
+		expect(paymentRepository.rows.map((row) => row.stripeInvoiceId)).toEqual([
+			"in_other",
+		]);
 		expect((await contractRepository.findByTenantId("tenant-a"))?.status).toBe(
 			"paymentFailed",
 		);

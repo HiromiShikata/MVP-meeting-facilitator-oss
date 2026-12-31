@@ -389,3 +389,67 @@ describe("TenantStripeEventApply does not depend on the delivery order", () => {
 		}).toEqual({ created: expected, reversed: expected });
 	});
 });
+
+const cancelAt = (id: string, createdAtIso: string): TenantStripeEvent => ({
+	...binding,
+	id,
+	createdAtIso,
+	type: "customer.subscription.updated",
+	cancelAtPeriodEnd: true,
+	currentPeriodEndIso: day("02-15"),
+});
+
+const resumeAt = (id: string, createdAtIso: string): TenantStripeEvent => ({
+	...binding,
+	id,
+	createdAtIso,
+	type: "customer.subscription.updated",
+	cancelAtPeriodEnd: false,
+	currentPeriodEndIso: day("02-15"),
+});
+
+const orders = <T>(items: T[]): T[][] =>
+	items.length <= 1
+		? [items]
+		: items.flatMap((item, index) =>
+				orders([...items.slice(0, index), ...items.slice(index + 1)]).map(
+					(rest) => [item, ...rest],
+				),
+			);
+
+describe("the cancellation request time does not depend on the delivery order", () => {
+	const sequences = [
+		{
+			label: "two cancel requests keep the earliest",
+			events: [cancelAt("evt_c1", day("01-10")), cancelAt("evt_c2", day("01-20"))],
+			expected: day("01-10"),
+		},
+		{
+			label: "cancel, resume, cancel starts a new request",
+			events: [
+				cancelAt("evt_c1", day("01-10")),
+				resumeAt("evt_r", day("01-15")),
+				cancelAt("evt_c3", day("01-20")),
+			],
+			expected: day("01-20"),
+		},
+		{
+			label: "cancel, resume, then an older cancel is ignored",
+			events: [
+				cancelAt("evt_c1", day("01-10")),
+				resumeAt("evt_r", day("01-15")),
+				cancelAt("evt_c0", day("01-05")),
+			],
+			expected: null,
+		},
+	];
+	it.each(sequences)("$label in every delivery order", async ({ events, expected }) => {
+		for (const order of orders(events)) {
+			const result = await applyInOrder(
+				{ contract: activeContract, rows: [] },
+				order,
+			);
+			expect(result.cancelRequestedAtIso ?? null).toBe(expected);
+		}
+	});
+});

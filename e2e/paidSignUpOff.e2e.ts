@@ -35,15 +35,19 @@ test.describe("anonymous", () => {
 		).toHaveCount(0);
 	});
 
-	test("paid screens show the same card as an unknown address", async ({
+	test("paid screens redirect a signed-out visitor like any unknown address", async ({
 		page,
 	}) => {
-		for (const path of ["/pricing", "/signup", "/password-reset", "/terms"]) {
+		for (const path of [
+			"/pricing",
+			"/signup",
+			"/password-reset",
+			"/terms",
+			"/no-such-page",
+		]) {
 			await page.goto(path);
-			await expect(page.getByText("ページが見つかりません")).toBeVisible();
+			await expect(page).toHaveURL(/\/login$/);
 		}
-		await page.goto("/no-such-page");
-		await expect(page.getByText("ページが見つかりません")).toBeVisible();
 	});
 });
 

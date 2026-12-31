@@ -64,7 +64,7 @@ export default function SsoSettingsForm({
 							enabled,
 							issuer,
 							clientId,
-							clientSecret,
+							...(clientSecret === "" ? {} : { clientSecret }),
 						});
 						setClientSecret("");
 					}

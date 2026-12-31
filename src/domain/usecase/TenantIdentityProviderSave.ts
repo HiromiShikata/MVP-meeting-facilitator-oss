@@ -40,6 +40,23 @@ export type TenantIdentityProviderSaveResult =
 				| "invalidSamlCertificate";
 	  };
 
+async function findKeptEncryptedClientSecret(
+	identityProviders: TenantIdentityProviderRepository,
+	tenantId: string,
+	issuer: string,
+	clientId: string,
+): Promise<string | null> {
+	const stored = await identityProviders.findByTenantId(tenantId);
+	if (stored === null || stored.provider.protocol !== "openIdConnect")
+		return null;
+	if (
+		stored.provider.issuer !== issuer ||
+		stored.provider.clientId !== clientId
+	)
+		return null;
+	return stored.provider.encryptedClientSecret;
+}
+
 export async function TenantIdentityProviderSave(
 	deps: {
 		identityProviders: TenantIdentityProviderRepository;
@@ -76,7 +93,24 @@ export async function TenantIdentityProviderSave(
 	if (parseExternalHttpsUrl(issuer).ok === false)
 		return { ok: false, reason: "invalidIssuerUrl" };
 	if (clientId === "") return { ok: false, reason: "invalidClientId" };
-	if (input.clientSecret === "")
+
+	const encryptedClientSecret =
+		input.clientSecret === ""
+			? await findKeptEncryptedClientSecret(
+					deps.identityProviders,
+					input.tenantId,
+					issuer,
+					clientId,
+				)
+			: await deps.secretCipher.encrypt(
+					input.clientSecret,
+					identityProviderSecretAssociatedData(
+						input.tenantId,
+						issuer,
+						clientId,
+					),
+				);
+	if (encryptedClientSecret === null)
 		return { ok: false, reason: "invalidClientSecret" };
 
 	const identityProvider: TenantIdentityProvider = {
@@ -87,10 +121,7 @@ export async function TenantIdentityProviderSave(
 			protocol: "openIdConnect",
 			issuer,
 			clientId,
-			encryptedClientSecret: await deps.secretCipher.encrypt(
-				input.clientSecret,
-				identityProviderSecretAssociatedData(input.tenantId, issuer, clientId),
-			),
+			encryptedClientSecret,
 		},
 	};
 	await deps.identityProviders.save(identityProvider);

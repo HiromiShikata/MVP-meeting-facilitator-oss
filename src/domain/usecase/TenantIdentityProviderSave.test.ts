@@ -123,47 +123,44 @@ describe("TenantIdentityProviderSave", () => {
 				initialEnabled: true,
 				enabled: true,
 			},
-		])(
-			"keeps the stored encrypted secret when $name",
-			async (row) => {
-				const { identityProviders, deps } = setup();
-				await TenantIdentityProviderSave(deps, {
-					...validInput,
-					enabled: row.initialEnabled,
-				});
-				const before = await identityProviders.findByTenantId("tenant-a");
-				const result = await TenantIdentityProviderSave(deps, {
-					...validInput,
+		])("keeps the stored encrypted secret when $name", async (row) => {
+			const { identityProviders, deps } = setup();
+			await TenantIdentityProviderSave(deps, {
+				...validInput,
+				enabled: row.initialEnabled,
+			});
+			const before = await identityProviders.findByTenantId("tenant-a");
+			const result = await TenantIdentityProviderSave(deps, {
+				...validInput,
+				enabled: row.enabled,
+				clientSecret: "",
+			});
+			expect(result).toEqual({
+				ok: true,
+				identityProvider: {
+					protocol: "openIdConnect",
 					enabled: row.enabled,
-					clientSecret: "",
-				});
-				expect(result).toEqual({
-					ok: true,
-					identityProvider: {
-						protocol: "openIdConnect",
-						enabled: row.enabled,
-						issuer: "https://idp.example.com",
-						clientId: "facilitator-client",
-						updatedAtIso: "2026-12-28T00:00:00.000Z",
-					},
-				});
-				const stored = await identityProviders.findByTenantId("tenant-a");
-				expect(stored?.enabled).toBe(row.enabled);
-				expect(stored?.provider).toEqual(before?.provider);
-				expect(stored?.provider.protocol).toBe("openIdConnect");
-				if (stored?.provider.protocol !== "openIdConnect") return;
-				await expect(
-					deps.secretCipher.decrypt(
-						stored.provider.encryptedClientSecret,
-						identityProviderSecretAssociatedData(
-							"tenant-a",
-							"https://idp.example.com",
-							"facilitator-client",
-						),
+					issuer: "https://idp.example.com",
+					clientId: "facilitator-client",
+					updatedAtIso: "2026-12-28T00:00:00.000Z",
+				},
+			});
+			const stored = await identityProviders.findByTenantId("tenant-a");
+			expect(stored?.enabled).toBe(row.enabled);
+			expect(stored?.provider).toEqual(before?.provider);
+			expect(stored?.provider.protocol).toBe("openIdConnect");
+			if (stored?.provider.protocol !== "openIdConnect") return;
+			await expect(
+				deps.secretCipher.decrypt(
+					stored.provider.encryptedClientSecret,
+					identityProviderSecretAssociatedData(
+						"tenant-a",
+						"https://idp.example.com",
+						"facilitator-client",
 					),
-				).resolves.toBe("client-secret-value");
-			},
-		);
+				),
+			).resolves.toBe("client-secret-value");
+		});
 
 		it.each([
 			{

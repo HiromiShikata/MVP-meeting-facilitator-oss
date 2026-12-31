@@ -21,7 +21,7 @@ export type IdentityProviderInput =
 			enabled: boolean;
 			issuer: string;
 			clientId: string;
-			clientSecret: string;
+			clientSecret?: string;
 	  }
 	| {
 			protocol: "saml";

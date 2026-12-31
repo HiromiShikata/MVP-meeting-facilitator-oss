@@ -110,7 +110,7 @@ export function createFacilitatorApp(
 		createAuthRoutes({
 			...deps,
 			paidSignUpEnabled: paid !== null,
-				paidSignUpInvited: paid?.invitedOnly === true,
+			paidSignUpInvited: paid?.invitedOnly === true,
 			tenantAudit: recordAudit,
 			reportProviderFailure: paid
 				? operatorProviderFailureReporter(paid.operatorErrors, deps.clock)

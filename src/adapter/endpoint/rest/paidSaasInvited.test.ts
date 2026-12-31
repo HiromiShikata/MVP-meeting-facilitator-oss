@@ -81,18 +81,30 @@ describe("invited paid sign-up", () => {
 	it("keeps a contracted tenant's billing and cancellation available after invitation removal", async () => {
 		harness = createPaidSaasHarness();
 		harness.env.PAID_SIGN_UP_ENABLED = "invited";
-		(harness.env as Record<string, string>).PAID_SIGN_UP_INVITED_EMAILS = OWNER_EMAIL;
+		(harness.env as Record<string, string>).PAID_SIGN_UP_INVITED_EMAILS =
+			OWNER_EMAIL;
 		harness.start();
 		const { tenantId } = await harness.signUpOwner();
 		const cookie = await harness.loginOwner();
-		expect((await harness.call("POST", "/api/billing/checkout", {
-			cookie,
-			body: { planId: "standard" },
-		})).status).toBe(200);
-		expect((await harness.completedEvent(tenantId, "evt_contract", "sub_contract")).status).toBe(200);
+		expect(
+			(
+				await harness.call("POST", "/api/billing/checkout", {
+					cookie,
+					body: { planId: "standard" },
+				})
+			).status,
+		).toBe(200);
+		expect(
+			(await harness.completedEvent(tenantId, "evt_contract", "sub_contract"))
+				.status,
+		).toBe(200);
 		(harness.env as Record<string, string>).PAID_SIGN_UP_INVITED_EMAILS =
 			"other@example.com";
-		expect((await harness.call("GET", "/api/billing", { cookie })).status).toBe(200);
-		expect((await harness.call("POST", "/api/billing/cancel", { cookie })).status).toBe(200);
+		expect((await harness.call("GET", "/api/billing", { cookie })).status).toBe(
+			200,
+		);
+		expect(
+			(await harness.call("POST", "/api/billing/cancel", { cookie })).status,
+		).toBe(200);
 	});
 });

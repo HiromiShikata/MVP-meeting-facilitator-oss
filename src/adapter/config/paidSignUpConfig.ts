@@ -1,7 +1,5 @@
 import type { Plan } from "../../domain/entity/Plan";
-import {
-	paidSignUpRequiredEnvironmentNames,
-} from "../../../scripts/required-worker-environment.mjs";
+import { paidSignUpRequiredEnvironmentNames } from "../../../scripts/required-worker-environment.mjs";
 
 export type PaidSignUpEnvironment = Partial<
 	Record<

@@ -462,6 +462,46 @@ describe("MeetingBotLaunchBuild external names matching internal names", () => {
 	});
 
 	it.each([
+		{ internalName: "青山花子", candidate: "花子 青山" },
+		{ internalName: "花子 青山", candidate: "青山花子" },
+	])(
+		"leaves out the display name $candidate for the internal name $internalName",
+		({ internalName, candidate }) => {
+			expect(
+				externalNamesOf({
+					users: [user(internalName, "staff@kakuu.example")],
+					participants: [externalInvitee(candidate, "guest@guest.example")],
+				}),
+			).toEqual([]);
+		},
+	);
+
+	it.each([
+		{ internalName: "青山花子", candidate: "花子 青山" },
+		{ internalName: "花子 青山", candidate: "青山花子" },
+	])(
+		"leaves out the title name $candidate for the internal name $internalName",
+		({ internalName, candidate }) => {
+			expect(
+				externalNamesOf({
+					title: `打ち合わせ (${candidate})`,
+					users: [user(internalName, "staff@kakuu.example")],
+					participants: [unnamedGuest],
+				}),
+			).toEqual([]);
+		},
+	);
+
+	it("keeps a name that is only a part of an internal name", () => {
+		expect(
+			externalNamesOf({
+				users: [user("青山花子", "staff@kakuu.example")],
+				participants: [externalInvitee("青山", "guest@guest.example")],
+			}),
+		).toEqual(["青山"]);
+	});
+
+	it.each([
 		{ name: "a registered name", registered: "Aoyama Hanako", local: "staff" },
 		{
 			name: "a name made from an internal address",

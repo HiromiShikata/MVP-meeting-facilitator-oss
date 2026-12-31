@@ -681,27 +681,46 @@ test("keeps CSV confirmation actions and result column visible", async ({
 });
 
 test("shows Japanese meeting join choices", async ({ page }) => {
-	await page.setViewportSize({ width: 1280, height: 900 });
-	await login(page);
-	await openFacilitatorDetail(page);
-	await page.getByRole("tab", { name: "入る会議" }).click();
-	for (const text of [
-		"入る会議の条件",
-		"このアドレスがカレンダーの招待に入っている会議",
-		"入る時刻",
-		"開始時刻ちょうど。主催者が入るまで待つ",
-		"同意の基準",
-		"社外の参加者のうち1人が許可し、誰も断らない",
-	])
+	for (const width of [390, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		await login(page);
+		await openFacilitatorDetail(page);
+		await page.getByRole("tab", { name: "入る会議" }).click();
+		for (const text of [
+			"入る会議の条件",
+			"このアドレスがカレンダーの招待に入っている会議",
+			"入る時刻",
+			"開始時刻ちょうど。主催者が入るまで待つ",
+			"同意の基準",
+			"社外の参加者のうち1人が許可し、誰も断らない",
+		])
+			await expect(
+				page.getByRole("main").getByText(text, { exact: true }),
+			).toBeVisible();
+		for (const [headingText, sentenceText] of [
+			["入る会議の条件", "このアドレスがカレンダーの招待に入っている会議"],
+			["入る時刻", "開始時刻ちょうど。主催者が入るまで待つ"],
+			["同意の基準", "社外の参加者のうち1人が許可し、誰も断らない"],
+		]) {
+			const headingBox = await page
+				.getByRole("main")
+				.getByText(headingText, { exact: true })
+				.boundingBox();
+			const sentenceBox = await page
+				.getByRole("main")
+				.getByText(sentenceText, { exact: true })
+				.boundingBox();
+			expect(headingBox).not.toBeNull();
+			expect(sentenceBox).not.toBeNull();
+			expect(sentenceBox?.y).toBeGreaterThan(headingBox?.bottom ?? 0);
+		}
 		await expect(
-			page.getByRole("main").getByText(text, { exact: true }),
-		).toBeVisible();
-	await expect(
-		page.getByRole("main").locator("input, textarea, select"),
-	).toHaveCount(0);
-	await expect(
-		page.getByRole("button", { name: "保存", exact: true }),
-	).toHaveCount(0);
+			page.getByRole("main").locator("input, textarea, select"),
+		).toHaveCount(0);
+		await expect(
+			page.getByRole("button", { name: "保存", exact: true }),
+		).toHaveCount(0);
+	}
 });
 
 test("keeps voice preview failure inside the viewport", async ({ page }) => {

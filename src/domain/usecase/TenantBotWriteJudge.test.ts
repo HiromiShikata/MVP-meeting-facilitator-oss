@@ -40,14 +40,9 @@ const inputFor = (stop: Stop) => {
 	};
 };
 
-const writes = ["recording", "meetingStatus", "result"] as const;
 const starts = [before, stoppedAtIso, after, null];
 
-const acceptedWhen = (
-	stop: Stop,
-	_write: (typeof writes)[number],
-	startedAtIso: string | null,
-) => {
+const acceptedWhen = (stop: Stop, startedAtIso: string | null) => {
 	if (stop === "noContract" || stop === "active" || stop === "cancelScheduled")
 		return true;
 	if (stop === "paymentFailed" || stop === "ended")
@@ -69,26 +64,20 @@ const stops: Stop[] = [
 ];
 
 const cases = stops.flatMap((stop) =>
-	writes.flatMap((write) =>
-		starts.map((startedAtIso) => ({
-			stop,
-			write,
-			startedAtIso,
-			expected: acceptedWhen(stop, write, startedAtIso)
-				? "accepted"
-				: "refused",
-		})),
-	),
+	starts.map((startedAtIso) => ({
+		stop,
+		startedAtIso,
+		expected: acceptedWhen(stop, startedAtIso) ? "accepted" : "refused",
+	})),
 );
 
 describe("TenantBotWriteJudge", () => {
 	it.each(cases)(
-		"$stop $write of a meeting started at $startedAtIso is $expected",
-		({ stop, write, startedAtIso, expected }) => {
+		"$stop with a meeting started at $startedAtIso is $expected",
+		({ stop, startedAtIso, expected }) => {
 			expect(
 				TenantBotWriteJudge({
 					...inputFor(stop),
-					write,
 					meetingStartedAtIso: startedAtIso,
 				}),
 			).toBe(expected);

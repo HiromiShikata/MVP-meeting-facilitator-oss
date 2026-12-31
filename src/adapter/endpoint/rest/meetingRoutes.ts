@@ -20,10 +20,7 @@ import {
 	MeetingBotReportableStatuses,
 	MeetingTerminalStatuses,
 } from "../../../domain/entity/MeetingStatus";
-import {
-	TenantBotWriteJudge,
-	type TenantBotWrite,
-} from "../../../domain/usecase/TenantBotWriteJudge";
+import { TenantBotWriteJudge } from "../../../domain/usecase/TenantBotWriteJudge";
 const completed = (s: string) => s.startsWith("completed");
 const readRequestBytes = async (request: Request, maximumBytes: number) => {
 	const declared = request.headers.get("content-length");
@@ -168,10 +165,7 @@ export function createMeetingRoutes(
 			return errorResponse(c, "notFound", 404);
 		return null;
 	};
-	const requireBotWrite = async (
-		c: Parameters<typeof auth.requireAuth>[0],
-		write: TenantBotWrite,
-	) => {
+	const requireBotWrite = async (c: Parameters<typeof auth.requireAuth>[0]) => {
 		const tenantError = await requireBotTenant(c);
 		if (tenantError) return tenantError;
 		const meeting = await deps.meetings.findById(String(c.req.param("id")));
@@ -183,7 +177,6 @@ export function createMeetingRoutes(
 			contract: paid
 				? await paid.contracts.findByTenantId(meeting.tenantId)
 				: null,
-			write,
 			meetingStartedAtIso: meeting.startedAtIso ?? null,
 		});
 		return judgement === "refused" ? errorResponse(c, "forbidden", 403) : null;
@@ -560,7 +553,7 @@ export function createMeetingRoutes(
 	});
 	r.post("/bot/meetings/:id/recording/uploads", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
-		const tenantError = await requireBotWrite(c, "recording");
+		const tenantError = await requireBotWrite(c);
 		if (tenantError) return tenantError;
 		const meeting = await deps.meetings.findById(c.req.param("id"));
 		if (!meeting) return errorResponse(c, "notFound", 404);
@@ -617,7 +610,7 @@ export function createMeetingRoutes(
 		"/bot/meetings/:id/recording/uploads/:uploadId/parts/:partNumber",
 		async (c) => {
 			if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
-			const tenantError = await requireBotWrite(c, "recording");
+			const tenantError = await requireBotWrite(c);
 			if (tenantError) return tenantError;
 			const meeting = await deps.meetings.findById(c.req.param("id"));
 			if (!meeting) return errorResponse(c, "notFound", 404);
@@ -669,7 +662,7 @@ export function createMeetingRoutes(
 		"/bot/meetings/:id/recording/uploads/:uploadId/complete",
 		async (c) => {
 			if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
-			const tenantError = await requireBotWrite(c, "recording");
+			const tenantError = await requireBotWrite(c);
 			if (tenantError) return tenantError;
 			const meeting = await deps.meetings.findById(c.req.param("id"));
 			if (!meeting) return errorResponse(c, "notFound", 404);
@@ -732,7 +725,7 @@ export function createMeetingRoutes(
 	);
 	r.delete("/bot/meetings/:id/recording/uploads/:uploadId", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
-		const tenantError = await requireBotWrite(c, "recording");
+		const tenantError = await requireBotWrite(c);
 		if (tenantError) return tenantError;
 		const meeting = await deps.meetings.findById(c.req.param("id"));
 		if (!meeting) return errorResponse(c, "notFound", 404);
@@ -748,7 +741,7 @@ export function createMeetingRoutes(
 	});
 	r.put("/bot/meetings/:id/thumbnail", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
-		const tenantError = await requireBotWrite(c, "recording");
+		const tenantError = await requireBotWrite(c);
 		if (tenantError) return tenantError;
 		const initialMeeting = await deps.meetings.findById(c.req.param("id"));
 		if (!initialMeeting) return errorResponse(c, "notFound", 404);
@@ -875,7 +868,7 @@ export function createMeetingRoutes(
 	});
 	r.put("/bot/meetings/:id/status", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
-		const tenantError = await requireBotWrite(c, "meetingStatus");
+		const tenantError = await requireBotWrite(c);
 		if (tenantError) return tenantError;
 		const m = await deps.meetings.findById(c.req.param("id"));
 		if (!m) return errorResponse(c, "notFound", 404);
@@ -909,7 +902,7 @@ export function createMeetingRoutes(
 	});
 	r.put("/bot/meetings/:id/result", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
-		const tenantError = await requireBotWrite(c, "result");
+		const tenantError = await requireBotWrite(c);
 		if (tenantError) return tenantError;
 		const m = await deps.meetings.findById(c.req.param("id"));
 		if (!m) return errorResponse(c, "notFound", 404);

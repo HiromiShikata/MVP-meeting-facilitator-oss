@@ -179,6 +179,17 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 		if (existing && !acceptsNewCheckout(existing, nowIso))
 			return errorJson(context, "contractExists", 409);
 		const current = await deps.checkouts.findByTenantId(caller.tenant.id);
+		const nextContract = {
+			...(existing ?? emptyContract(caller.tenant.id)),
+			planId: plan.id,
+		};
+		if (existing) {
+			const saved = await deps.contracts.saveIfLastStripeEventIs(
+				nextContract,
+				existing.lastStripeEventAtIso,
+			);
+			if (!saved) return errorJson(context, "checkoutInProgress", 409);
+		} else await deps.contracts.save(nextContract);
 		if (current?.stripeSessionId) {
 			const session = await deps.stripe.retrieveCheckoutSession(
 				current.stripeSessionId,
@@ -229,17 +240,6 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 			stripeSessionId: session.id,
 		});
 		if (!attached) return errorJson(context, "checkoutInProgress", 409);
-		const nextContract = {
-			...(existing ?? emptyContract(caller.tenant.id)),
-			planId: plan.id,
-		};
-		if (existing) {
-			const saved = await deps.contracts.saveIfLastStripeEventIs(
-				nextContract,
-				existing.lastStripeEventAtIso,
-			);
-			if (!saved) return errorJson(context, "checkoutInProgress", 409);
-		} else await deps.contracts.save(nextContract);
 		return context.json({ url: session.url });
 	});
 

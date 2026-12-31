@@ -202,7 +202,11 @@ const applyCancelRequest = (
 ): TenantContract => {
 	const at = event.createdAtIso;
 	const resumedAt = contract.cancelResumedAtIso ?? null;
-	const requestTimes = contract.cancelRequestTimesIso ?? [];
+	const requestTimes =
+		contract.cancelRequestTimesIso ??
+		(contract.cancelRequestedAtIso === null
+			? []
+			: [contract.cancelRequestedAtIso]);
 	const base: TenantContract = {
 		...contract,
 		lastSubscriptionEventAtIso: laterIso(
@@ -233,7 +237,7 @@ const applySubscriptionUpdate = (
 	);
 	if (contract.status === "ended") {
 		const endedAtIso = contract.lastPeriodEventAtIso ?? null;
-		return outdated || endedAtIso === null || event.createdAtIso > endedAtIso
+		return endedAtIso === null || event.createdAtIso > endedAtIso
 			? contract
 			: applyCancelRequest(contract, event);
 	}

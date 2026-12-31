@@ -19,7 +19,7 @@ const enterSession = async () => {
 export default function LoginPage(_props: LoginPageProps) {
 	const [error, setError] = useState<string | null>(null);
 	const config = useAuthConfig();
-	const paidLayout = config === null || config.paidSignUpEnabled;
+	const paidLayout = config?.paidSignUpEnabled === true;
 	const paidSignUpEnabled = config?.paidSignUpEnabled === true;
 	const googleLogin = config?.googleLogin === true;
 	const [twoFactorStep, setTwoFactorStep] = useState<{

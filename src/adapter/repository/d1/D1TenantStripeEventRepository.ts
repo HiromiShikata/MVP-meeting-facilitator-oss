@@ -16,11 +16,12 @@ export class D1TenantStripeEventRepository
 	}
 
 	async markProcessed(record: TenantStripeEventRecord) {
-		await this.db
+		const row = await this.db
 			.prepare(
-				"INSERT INTO tenant_stripe_events (event_id, tenant_id, processed_at_iso) VALUES (?,?,?) ON CONFLICT(event_id) DO NOTHING",
+				"INSERT INTO tenant_stripe_events (event_id, tenant_id, processed_at_iso) VALUES (?,?,?) ON CONFLICT(event_id) DO NOTHING RETURNING event_id",
 			)
 			.bind(record.eventId, record.tenantId, record.processedAtIso)
-			.run();
+			.first<{ event_id: string }>();
+		return row !== null;
 	}
 }

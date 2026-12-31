@@ -155,7 +155,9 @@ export class InMemoryTenantStripeEventRepository
 		return this.rows.has(eventId);
 	}
 	async markProcessed(record: TenantStripeEventRecord) {
+		if (this.rows.has(record.eventId)) return false;
 		this.rows.set(record.eventId, record);
+		return true;
 	}
 }
 

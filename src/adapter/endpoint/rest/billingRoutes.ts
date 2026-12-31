@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import type { Plan } from "../../../domain/entity/Plan";
+import type { TenantAuditAction } from "../../../domain/entity/TenantAuditLog";
 import type { TenantContract } from "../../../domain/entity/TenantContract";
 import {
 	STRIPE_PRODUCT_KEY,
@@ -13,7 +14,10 @@ import type { TenantStripeEventRepository } from "../../../domain/usecase/adapte
 import type { TenantUsageRepository } from "../../../domain/usecase/adapter-interface/repository/TenantUsageRepository";
 import { acceptsNewCheckout } from "../../../domain/usecase/TenantCheckoutAccepts";
 import { OperatorErrorNotify } from "../../../domain/usecase/OperatorErrorNotify";
-import { TenantStripeEventApply } from "../../../domain/usecase/TenantStripeEventApply";
+import {
+	TenantStripeEventApply,
+	type TenantStripeEventApplyResult,
+} from "../../../domain/usecase/TenantStripeEventApply";
 import { parseStripeWebhookEvent } from "./stripeWebhookEventParse";
 import {
 	tenantAuditEntry,
@@ -55,12 +59,20 @@ export type StripeWebhookRouteDeps = {
 	stripe: StripeGateway;
 	operatorErrors: Parameters<typeof OperatorErrorNotify>[0];
 	clock: { nowIso(): string };
+	waitMilliseconds(milliseconds: number): Promise<void>;
 	tenantAudit?: TenantAuditRecorder;
 };
 
 type ErrorStatus = 400 | 401 | 403 | 409 | 422 | 503;
 
 const CHECKOUT_RESERVATION_STALE_MS = 5 * 60 * 1000;
+
+const STRIPE_EVENT_RETRY_DELAYS_MS = [50, 100, 200, 400, 800, 1450];
+
+const needsAnotherAttempt = (result: TenantStripeEventApplyResult) =>
+	!result.applied &&
+	(result.reason === "contractNotReady" ||
+		result.reason === "concurrentUpdate");
 
 class StripeSubscriptionNotAcceptedError extends Error {
 	constructor() {
@@ -170,14 +182,6 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 		const checked = await callerWithPermission(context);
 		if ("error" in checked) return checked.error;
 		const { caller } = checked;
-		if (
-			deps.isInvitedEmailAllowed &&
-			!deps.isInvitedEmailAllowed(caller.user.email)
-		)
-			return context.json(
-				{ error: { message: "現在、新規のお申し込みを受け付けていません。" } },
-				403,
-			);
 		const planId = planIdOf(await context.req.json().catch(() => null));
 		const plan = deps.plans.find((candidate) => candidate.id === planId);
 		if (!plan) return errorJson(context, "invalidPlan", 422);
@@ -185,6 +189,20 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 			return errorJson(context, "termsNotAgreed", 403);
 		const nowIso = deps.clock.nowIso();
 		const existing = await deps.contracts.findByTenantId(caller.tenant.id);
+		if (
+			deps.isInvitedEmailAllowed &&
+			!deps.isInvitedEmailAllowed(caller.user.email) &&
+			(existing === null || existing.status === "awaitingPayment")
+		)
+			return context.json(
+				{
+					error: {
+						code: "signUpNotAccepted",
+						message: "現在、新規のお申し込みを受け付けていません。",
+					},
+				},
+				403,
+			);
 		if (existing && !acceptsNewCheckout(existing, nowIso))
 			return errorJson(context, "contractExists", 409);
 		const current = await deps.checkouts.findByTenantId(caller.tenant.id);
@@ -402,27 +420,41 @@ export function createStripeWebhookRoutes(deps: StripeWebhookRouteDeps) {
 			return errorJson(context, "invalidEvent", 400);
 		}
 		const tenantAudit = deps.tenantAudit;
-		const result = await TenantStripeEventApply(
-			{
-				contracts: deps.contracts,
-				checkouts: deps.checkouts,
-				payments: deps.payments,
-				stripeEvents: deps.stripeEvents,
-				clock: deps.clock,
-				recordContractChange: tenantAudit
-					? ({ tenantId, action }) =>
-							tenantAudit({
-								tenantId,
-								userId: null,
-								action,
-								targetType: "contract",
-								targetId: tenantId,
-								clientIp: null,
-							})
-					: undefined,
-			},
-			event,
-		);
+		const recordContractChange = tenantAudit
+			? ({
+					tenantId,
+					action,
+				}: {
+					tenantId: string;
+					action: TenantAuditAction;
+				}) =>
+					tenantAudit({
+						tenantId,
+						userId: null,
+						action,
+						targetType: "contract",
+						targetId: tenantId,
+						clientIp: null,
+					})
+			: undefined;
+		const apply = () =>
+			TenantStripeEventApply(
+				{
+					contracts: deps.contracts,
+					checkouts: deps.checkouts,
+					payments: deps.payments,
+					stripeEvents: deps.stripeEvents,
+					clock: deps.clock,
+					recordContractChange,
+				},
+				event,
+			);
+		let result = await apply();
+		for (const delayMs of STRIPE_EVENT_RETRY_DELAYS_MS) {
+			if (!needsAnotherAttempt(result)) break;
+			await deps.waitMilliseconds(delayMs);
+			result = await apply();
+		}
 		if (result.applied) return context.json({ received: true });
 		if (result.reason === "subscriptionNotAccepted") {
 			await deps.stripe.cancelSubscription({
@@ -439,10 +471,7 @@ export function createStripeWebhookRoutes(deps: StripeWebhookRouteDeps) {
 			});
 			return context.json({ received: true });
 		}
-		if (
-			result.reason === "contractNotReady" ||
-			result.reason === "concurrentUpdate"
-		)
+		if (needsAnotherAttempt(result))
 			return errorJson(context, "stripeEventRetry", 503);
 		return context.json({ received: true });
 	});

@@ -39,11 +39,10 @@ const addDaysIso = (iso: string, days: number) =>
 const contractAuditActions = (
 	before: TenantContract,
 	after: TenantContract,
-	event: TenantStripeEvent,
+	isNewPaymentFailure: boolean,
 ): TenantAuditAction[] => {
 	const actions: TenantAuditAction[] = [];
-	if (event.type === "invoice.payment_failed")
-		actions.push("contractPaymentFailed");
+	if (isNewPaymentFailure) actions.push("contractPaymentFailed");
 	if (
 		(before.status === "awaitingPayment" || before.status === "ended") &&
 		after.status === "active"
@@ -57,6 +56,7 @@ const contractAuditActions = (
 	)
 		actions.push("contractCancel");
 	if (
+		before.status !== "ended" &&
 		after.status !== "ended" &&
 		((before.status === "cancelScheduled" && after.status === "active") ||
 			(before.cancelRequestedAtIso !== null &&
@@ -145,8 +145,38 @@ const applyCheckout = (
 			: (contract.currentPeriodStartIso ?? event.createdAtIso),
 		currentPeriodEndIso: reopened ? null : contract.currentPeriodEndIso,
 		cancelRequestedAtIso: null,
+		...(reopened ? { cancelRequestTimesIso: [] } : {}),
 		deletionScheduledAtIso: null,
 		lastSubscriptionEventAtIso: event.createdAtIso,
+	};
+};
+
+const bindCustomer = (
+	contract: TenantContract,
+	event: EventOf<"checkout.session.completed">,
+): TenantContract => ({
+	...contract,
+	stripeCustomerId: event.customerId,
+	lastSubscriptionEventAtIso: laterIso(
+		event.createdAtIso,
+		contract.lastSubscriptionEventAtIso ?? null,
+	),
+});
+
+const bindSubscription = (
+	contract: TenantContract,
+	subscriptionId: string,
+): TenantContract => {
+	if (contract.status !== "ended")
+		return { ...contract, stripeSubscriptionId: subscriptionId };
+	return {
+		...contract,
+		status: "awaitingPayment",
+		stripeCustomerId: null,
+		stripeSubscriptionId: subscriptionId,
+		cancelRequestedAtIso: null,
+		cancelRequestTimesIso: [],
+		deletionScheduledAtIso: null,
 	};
 };
 
@@ -344,7 +374,7 @@ export async function TenantStripeEventApply(
 	};
 	const markProcessed = async (tenantId: string | null) => {
 		await settleCheckout();
-		await deps.stripeEvents.markProcessed({
+		return deps.stripeEvents.markProcessed({
 			eventId: event.id,
 			tenantId,
 			processedAtIso,
@@ -372,16 +402,21 @@ export async function TenantStripeEventApply(
 	if (event.productKey !== STRIPE_PRODUCT_KEY)
 		return { applied: false, reason: "notOurs" };
 	if (event.tenantId === null) throw new Error("stripeEventTenantMissing");
-	let contract = await deps.contracts.findByTenantId(event.tenantId);
-	if (!contract) return { applied: false, reason: "contractNotReady" };
+	const stored = await deps.contracts.findByTenantId(event.tenantId);
+	if (!stored) return { applied: false, reason: "contractNotReady" };
+	let contract = stored;
+	const completesInvoiceBinding =
+		event.type === "checkout.session.completed" &&
+		stored.stripeSubscriptionId === event.subscriptionId;
 	if (event.type === "checkout.session.completed") {
-		if (contract.stripeSubscriptionId === event.subscriptionId) {
-			await markProcessed(contract.tenantId);
+		if (completesInvoiceBinding && stored.stripeCustomerId !== null) {
+			await markProcessed(stored.tenantId);
 			return { applied: false, reason: "alreadyProcessed" };
 		}
 		const bindable =
-			acceptsNewCheckout(contract, deps.clock.nowIso()) &&
-			(contract.status === "ended" || contract.stripeSubscriptionId === null);
+			completesInvoiceBinding ||
+			(acceptsNewCheckout(stored, processedAtIso) &&
+				(stored.status === "ended" || stored.stripeSubscriptionId === null));
 		if (!bindable) {
 			await settleCheckout();
 			return {
@@ -390,41 +425,43 @@ export async function TenantStripeEventApply(
 				subscriptionId: event.subscriptionId,
 			};
 		}
-	} else {
-		if (contract.stripeSubscriptionId === null) {
-			if (
-				event.type !== "invoice.paid" ||
-				!acceptsNewCheckout(contract, deps.clock.nowIso()) ||
-				event.createdAtIso > deps.clock.nowIso()
-			)
-				return { applied: false, reason: "contractNotReady" };
-			contract = {
-				...contract,
-				stripeCustomerId: contract.stripeCustomerId,
-				stripeSubscriptionId: event.subscriptionId,
-			};
-		}
-		if (contract.stripeSubscriptionId !== event.subscriptionId) {
-			if (
-				contract.status === "ended" &&
+	} else if (stored.stripeSubscriptionId !== event.subscriptionId) {
+		const awaitsCheckout =
+			stored.stripeSubscriptionId === null ||
+			(stored.status === "ended" &&
+				event.createdAtIso > (stored.lastPeriodEventAtIso ?? "") &&
+				(await deps.checkouts.findByTenantId(stored.tenantId)) !== null);
+		if (
+			awaitsCheckout &&
+			event.type === "invoice.paid" &&
+			acceptsNewCheckout(stored, processedAtIso)
+		)
+			contract = bindSubscription(stored, event.subscriptionId);
+		else if (
+			awaitsCheckout ||
+			(stored.status === "ended" &&
 				(event.type === "invoice.paid" ||
-					event.type === "invoice.payment_failed")
-			)
-				return { applied: false, reason: "contractNotReady" };
-			await savePaymentRow(contract.tenantId);
-			await markProcessed(contract.tenantId);
+					event.type === "invoice.payment_failed"))
+		)
+			return { applied: false, reason: "contractNotReady" };
+		else {
+			await savePaymentRow(stored.tenantId);
+			await markProcessed(stored.tenantId);
 			return { applied: false, reason: "otherSubscription" };
 		}
 	}
 	await savePaymentRow(contract.tenantId);
-	const next = transition(
-		contract,
-		event,
-		(await deps.payments.listByTenant(contract.tenantId)).filter(
-			(payment) =>
-				payment.stripeSubscriptionId === contract.stripeSubscriptionId,
-		),
-	);
+	const next =
+		completesInvoiceBinding && event.type === "checkout.session.completed"
+			? bindCustomer(contract, event)
+			: transition(
+					contract,
+					event,
+					(await deps.payments.listByTenant(contract.tenantId)).filter(
+						(payment) =>
+							payment.stripeSubscriptionId === contract.stripeSubscriptionId,
+					),
+				);
 	if (next === contract && isOutdatedSubscriptionChange(contract, event)) {
 		await markProcessed(contract.tenantId);
 		return { applied: false, reason: "staleEvent" };
@@ -440,9 +477,13 @@ export async function TenantStripeEventApply(
 		contract.lastStripeEventAtIso,
 	);
 	if (!saved) return { applied: false, reason: "concurrentUpdate" };
+	const newlyProcessed = await markProcessed(contract.tenantId);
 	if (deps.recordContractChange)
-		for (const action of contractAuditActions(contract, next, event))
+		for (const action of contractAuditActions(
+			stored,
+			next,
+			newlyProcessed && event.type === "invoice.payment_failed",
+		))
 			await deps.recordContractChange({ tenantId: contract.tenantId, action });
-	await markProcessed(contract.tenantId);
 	return { applied: true };
 }

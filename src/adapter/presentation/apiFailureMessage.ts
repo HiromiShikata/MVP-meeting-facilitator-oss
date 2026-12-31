@@ -4,6 +4,7 @@ const messageByCode: Record<string, string> = {
 	invalidCredentials: "ログインし直してください",
 	forbidden: "この操作の権限がありません",
 	termsNotAgreed: "利用規約への同意が必要です",
+	signUpNotAccepted: "現在、新規のお申し込みを受け付けていません。",
 	invalidPlan: "このプランは申し込めません",
 	contractExists: "すでに契約があります",
 	checkoutInProgress:

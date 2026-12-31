@@ -172,6 +172,8 @@ export function mountFeatureRoutes(
 			stripe: paid.billing.stripe,
 			operatorErrors: extra.operatorErrors,
 			clock: deps.clock,
+			waitMilliseconds: (milliseconds) =>
+				new Promise((resolve) => setTimeout(resolve, milliseconds)),
 		}),
 	);
 

@@ -1,7 +1,55 @@
 import { describe, expect, it } from "vitest";
-import { auth, json, login, makeApp, request, root } from "./testApp";
+import {
+	aoyama,
+	auth,
+	development,
+	json,
+	login,
+	makeApp,
+	request,
+	root,
+	tenant,
+} from "./testApp";
 
 describe("organizations REST contract", () => {
+	it.each([
+		{ permissions: ["viewMeetingRecords"], status: 403 },
+		{ permissions: [], status: 403 },
+		{ permissions: ["manageRoles", "manageTenantSettings"], status: 403 },
+		{ permissions: ["manageOrganizationsAndUsers"], status: 200 },
+		{ permissions: ["manageOrganizations"], status: 200 },
+		{ permissions: ["inviteAndManageUsers"], status: 200 },
+	])(
+		"answers the organization list with $status to a user holding $permissions",
+		async ({ permissions, status }) => {
+			const role = {
+				id: "role-limited",
+				tenantId: tenant.id,
+				name: "Limited",
+				fixed: null,
+				permissions,
+			};
+			const app = makeApp({
+				users: [aoyama],
+				roles: [role],
+				grants: [
+					{
+						userId: aoyama.id,
+						roleId: role.id,
+						organizations: [
+							{ organizationId: development.id, includeChildren: false },
+						],
+					},
+				],
+			});
+			const { cookie } = await login(app);
+			const response = await request(app, "/api/organizations", auth(cookie));
+			expect(response.status).toBe(status);
+			const body = JSON.stringify(await json(response));
+			expect(body.includes(root.name)).toBe(status === 200);
+		},
+	);
+
 	it("denies organization CSV without permission", async () => {
 		const app = makeApp({ roles: [], grants: [] });
 		const { cookie } = await login(app);

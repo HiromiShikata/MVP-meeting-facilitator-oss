@@ -62,7 +62,7 @@ Local run with `wrangler dev` reads `.dev.vars` in the project root. Apply migra
 
 Production resources are the Worker `facilitator-mvp`, D1 database `facilitator-mvp`, R2 buckets `facilitator-recordings` and `facilitator-bot-profiles`, Durable Object binding `MEETING_BOT`, and Worker assets in `./dist`.
 
-GitHub Actions repository secrets referenced by `.github/workflows/deploy.yml` are `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The `production` target also needs the GitHub Actions repository variable `CLOUDFLARE_D1_DATABASE_ID`; it replaces the `database_id` placeholder in `wrangler.toml`, and the run fails before any build, naming each missing value. Set Worker secrets separately with `npx wrangler secret put NAME`: `FACILITATOR_URL`, `BOT_API_TOKEN`, `OPENAI_API_KEY`, `VOICE_COST_LIMIT_USD`, `BOT_PROFILE_ENCRYPTION_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, and `GOOGLE_CALENDAR_REFRESH_TOKEN`.
+Production deployment uses the GitHub Actions secret `CLOUDFLARE_API_TOKEN` and repository variables for non-secret configuration. Follow [the deployment guide](docs/deployment.md) for permissions, Worker secrets, rollout, and rollback.
 
 Set `BOT_PROFILE_ENCRYPTION_KEY` to base64-encoded 32-byte key material, then run `node container/bot-profile.mjs seal <profileDir> <outFile>`. Upload the result to the exact key `bot-profile.tar.gz.enc` in bucket `facilitator-bot-profiles` with `npx wrangler r2 object put facilitator-bot-profiles/bot-profile.tar.gz.enc --file <outFile> --remote`. Never commit the profile, key, or encrypted bytes.
 

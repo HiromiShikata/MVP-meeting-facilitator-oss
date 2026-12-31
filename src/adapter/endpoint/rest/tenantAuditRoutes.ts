@@ -99,8 +99,6 @@ export function createTenantAuditRoutes(deps: TenantAuditRoutesDeps) {
 			}),
 		);
 
-	// The name is joined on the server and only taken from the same tenant;
-	// a user id that has no row in that tenant maps to null.
 	const actorNamesInTenant = async (
 		items: TenantAuditLog[],
 		tenantId: string,

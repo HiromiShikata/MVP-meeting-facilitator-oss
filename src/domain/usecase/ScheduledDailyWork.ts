@@ -29,7 +29,8 @@ export async function ScheduledDailyWork(deps: {
 		failures.push(error);
 		failedNames.push("summary");
 	}
-	if (failures.length > 0)
+	if (failures.length === 1) throw failures[0];
+	if (failures.length > 1)
 		throw new AggregateError(
 			failures,
 			`scheduled daily work failed in: ${failedNames.join(", ")}`,

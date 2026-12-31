@@ -150,7 +150,7 @@ describe("paid permissions are hidden from the caller while paid sign-up is off"
 		const app = appWith(false, [adminRole]);
 		const session = await login(app);
 		const me = await json(await request(app, "/api/me", auth(session.cookie)));
-		expect(me.permissions).toEqual(nonPaidKeys);
+		expect(me).not.toHaveProperty("permissions");
 	});
 });
 

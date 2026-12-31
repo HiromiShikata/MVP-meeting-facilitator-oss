@@ -4,6 +4,7 @@ import AccountPage from "./account/index";
 import AppShellPage from "./app-shell/AppShellPage";
 import { AppRouter } from "./app-shell/index";
 import FacilitatorsPage from "./facilitators/index";
+import { AuthConfigProvider } from "./app-shell/adapter/repository/AuthConfigProvider";
 import LoginPage from "./login/index";
 import MeetingDetailPage from "./meeting-detail/index";
 import MeetingsPage from "./meetings/index";
@@ -53,7 +54,11 @@ afterEach(() => {
 describe("login page with the paid sign-up flag OFF", () => {
 	it("renders only the base login markup", async () => {
 		stubApi(false, neverResolving);
-		const { container } = render(<LoginPage />);
+		const { container } = render(
+			<AuthConfigProvider>
+				<LoginPage />
+			</AuthConfigProvider>,
+		);
 		await settle();
 		const page = container.querySelector("main.login-page");
 		expect(page).not.toBeNull();
@@ -67,7 +72,11 @@ describe("login page with the paid sign-up flag OFF", () => {
 
 	it("has no data-paid-sign-up attribute on the document element", async () => {
 		stubApi(false, neverResolving);
-		render(<LoginPage />);
+		render(
+			<AuthConfigProvider>
+				<LoginPage />
+			</AuthConfigProvider>,
+		);
 		await settle();
 		expect(document.documentElement.hasAttribute("data-paid-sign-up")).toBe(
 			false,
@@ -76,7 +85,11 @@ describe("login page with the paid sign-up flag OFF", () => {
 
 	it("reads the auth config that lacks paidSignUpEnabled as OFF", async () => {
 		stubApi(null, neverResolving);
-		render(<LoginPage />);
+		render(
+			<AuthConfigProvider>
+				<LoginPage />
+			</AuthConfigProvider>,
+		);
 		await settle();
 		expect(document.documentElement.hasAttribute("data-paid-sign-up")).toBe(
 			false,
@@ -201,7 +214,11 @@ describe("document element paid sign-up marker", () => {
 
 	it("sets data-paid-sign-up to on with the flag ON", async () => {
 		stubApi(true, neverResolving);
-		render(<LoginPage />);
+		render(
+			<AuthConfigProvider>
+				<LoginPage />
+			</AuthConfigProvider>,
+		);
 		await settle();
 		expect(document.documentElement.getAttribute("data-paid-sign-up")).toBe(
 			"on",
@@ -212,7 +229,11 @@ describe("document element paid sign-up marker", () => {
 describe("titles with the paid sign-up flag ON", () => {
 	it("renders the login page title", async () => {
 		stubApi(true, neverResolving);
-		render(<LoginPage />);
+		render(
+			<AuthConfigProvider>
+				<LoginPage />
+			</AuthConfigProvider>,
+		);
 		await settle();
 		await waitFor(() => {
 			expect(document.title).toBe("ログイン");
@@ -232,7 +253,11 @@ describe("titles with the paid sign-up flag ON", () => {
 					)
 				: neverResolving(),
 		);
-		render(<MeetingsPage tenantSlug="example-tenant" />);
+		render(
+			<AuthConfigProvider>
+				<MeetingsPage tenantSlug="example-tenant" />
+			</AuthConfigProvider>,
+		);
 		await settle();
 		await waitFor(() => {
 			expect(document.title).toBe("会議");

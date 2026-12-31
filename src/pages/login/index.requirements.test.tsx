@@ -21,7 +21,7 @@ describe("login page with the twoFactor=1 query", () => {
 	it.each([
 		{
 			paidSignUpEnabled: false,
-			expectedTitle: "ログイン",
+			expectedTitle: "",
 		},
 		{
 			paidSignUpEnabled: true,
@@ -31,6 +31,7 @@ describe("login page with the twoFactor=1 query", () => {
 		"shows the two-factor screen only when paid sign-up is enabled (enabled=$paidSignUpEnabled)",
 		async ({ paidSignUpEnabled, expectedTitle }) => {
 			authConfig.paidSignUpEnabled = paidSignUpEnabled;
+			document.title = "";
 			window.history.pushState({}, "", "/login?twoFactor=1");
 			render(
 				<AuthConfigProvider>

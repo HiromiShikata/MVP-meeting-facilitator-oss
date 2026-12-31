@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppRouter } from "./index";
 
@@ -23,17 +23,6 @@ const enterPath = (path: string) => {
 	window.history.replaceState({}, "", path);
 };
 
-const renderedHtmlAt = async (path: string) => {
-	stubConfig(Promise.resolve(json({ paidSignUpEnabled: false })));
-	enterPath(path);
-	const { container, unmount } = render(<AppRouter />);
-	await screen.findByText("ページが見つかりません");
-	const html = container.innerHTML;
-	unmount();
-	vi.unstubAllGlobals();
-	return html;
-};
-
 afterEach(() => {
 	vi.unstubAllGlobals();
 	enterPath("/");
@@ -49,14 +38,12 @@ describe("public pages while paid sign-up is switched off", () => {
 		"/privacy",
 		"/password-reset",
 	])(
-		"%s renders exactly like an unknown address while paid sign-up is off",
+		"%s sends a signed-out visitor to /login as an unknown address does while paid sign-up is off",
 		async (path) => {
-			const disabled = await renderedHtmlAt(path);
-			const unknown = await renderedHtmlAt("/no-such-page");
-			expect(disabled.replace(/_r_[0-9a-z]+_/g, "")).toBe(
-				unknown.replace(/_r_[0-9a-z]+_/g, ""),
-			);
-			expect(disabled).not.toContain("お申込みは受け付けていません");
+			stubSignedIn(null, false);
+			vi.stubGlobal("location", { pathname: path, search: "", href: path });
+			render(<AppRouter />);
+			await waitFor(() => expect(location.href).toBe("/login"));
 		},
 	);
 

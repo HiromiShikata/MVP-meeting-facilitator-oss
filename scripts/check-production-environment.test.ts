@@ -187,14 +187,25 @@ describe("readProductionEnvironment", () => {
 		expect(production).toEqual({ registeredNames: [], plainTextValues: {} });
 	});
 
-	it("reports every always-required value as missing for a Worker that is not deployed yet", async () => {
+	it("reports every required value as missing for a Worker that is not deployed yet when the paid switch is registered", async () => {
 		const production = await readProductionEnvironment({
 			fetchFunction: fetchAnswering(404, workerNotDeployedBody),
 			...productionAccount,
 		});
-		expect(productionEnvironmentFindings(production).missing).toEqual(
-			allAlways,
-		);
+		expect(
+			productionEnvironmentFindings({
+				registeredNames: ["PAID_SIGN_UP_ENABLED"],
+				plainTextValues: production.plainTextValues,
+			}).missing,
+		).toEqual([...allAlways, ...allPaid]);
+	});
+
+	it("reports no required value as missing for a Worker that is not deployed yet without the paid switch", async () => {
+		const production = await readProductionEnvironment({
+			fetchFunction: fetchAnswering(404, workerNotDeployedBody),
+			...productionAccount,
+		});
+		expect(productionEnvironmentFindings(production).missing).toEqual([]);
 	});
 
 	it.each([

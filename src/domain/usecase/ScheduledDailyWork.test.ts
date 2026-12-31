@@ -72,16 +72,39 @@ describe("ScheduledDailyWork", () => {
 		).toEqual(["part", "mail"]);
 	});
 
-	it("fails when the summary fails", async () => {
+	it("rethrows the raw error when only one part fails", async () => {
+		const failure = new Error("purge");
+		const reported: string[] = [];
+		await expect(
+			ScheduledDailyWork({
+				parts: [
+					{
+						name: "purge",
+						run: async () => {
+							throw failure;
+						},
+					},
+				],
+				reportPartFailure: async (partName) => {
+					reported.push(partName);
+				},
+				summary: async () => {},
+			}),
+		).rejects.toBe(failure);
+		expect(reported).toEqual(["purge"]);
+	});
+
+	it("rethrows the raw error when only the summary fails", async () => {
+		const failure = new Error("summary");
 		await expect(
 			ScheduledDailyWork({
 				parts: [],
 				reportPartFailure: async () => {},
 				summary: async () => {
-					throw new Error("summary");
+					throw failure;
 				},
 			}),
-		).rejects.toBeInstanceOf(AggregateError);
+		).rejects.toBe(failure);
 	});
 
 	it("resolves when every part and the summary succeed", async () => {

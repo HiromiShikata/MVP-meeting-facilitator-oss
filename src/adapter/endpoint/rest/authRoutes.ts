@@ -19,6 +19,7 @@ import {
 export type AuthRouteDeps = FacilitatorDeps & {
 	loginChallenge: LoginChallengeDependencies;
 	paidSignUpEnabled: boolean;
+	paidSignUpInvited?: boolean;
 	tenantAudit?: TenantAuditRecorder;
 	reportProviderFailure?: ReportProviderFailure;
 };
@@ -126,6 +127,7 @@ export function createAuthRoutes(deps: AuthRouteDeps) {
 		context.json({
 			googleLogin: isGoogleConfigured(deps),
 			...(deps.paidSignUpEnabled ? { paidSignUpEnabled: true } : {}),
+			...(deps.paidSignUpInvited ? { paidSignUpInvited: true } : {}),
 		}),
 	);
 

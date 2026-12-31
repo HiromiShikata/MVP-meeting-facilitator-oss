@@ -39,6 +39,16 @@ const nullableIsoOfSeconds = (source: Record<string, unknown>, key: string) => {
 	return typeof value === "number" ? isoOfSeconds(value) : null;
 };
 
+const subscriptionPeriodEnd = (subscription: Record<string, unknown>) => {
+	const items = subscription.items;
+	if (isRecord(items) && Array.isArray(items.data)) {
+		const first = items.data[0];
+		if (isRecord(first) && typeof first.current_period_end === "number")
+			return isoOfSeconds(first.current_period_end);
+	}
+	return nullableIsoOfSeconds(subscription, "current_period_end");
+};
+
 const firstLinePeriod = (invoice: Record<string, unknown>) => {
 	const lines = recordOf(invoice.lines);
 	if (!Array.isArray(lines.data)) throw invalid();
@@ -121,7 +131,7 @@ export function parseStripeWebhookEvent(raw: unknown): TenantStripeEvent {
 				type,
 				subscriptionId: textOf(object, "id"),
 				cancelAtPeriodEnd: booleanOf(object, "cancel_at_period_end"),
-				currentPeriodEndIso: nullableIsoOfSeconds(object, "current_period_end"),
+				currentPeriodEndIso: subscriptionPeriodEnd(object),
 				...bindingOfMetadata(object.metadata),
 			};
 		case "customer.subscription.deleted":
@@ -130,7 +140,7 @@ export function parseStripeWebhookEvent(raw: unknown): TenantStripeEvent {
 				createdAtIso,
 				type,
 				subscriptionId: textOf(object, "id"),
-				currentPeriodEndIso: nullableIsoOfSeconds(object, "current_period_end"),
+				currentPeriodEndIso: subscriptionPeriodEnd(object),
 				...bindingOfMetadata(object.metadata),
 			};
 		default:

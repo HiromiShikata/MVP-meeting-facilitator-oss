@@ -62,6 +62,7 @@ import {
 	readPaidPlans,
 	readPaidSignUpConfig,
 	isPaidSignUpInvitedEmailAllowed,
+	isPaidSignUpInvited,
 	type PaidSignUpConfig,
 } from "./src/adapter/config/paidSignUpConfig";
 import { createCodeHmacHasher } from "./src/adapter/identity/codeHmac";
@@ -233,6 +234,7 @@ async function buildPaidDeps(
 		},
 	};
 	return {
+		invitedOnly: isPaidSignUpInvited(env),
 		identity: {
 			identityProviders: new D1TenantIdentityProviderRepository(database),
 			signOnRequests: new D1TenantSignOnRequestRepository(database),

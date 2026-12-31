@@ -64,6 +64,7 @@ export type FacilitatorCoreDeps = {
 };
 
 export type FacilitatorPaidDeps = {
+	invitedOnly?: boolean;
 	identity: {
 		identityProviders: TenantIdentityProviderRepository;
 		signOnRequests: TenantSignOnRequestRepository;

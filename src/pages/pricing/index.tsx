@@ -4,15 +4,24 @@ import PricingStatusCard from "./adapter/presentation/PricingStatusCard";
 import { usePricingPlanRead } from "./adapter/repository/usePricingPlanRead";
 import type { PricingPlanReadState } from "./domain/PricingPlan";
 import { useDocumentTitle } from "../useDocumentTitle";
+import { usePaidSignUpInvited } from "../../components/ui/paidSignUpFlag";
 
 export type PricingPageProps = { productName: string };
 
 export function PricingPage({ productName }: PricingPageProps) {
 	useDocumentTitle("料金");
 	const state = usePricingPlanRead();
+	const invited = usePaidSignUpInvited();
 	return (
 		<PublicPageLayout productName={productName} width="narrow">
-			<PricingContent state={state} productName={productName} />
+			{invited ? (
+				<PricingStatusCard
+					message="現在、新規のお申し込みを受け付けていません。"
+					isError={false}
+				/>
+			) : (
+				<PricingContent state={state} productName={productName} />
+			)}
 		</PublicPageLayout>
 	);
 }

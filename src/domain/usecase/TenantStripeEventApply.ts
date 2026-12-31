@@ -372,7 +372,7 @@ export async function TenantStripeEventApply(
 	if (event.productKey !== STRIPE_PRODUCT_KEY)
 		return { applied: false, reason: "notOurs" };
 	if (event.tenantId === null) throw new Error("stripeEventTenantMissing");
-	const contract = await deps.contracts.findByTenantId(event.tenantId);
+	let contract = await deps.contracts.findByTenantId(event.tenantId);
 	if (!contract) return { applied: false, reason: "contractNotReady" };
 	if (event.type === "checkout.session.completed") {
 		if (contract.stripeSubscriptionId === event.subscriptionId) {
@@ -391,8 +391,19 @@ export async function TenantStripeEventApply(
 			};
 		}
 	} else {
-		if (contract.stripeSubscriptionId === null)
-			return { applied: false, reason: "contractNotReady" };
+		if (contract.stripeSubscriptionId === null) {
+			if (
+				event.type !== "invoice.paid" ||
+				!acceptsNewCheckout(contract, deps.clock.nowIso()) ||
+				event.createdAtIso > deps.clock.nowIso()
+			)
+				return { applied: false, reason: "contractNotReady" };
+			contract = {
+				...contract,
+				stripeCustomerId: contract.stripeCustomerId,
+				stripeSubscriptionId: event.subscriptionId,
+			};
+		}
 		if (contract.stripeSubscriptionId !== event.subscriptionId) {
 			if (
 				contract.status === "ended" &&

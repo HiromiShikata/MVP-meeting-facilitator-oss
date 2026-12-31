@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 export type AuthConfig = {
 	googleLogin: boolean;
 	paidSignUpEnabled: boolean;
+	paidSignUpInvited?: boolean;
 };
 
 export const paidSignUpOnAuthConfig: AuthConfig = {
@@ -18,6 +19,10 @@ export function useAuthConfig(): AuthConfig | null {
 
 export function usePaidSignUpEnabled(): boolean {
 	return useContext(AuthConfigContext)?.paidSignUpEnabled === true;
+}
+
+export function usePaidSignUpInvited(): boolean {
+	return useContext(AuthConfigContext)?.paidSignUpInvited === true;
 }
 
 const rememberedKey = "facilitator-paid-sign-up-enabled";

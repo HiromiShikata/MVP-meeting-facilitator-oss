@@ -41,6 +41,7 @@ import {
 	type SignUpStep,
 } from "./domain/SignUp";
 import { useDocumentTitle } from "../useDocumentTitle";
+import { usePaidSignUpInvited } from "../../components/ui/paidSignUpFlag";
 
 export type SignUpPageProps = { step: SignUpStep };
 
@@ -66,6 +67,7 @@ function accountValuesOf(draft: SignUpDraft | null): SignUpAccountValues {
 }
 
 function SignUpAccountStep() {
+	const invited = usePaidSignUpInvited();
 	const [values, setValues] = useState(() =>
 		accountValuesOf(readSignUpDraft()),
 	);
@@ -98,6 +100,9 @@ function SignUpAccountStep() {
 	};
 	return (
 		<PublicPageLayout productName={productName} width="narrow">
+			{invited && (
+				<p role="status">現在、新規のお申し込みを受け付けていません。</p>
+			)}
 			<SignUpAccountForm
 				values={values}
 				onFieldChange={onFieldChange}

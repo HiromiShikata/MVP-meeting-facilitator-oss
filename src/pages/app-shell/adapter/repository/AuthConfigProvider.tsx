@@ -20,6 +20,7 @@ export function AuthConfigProvider({
 		facilitatorApiClient<{
 			googleLogin?: boolean;
 			paidSignUpEnabled?: boolean;
+			paidSignUpInvited?: boolean;
 		}>("/auth/config")
 			.then((body) => {
 				const paidSignUpEnabled = body.paidSignUpEnabled === true;
@@ -27,6 +28,7 @@ export function AuthConfigProvider({
 				setFetchedConfig({
 					googleLogin: body.googleLogin === true,
 					paidSignUpEnabled,
+					paidSignUpInvited: body.paidSignUpInvited === true,
 				});
 			})
 			.catch(() =>

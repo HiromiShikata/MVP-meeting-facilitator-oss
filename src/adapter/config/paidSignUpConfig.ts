@@ -1,6 +1,5 @@
 import type { Plan } from "../../domain/entity/Plan";
 import {
-	paidSignUpInvitedSecretName,
 	paidSignUpRequiredEnvironmentNames,
 } from "../../../scripts/required-worker-environment.mjs";
 
@@ -96,6 +95,10 @@ export function isPaidSignUpInvitedEmailAllowed(
 	);
 }
 
+export function isPaidSignUpInvited(env: PaidSignUpEnvironment): boolean {
+	return paidSignUpModeOf(env) === "invited";
+}
+
 export function readPaidPlans(env: PaidSignUpEnvironment): Plan[] {
 	if (paidSignUpModeOf(env) === null) return [];
 	return [readPaidPlan(env)];
@@ -109,8 +112,6 @@ export function readPaidSignUpConfig(
 	const missing = paidSignUpRequiredEnvironmentNames.filter(
 		(name) => !env[name as keyof PaidSignUpEnvironment],
 	);
-	if (mode === "invited" && !env.PAID_SIGN_UP_INVITED_EMAILS)
-		missing.push(paidSignUpInvitedSecretName);
 	if (missing.length > 0)
 		throw new Error(
 			`PAID_SIGN_UP_ENABLED is set but these values are missing: ${missing.join(", ")}`,

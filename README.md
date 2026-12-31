@@ -12,6 +12,18 @@ TypeScript, Cloudflare Workers, D1, R2, shadcn/ui.
 
 No credentials or deployment identifiers are included in this repository. Provide your own values for database and storage bindings, and supply secrets through environment variables or your platform's secret store.
 
+`FACILITATOR_ENABLED` is closed by default. Set it to `true` to open the application. For production, persist the setting as a Worker secret so a later deploy keeps it:
+
+```sh
+npx wrangler secret put FACILITATOR_ENABLED
+```
+
+For local development, pass the setting to Wrangler Dev:
+
+```sh
+npx wrangler dev --var FACILITATOR_ENABLED:true
+```
+
 ## Local development
 
 ```sh

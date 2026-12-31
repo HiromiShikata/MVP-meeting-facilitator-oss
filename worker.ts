@@ -25,6 +25,7 @@ import { BotProfileOutbound } from "./src/adapter/container/BotProfileOutbound";
 import { GoogleOAuthIdentityRepository } from "./src/adapter/repository/google/GoogleOAuthIdentityRepository";
 import { CalendarInvitationSyncRun } from "./src/adapter/endpoint/scheduled/CalendarInvitationSyncRun";
 import { CalendarInvitationMeetingReceiver } from "./src/adapter/endpoint/scheduled/CalendarInvitationMeetingReceiver";
+import { facilitatorDisabledResponse } from "./src/adapter/endpoint/facilitatorAvailability";
 export { MeetingBotDurableObject, BotProfileOutbound };
 type Bindings = {
 	DB: D1Database;
@@ -49,10 +50,15 @@ type Bindings = {
 	GOOGLE_CALENDAR_REFRESH_TOKEN: string;
 	MEETING_BOT_ADDRESS?: string;
 	MEETING_BOT_ACCOUNT?: string;
+	FACILITATOR_ENABLED?: string;
 };
 type AssetRequest = Parameters<Fetcher["fetch"]>[0];
 const handler = {
 	async fetch(request: Request, env: Bindings) {
+		const requestUrl = new URL(request.url);
+		if (env.FACILITATOR_ENABLED !== "true")
+			return facilitatorDisabledResponse(requestUrl.pathname);
+
 		const database = env.DB as unknown as D1RepositoryDatabase;
 		const wired = createFacilitatorApp({
 			users: new D1UserRepository(env.DB),
@@ -88,24 +94,27 @@ const handler = {
 			meetingBotAddress: env.MEETING_BOT_ADDRESS,
 			meetingBotAccount: env.MEETING_BOT_ACCOUNT,
 		});
-		if (new URL(request.url).pathname.startsWith("/api/"))
-			return wired.fetch(request);
-		const assetUrl = new URL(request.url);
-		assetUrl.pathname = "/";
+		if (requestUrl.pathname.startsWith("/api/")) return wired.fetch(request);
+		const assetResponse = await env.ASSETS.fetch(
+			request as unknown as AssetRequest,
+		);
+		if (assetResponse.status !== 404) return assetResponse;
+		const indexUrl = new URL(request.url);
+		indexUrl.pathname = "/";
 		return env.ASSETS.fetch(
-			new Request(assetUrl, request) as unknown as AssetRequest,
+			new Request(indexUrl, request) as unknown as AssetRequest,
 		);
 	},
 	async scheduled(
 		controller: { cron: string; scheduledTime?: number },
 		env: Bindings,
 	) {
-		const database = env.DB as unknown as D1RepositoryDatabase;
 		const scheduledDate =
 			controller.scheduledTime === undefined
 				? new Date()
 				: new Date(controller.scheduledTime);
 		if (controller.cron === "0 3 * * *") {
+			const database = env.DB as unknown as D1RepositoryDatabase;
 			await new MeetingRetentionPurge({
 				meetings: new D1MeetingRepository(database),
 				tenants: new D1TenantRepository(env.DB),
@@ -115,6 +124,8 @@ const handler = {
 			return;
 		}
 		if (controller.cron === "* * * * *") {
+			if (env.FACILITATOR_ENABLED !== "true") return;
+			const database = env.DB as unknown as D1RepositoryDatabase;
 			const errors: unknown[] = [];
 			try {
 				await CalendarInvitationSyncRun({

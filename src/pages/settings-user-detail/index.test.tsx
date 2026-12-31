@@ -6,7 +6,7 @@ vi.mock("../../components/ui/paidSignUpFlag", async (importOriginal) => ({
 	usePaidSignUpEnabled: () => paidSignUpFlag.enabled,
 }));
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import SettingsUserDetailPage from "./index";
 
 const api = vi.fn((path: string, _init?: RequestInit) =>
@@ -36,6 +36,10 @@ const api = vi.fn((path: string, _init?: RequestInit) =>
 vi.mock("../../adapter/repository/http/facilitatorApiClient", () => ({
 	facilitatorApiClient: (path: string, init?: RequestInit) => api(path, init),
 }));
+
+afterEach(() => {
+	paidSignUpFlag.enabled = true;
+});
 
 describe("user detail screen contract", () => {
 	it("has a page title and a single user-name subheading", async () => {
@@ -343,32 +347,43 @@ describe("user detail screen contract", () => {
 		},
 	);
 
-	it("denies an out-of-scope user without rendering the edit form", async () => {
-		api.mockImplementation((path: string) => {
-			if (path === "/users/user-out-of-scope")
-				return Promise.reject(new Error("404"));
-			if (path === "/organizations")
-				return Promise.resolve({
-					organizations: [
-						{ id: "organization-root", name: "架空商事株式会社" },
-					],
-				});
-			return Promise.resolve({ roles: [] });
-		});
+	it.each(
+		[true, false].flatMap((paid) =>
+			["403", "404"].map((status) => ({ paid, status })),
+		),
+	)(
+		"denies a user detail answered with $status without rendering the edit form with paid sign-up $paid",
+		async ({ paid, status }) => {
+			paidSignUpFlag.enabled = paid;
+			api.mockImplementation((path: string) => {
+				if (path === "/users/user-out-of-scope")
+					return Promise.reject(new Error(status));
+				if (path === "/organizations")
+					return Promise.resolve({
+						organizations: [
+							{ id: "organization-root", name: "架空商事株式会社" },
+						],
+					});
+				return Promise.resolve({ roles: [] });
+			});
 
-		const { container } = render(
-			<SettingsUserDetailPage tenantSlug="kakuu" userId="user-out-of-scope" />,
-		);
+			const { container } = render(
+				<SettingsUserDetailPage
+					tenantSlug="kakuu"
+					userId="user-out-of-scope"
+				/>,
+			);
 
-		expect(
-			await screen.findByText("このユーザーを表示する権限がありません"),
-		).toBeInTheDocument();
-		expect(container.querySelector("input")).not.toBeInTheDocument();
-		expect(
-			screen.queryByRole("button", { name: "保存" }),
-		).not.toBeInTheDocument();
-		expect(
-			screen.queryByRole("button", { name: "利用を停止" }),
-		).not.toBeInTheDocument();
-	});
+			expect(
+				await screen.findByText("このユーザーを表示する権限がありません"),
+			).toBeInTheDocument();
+			expect(container.querySelector("input")).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole("button", { name: "保存" }),
+			).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole("button", { name: "利用を停止" }),
+			).not.toBeInTheDocument();
+		},
+	);
 });

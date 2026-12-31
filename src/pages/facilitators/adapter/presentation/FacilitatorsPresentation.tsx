@@ -24,7 +24,7 @@ export default function FacilitatorsPresentation({
 }) {
 	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const emptyMessageShown = paidSignUpEnabled && rows.length === 0;
-	const mobile = useViewportWidthAtMost(900, paidSignUpEnabled);
+	const mobile = useViewportWidthAtMost(900);
 	const [open, setOpen] = useState(false);
 	const [form, setForm] = useState({ name: "", purpose: "", inviteEmail: "" });
 	const ordered = [...rows].sort((a, b) => {

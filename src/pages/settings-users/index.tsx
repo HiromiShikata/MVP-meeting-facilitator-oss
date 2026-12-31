@@ -55,16 +55,6 @@ export default function SettingsUsersPage({
 		const organizationsRequest = facilitatorApiClient<{ organizations: Org[] }>(
 			"/organizations",
 		);
-		if (!paidSignUpEnabled)
-			return Promise.all([
-				usersRequest,
-				organizationsRequest,
-				facilitatorApiClient<{ roles: Role[] }>("/roles"),
-			]).then(([u, o, r]) => {
-				setUsers(u.users || []);
-				setOrgs(o.organizations || []);
-				setRoles(r.roles || []);
-			});
 		void Promise.all([usersRequest, organizationsRequest]).then(([u, o]) => {
 			setUsers(u.users || []);
 			setOrgs(o.organizations || []);

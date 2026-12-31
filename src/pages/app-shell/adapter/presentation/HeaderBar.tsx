@@ -1,4 +1,3 @@
-import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
 import { useViewportWidthAtMost } from "../../../../components/ui/useViewportWidthAtMost";
 import HeaderUserMenu from "./HeaderUserMenu";
 export type HeaderBarProps = {
@@ -17,11 +16,7 @@ export default function HeaderBar({
 	navigationOpen,
 	onLogout,
 }: HeaderBarProps) {
-	const paidSignUpEnabled = usePaidSignUpEnabled();
-	const followedCompact = useViewportWidthAtMost(900, paidSignUpEnabled);
-	const compact = paidSignUpEnabled
-		? followedCompact
-		: window.innerWidth <= 900;
+	const compact = useViewportWidthAtMost(900);
 	return (
 		<header className="header-bar">
 			<button

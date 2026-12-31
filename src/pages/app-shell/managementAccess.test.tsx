@@ -314,7 +314,9 @@ describe.each(flags)(
 				);
 				expect(document.querySelector(mobile)).toBeNull();
 				setWidth(390);
-				expect(document.querySelector(mobile)).not.toBeNull();
+				await waitFor(() =>
+					expect(document.querySelector(mobile)).not.toBeNull(),
+				);
 				expect(document.querySelector(desktop)).toBeNull();
 				setWidth(844);
 				expect(document.querySelector(mobile)).not.toBeNull();
@@ -344,7 +346,9 @@ describe.each(flags)(
 				await enter("/kakuu/facilitators");
 				setWidth(390);
 				const trigger = screen.getByRole("button", { name: "ユーザー" });
-				expect(trigger.querySelector("svg[data-icon='user']")).not.toBeNull();
+				await waitFor(() =>
+					expect(trigger.querySelector("svg[data-icon='user']")).not.toBeNull(),
+				);
 				expect(trigger).toHaveTextContent("");
 				expect(trigger).not.toHaveTextContent("◉");
 				fireEvent.click(trigger);

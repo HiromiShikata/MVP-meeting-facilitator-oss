@@ -160,7 +160,8 @@ export function createAuth(deps: FacilitatorDeps) {
 			const role = roles.find((candidate) => candidate.id === grant.roleId);
 			return (
 				role?.permissions.includes(permission) ||
-				(permission === "inviteAndManageUsers" &&
+				((permission === "inviteAndManageUsers" ||
+					permission === "manageOrganizations") &&
 					role?.permissions.includes("manageOrganizationsAndUsers"))
 			);
 		});

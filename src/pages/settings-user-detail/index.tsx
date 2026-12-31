@@ -84,7 +84,8 @@ export default function SettingsUserDetailPage({
 				setDraftRoleId((current) => current || assignable[0]?.id || "");
 			})
 			.catch((error: unknown) => {
-				if (!paidSignUpEnabled) throw error;
+				const refused = error instanceof Error && error.message === "403";
+				if (!paidSignUpEnabled && !refused) throw error;
 				setDenied(true);
 			});
 

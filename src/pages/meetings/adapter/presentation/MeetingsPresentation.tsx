@@ -48,7 +48,7 @@ export default function MeetingsPresentation({
 }: Props) {
 	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const emptyMessageShown = paidSignUpEnabled && rows.length === 0;
-	const mobile = useViewportWidthAtMost(900, paidSignUpEnabled);
+	const mobile = useViewportWidthAtMost(900);
 	const editor = (row: Row) =>
 		canChangeFacilitator && row.status !== "notJoining" ? (
 			<select

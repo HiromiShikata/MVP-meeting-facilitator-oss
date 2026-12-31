@@ -1,4 +1,4 @@
-import { Hono, type Context } from "hono";
+import { Hono } from "hono";
 import type { Clock } from "../../../domain/usecase/adapter-interface/repository";
 import type { MailSender } from "../../../domain/usecase/adapter-interface/MailSender";
 import type {
@@ -22,15 +22,12 @@ import {
 } from "../../../domain/usecase/UserTwoFactorDisableLockout";
 import type { UserTwoFactorDisableAttemptRepository } from "../../../domain/usecase/adapter-interface/repository/UserTwoFactorDisableAttemptRepository";
 import { UserTwoFactorStatusGet } from "../../../domain/usecase/UserTwoFactorStatusGet";
-import { UserLoginTwoFactorVerify } from "../../../domain/usecase/UserLoginTwoFactorVerify";
+import { createUserLoginTwoFactorRoutes } from "./userLoginTwoFactorRoutes";
 import { errorResponse, readJson, type createAuth } from "./auth";
 import {
-	recordSignInWithSession,
 	tenantAuditEntry,
 	type TenantAuditRecorder,
 } from "./tenantAuditRecorder";
-
-const challengeCookie = "facilitator_login_challenge";
 
 export type AccountSecurityRouteDeps = {
 	tenantAudit?: TenantAuditRecorder;
@@ -56,15 +53,6 @@ export type AccountSecurityRouteDeps = {
 	hashCode: (value: string) => Promise<string>;
 	twoFactorDisableAttempts: UserTwoFactorDisableAttemptRepository;
 };
-
-function readChallengeToken(context: Context, bodyToken: unknown) {
-	if (typeof bodyToken === "string" && bodyToken !== "") return bodyToken;
-	return (
-		(context.req.header("cookie") ?? "").match(
-			new RegExp(`(?:^|;\\s*)${challengeCookie}=([^;]+)`),
-		)?.[1] ?? null
-	);
-}
 
 export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 	const routes = new Hono();
@@ -212,66 +200,7 @@ export function createAccountSecurityRoutes(deps: AccountSecurityRouteDeps) {
 		return context.json({ ok: true });
 	});
 
-	routes.post("/login/two-factor", async (context) => {
-		const body = await readJson(context);
-		const challengeToken = readChallengeToken(context, body.challengeToken);
-		if (challengeToken === null)
-			return errorResponse(context, "invalidCredentials", 401);
-		const result = await UserLoginTwoFactorVerify(
-			{
-				users: deps.users,
-				tenants: deps.tenants,
-				sessions: deps.sessions,
-				challenges: deps.challenges,
-				twoFactors: deps.twoFactors,
-				clock: deps.clock,
-				hashToken: deps.hashToken,
-				newSessionToken: deps.newSessionToken,
-				secretKey: deps.secretKey,
-				onBackupCodeUsed: deps.tenantAudit
-					? async (user) =>
-							deps.tenantAudit?.(
-								tenantAuditEntry(context, {
-									tenantId: user.tenantId,
-									userId: user.id,
-									action: "backupCodeUse",
-									targetType: "user",
-									targetId: user.id,
-								}),
-							)
-					: undefined,
-			},
-			{ challengeToken, code: String(body.code ?? "") },
-		);
-		if (!result.ok) return errorResponse(context, "invalidCredentials", 401);
-		const audit = deps.tenantAudit;
-		if (audit)
-			await recordSignInWithSession(deps, result.sessionToken, async () => {
-				const user = await deps.users.findById(result.userId);
-				if (user === null) throw new Error("signInUserMissing");
-				await audit(
-					tenantAuditEntry(context, {
-						tenantId: user.tenantId,
-						userId: user.id,
-						action: "signIn",
-						targetType: "user",
-						targetId: user.id,
-					}),
-				);
-			});
-		const secure =
-			new URL(context.req.url).protocol === "https:" ? " Secure;" : "";
-		context.header(
-			"Set-Cookie",
-			`facilitator_session=${result.sessionToken}; HttpOnly;${secure} SameSite=Lax; Path=/`,
-		);
-		context.header(
-			"Set-Cookie",
-			`${challengeCookie}=; Max-Age=0; HttpOnly;${secure} SameSite=Lax; Path=/api`,
-			{ append: true },
-		);
-		return context.json({ ok: true });
-	});
+	routes.route("/", createUserLoginTwoFactorRoutes(deps));
 
 	return routes;
 }

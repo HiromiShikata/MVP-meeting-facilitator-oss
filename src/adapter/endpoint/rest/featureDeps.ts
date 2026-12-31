@@ -58,6 +58,7 @@ export type FacilitatorCoreDeps = {
 	usages: TenantUsageRepository;
 	meetingMinuteReservations: TenantMeetingMinuteReservationRepository;
 	plans: Plan[];
+	secretKey?: CryptoKey;
 };
 
 export type FacilitatorPaidDeps = {

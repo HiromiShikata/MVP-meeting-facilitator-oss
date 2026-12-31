@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import LoginForm from "./adapter/presentation/LoginForm";
 import TwoFactorLoginForm from "./adapter/presentation/TwoFactorLoginForm";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
@@ -19,11 +19,6 @@ const enterSession = async () => {
 export default function LoginPage(_props: LoginPageProps) {
 	const [error, setError] = useState<string | null>(null);
 	const config = useAuthConfig();
-	const configRef = useRef(config);
-	configRef.current = config;
-	const [deferredChallengeToken, setDeferredChallengeToken] = useState<
-		string | null
-	>(null);
 	const paidLayout = config?.paidSignUpEnabled === true;
 	const paidSignUpEnabled = config?.paidSignUpEnabled === true;
 	const googleLogin = config?.googleLogin === true;
@@ -35,18 +30,7 @@ export default function LoginPage(_props: LoginPageProps) {
 			: null,
 	);
 	const ssoTenantSlug = new URLSearchParams(location.search).get("tenant");
-	const twoFactorShown = twoFactorStep !== null && paidSignUpEnabled;
-	useDocumentTitle(twoFactorShown ? "二要素認証" : "ログイン");
-	useEffect(() => {
-		if (config === null || deferredChallengeToken === null) return;
-		setDeferredChallengeToken(null);
-		if (config.paidSignUpEnabled) {
-			setError(null);
-			setTwoFactorStep({ challengeToken: deferredChallengeToken });
-			return;
-		}
-		enterSession().catch(() => setError("ログインに失敗しました"));
-	}, [config, deferredChallengeToken]);
+	useDocumentTitle(twoFactorStep !== null ? "二要素認証" : "ログイン");
 	const submitLogin = async (value: { email: string; password: string }) => {
 		try {
 			const result = await facilitatorApiClient<LoginResult>("/login", {
@@ -54,17 +38,10 @@ export default function LoginPage(_props: LoginPageProps) {
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify(value),
 			});
-			const latestConfig = configRef.current;
 			if (result.twoFactorRequired && result.challengeToken) {
-				if (latestConfig === null) {
-					setDeferredChallengeToken(result.challengeToken);
-					return;
-				}
-				if (latestConfig.paidSignUpEnabled) {
-					setError(null);
-					setTwoFactorStep({ challengeToken: result.challengeToken });
-					return;
-				}
+				setError(null);
+				setTwoFactorStep({ challengeToken: result.challengeToken });
+				return;
 			}
 			await enterSession();
 		} catch {
@@ -80,7 +57,7 @@ export default function LoginPage(_props: LoginPageProps) {
 					<ProductBrand productName={productName} />
 				</header>
 			) : null}
-			{!twoFactorShown ? (
+			{twoFactorStep === null ? (
 				<LoginForm
 					errorMessage={error}
 					googleLogin={googleLogin}

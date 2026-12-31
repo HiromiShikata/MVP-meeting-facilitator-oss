@@ -29,7 +29,7 @@ npm run storybook
 
 The Worker reads these bindings from the environment. Set them as Cloudflare secrets for deployment, and in `.dev.vars` for `wrangler dev`. Never commit their values.
 
-Required while paid sign-up is on (`PAID_SIGN_UP_ENABLED` is `true` or `1`, see below). When one is missing, the Worker fails with an error that names every missing value. While paid sign-up is off, none of these is read, and the Worker needs no value beyond the optional ones.
+Required while paid sign-up is on (`PAID_SIGN_UP_ENABLED` is `true` or `1`, see below). When one is missing, the Worker fails with an error that names every missing value. While paid sign-up is off, none of these is required, and only `SECRET_ENCRYPTION_KEY` is read, when present. `SECRET_ENCRYPTION_KEY` is needed for two-factor login whether or not paid sign-up is on: without it, `POST /api/login/two-factor` answers 503 `twoFactorKeyMissing`.
 
 - `SECRET_ENCRYPTION_KEY`: base64url AES-GCM key that encrypts stored secrets.
 - `CODE_HASH_KEY`: base64url 32-byte HMAC-SHA256 key that hashes 6-digit codes (sign-up verification and password reset).

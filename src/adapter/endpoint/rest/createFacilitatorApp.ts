@@ -15,6 +15,7 @@ import { createOrganizationRoutes } from "./organizationRoutes";
 import { createRoleRoutes } from "./roleRoutes";
 import { createTenantRoutes } from "./tenantRoutes";
 import { createUserRoutes } from "./userRoutes";
+import { createUserLoginTwoFactorRoutes } from "./userLoginTwoFactorRoutes";
 import { createMeetingRoutes } from "./meetingRoutes";
 import type { FacilitatorDeps } from "./restTypes";
 import { paidDepsOf, type FacilitatorExtraDeps } from "./featureDeps";
@@ -115,6 +116,25 @@ export function createFacilitatorApp(
 				: undefined,
 		}),
 	);
+	if (!paid)
+		app.route(
+			"/api",
+			createUserLoginTwoFactorRoutes({
+				users: deps.users,
+				sessions: deps.sessions,
+				tenants: deps.tenants,
+				get challenges() {
+					return deps.loginChallenge.challenges;
+				},
+				get twoFactors() {
+					return deps.loginChallenge.twoFactors;
+				},
+				clock: deps.clock,
+				hashToken: deps.hashToken,
+				newSessionToken: deps.newSessionToken,
+				secretKey: extra?.secretKey ?? null,
+			}),
+		);
 	app.put("/api/me", async (context) => {
 		const current = await auth.requireAuth(context);
 		if (!current) return errorResponse(context, "invalidCredentials", 401);

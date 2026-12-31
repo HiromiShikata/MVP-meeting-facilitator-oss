@@ -82,6 +82,7 @@ export const ERROR_STATUS: Record<string, ContentfulStatusCode> = {
 	invalidEmail: 422,
 	emailAlreadyRegistered: 409,
 	twoFactorDisableLocked: 429,
+	twoFactorKeyMissing: 503,
 };
 
 export type PublicUser = Pick<

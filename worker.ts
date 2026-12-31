@@ -152,6 +152,15 @@ function buildCoreDeps(
 	};
 }
 
+const importSecretEncryptionKey = (value: string): Promise<CryptoKey> =>
+	crypto.subtle.importKey(
+		"raw",
+		decodeBase64Url(value),
+		{ name: "AES-GCM" },
+		false,
+		["encrypt", "decrypt"],
+	);
+
 async function buildPaidDeps(
 	env: Bindings,
 	database: D1RepositoryDatabase,
@@ -179,13 +188,7 @@ async function buildPaidDeps(
 					now: () => new Date(),
 				});
 	const secretCipher = await createAesGcmSecretCipher(secretEncryptionKey);
-	const secretKey = await crypto.subtle.importKey(
-		"raw",
-		decodeBase64Url(secretEncryptionKey),
-		{ name: "AES-GCM" },
-		false,
-		["encrypt", "decrypt"],
-	);
+	const secretKey = await importSecretEncryptionKey(secretEncryptionKey);
 	const sessions = new D1SessionRepository(env.DB);
 	const termsDocumentVersions = new D1TermsDocumentVersionRepository(database);
 	const userTermsDocumentVersions = new D1UserTermsDocumentVersionRepository(
@@ -274,7 +277,13 @@ async function buildExtraDeps(
 ): Promise<FacilitatorExtraDeps> {
 	const core = buildCoreDeps(env, database);
 	const paid = readPaidSignUpConfig(env);
-	if (paid === null) return core;
+	if (paid === null)
+		return env.SECRET_ENCRYPTION_KEY
+			? {
+					...core,
+					secretKey: await importSecretEncryptionKey(env.SECRET_ENCRYPTION_KEY),
+				}
+			: core;
 	return { ...core, ...(await buildPaidDeps(env, database, paid)) };
 }
 

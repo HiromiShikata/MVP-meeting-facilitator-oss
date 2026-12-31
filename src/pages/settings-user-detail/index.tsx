@@ -4,7 +4,6 @@ import UserDetailProfile from "./adapter/presentation/UserDetailProfile";
 import UserDetailGrantsTable from "./adapter/presentation/UserDetailGrantsTable";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import { useDocumentTitle } from "../useDocumentTitle";
-import { usePaidSignUpEnabled } from "../../components/ui/paidSignUpFlag";
 
 type Org = { id: string; name: string };
 type Role = { id: string; name: string; fixed?: string | null };
@@ -33,7 +32,6 @@ export default function SettingsUserDetailPage({
 	userId = "",
 }: SettingsUserDetailPageProps) {
 	useDocumentTitle("ユーザー詳細");
-	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const [user, setUser] = useState<User>();
 	const [orgs, setOrgs] = useState<Org[]>([]);
 	const [roles, setRoles] = useState<Role[]>([]);
@@ -83,11 +81,7 @@ export default function SettingsUserDetailPage({
 				setRoles(assignable);
 				setDraftRoleId((current) => current || assignable[0]?.id || "");
 			})
-			.catch((error: unknown) => {
-				const refused = error instanceof Error && error.message === "403";
-				if (!paidSignUpEnabled && !refused) throw error;
-				setDenied(true);
-			});
+			.catch(() => setDenied(true));
 
 	useEffect(() => {
 		setDenied(false);

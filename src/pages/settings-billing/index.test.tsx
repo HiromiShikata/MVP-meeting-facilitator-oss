@@ -86,7 +86,7 @@ describe("settings billing page: status, badge and offered actions", () => {
 		{
 			status: "paymentFailed",
 			badge: "支払い失敗",
-			offered: ["支払い方法・領収書", "解約する", "解約を取り消す"],
+			offered: ["支払い方法・領収書", "解約する"],
 		},
 		{
 			status: "awaitingPayment",

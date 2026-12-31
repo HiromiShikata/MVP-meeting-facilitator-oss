@@ -692,12 +692,12 @@ label {
 .voice-preview-error {
 	white-space: nowrap !important;
 	overflow-wrap: normal !important;
-	flex: 1 1 0;
-	width: 0;
-	min-width: 0;
-	max-width: 100%;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	flex: 0 0 auto;
+	width: max-content;
+	min-width: max-content;
+	max-width: none;
+	overflow: visible;
+	text-overflow: clip;
 }
 .meeting-desktop-list {
 	display: block;

@@ -58,6 +58,7 @@ type StripeCall = { name: string; input: unknown };
 const fakeStripe = (
 	failCancel = false,
 	beforeCancelReturns?: () => Promise<void>,
+	beforeRetrieveReturns?: () => Promise<void>,
 ) => {
 	const calls: StripeCall[] = [];
 	const sessions = new Map<string, "open" | "complete" | "expired">();
@@ -70,6 +71,7 @@ const fakeStripe = (
 		},
 		async retrieveCheckoutSession(sessionId) {
 			calls.push({ name: "retrieveCheckoutSession", input: { sessionId } });
+			await beforeRetrieveReturns?.();
 			return {
 				id: sessionId,
 				status: sessions.get(sessionId) ?? "open",
@@ -100,6 +102,7 @@ const setup = (
 		permitted?: boolean;
 		failCancel?: boolean;
 		beforeCancelReturns?: () => Promise<void>;
+		beforeRetrieveReturns?: () => Promise<void>;
 	} = {},
 ) => {
 	const contractRepository = new InMemoryTenantContractRepository(contracts);
@@ -110,6 +113,7 @@ const setup = (
 	const { gateway, calls, sessions } = fakeStripe(
 		options.failCancel,
 		options.beforeCancelReturns,
+		options.beforeRetrieveReturns,
 	);
 	const mails: { to: string; subject: string; text: string }[] = [];
 	const operatorStates = new InMemoryOperatorErrorStateRepository();
@@ -1037,5 +1041,117 @@ describe("POST /stripe/webhook binds each event to this product and the contract
 		).toBe("sub_tenant-a");
 		expect(mails).toHaveLength(1);
 		expect(mails[0]?.text).toContain("sub_second");
+	});
+});
+
+describe("billing saves keep webhook writes that leave the last event time unchanged", () => {
+	it.each([
+		{
+			path: "/billing/cancel",
+			contract: contractOf("tenant-a", "active", {
+				lastStripeEventAtIso: nowIso,
+			}),
+			event: subscriptionEvent(
+				"evt_same_second_cancel",
+				"customer.subscription.deleted",
+				nowSeconds,
+				"sub_tenant-a",
+				"tenant-a",
+			),
+			expected: {
+				status: "ended",
+				deletionScheduledAtIso: "2026-05-30T00:00:00.000Z",
+			},
+		},
+		{
+			path: "/billing/cancel/withdraw",
+			contract: contractOf("tenant-a", "cancelScheduled", {
+				cancelRequestedAtIso: "2026-01-10T00:00:00.000Z",
+				lastStripeEventAtIso: nowIso,
+			}),
+			event: subscriptionEvent(
+				"evt_same_second_withdraw",
+				"customer.subscription.deleted",
+				nowSeconds,
+				"sub_tenant-a",
+				"tenant-a",
+			),
+			expected: {
+				status: "ended",
+				deletionScheduledAtIso: "2026-05-30T00:00:00.000Z",
+			},
+		},
+		{
+			path: "/billing/cancel/withdraw",
+			contract: contractOf("tenant-a", "cancelScheduled", {
+				cancelRequestedAtIso: "2026-01-10T00:00:00.000Z",
+				lastStripeEventAtIso: nowIso,
+			}),
+			event: invoiceEvent(
+				"evt_out_of_order_failure",
+				"invoice.payment_failed",
+				nowSeconds - 60,
+				"in_out_of_order",
+				"sub_tenant-a",
+				"tenant-a",
+			),
+			expected: {
+				status: "paymentFailed",
+				stoppedAtIso: "2026-01-19T23:59:00.000Z",
+			},
+		},
+	])(
+		"keeps the webhook $expected.status state when $path saves after it",
+		async ({ path, contract, event, expected }) => {
+			let app: Hono;
+			const setupResult = setup([contract], {
+				beforeCancelReturns: async () => {
+					expect(await deliver(app, event)).toBe(200);
+				},
+			});
+			app = setupResult.app;
+			await app.request(path, authed("tenant-a", { method: "POST" }));
+			expect(
+				await setupResult.contractRepository.findByTenantId("tenant-a"),
+			).toMatchObject(expected);
+		},
+	);
+
+	it("keeps a subscription started while the open checkout session is retrieved", async () => {
+		let app: Hono;
+		const setupResult = setup(
+			[
+				contractOf("tenant-a", "ended", {
+					deletionScheduledAtIso: "2026-03-01T00:00:00.000Z",
+					lastStripeEventAtIso: nowIso,
+				}),
+			],
+			{
+				beforeRetrieveReturns: async () => {
+					expect(
+						await deliver(
+							app,
+							checkoutEvent(
+								"evt_same_second_checkout",
+								nowSeconds,
+								"tenant-a",
+								"cus_tenant-a",
+								"sub_new",
+							),
+						),
+					).toBe(200);
+				},
+			},
+		);
+		app = setupResult.app;
+		expect((await checkout(app)).status).toBe(200);
+		await checkout(app);
+		expect(
+			await setupResult.contractRepository.findByTenantId("tenant-a"),
+		).toMatchObject({
+			status: "active",
+			stripeSubscriptionId: "sub_new",
+			deletionScheduledAtIso: null,
+		});
 	});
 });

@@ -47,12 +47,13 @@ describe("public pages while paid sign-up is switched off", () => {
 		},
 	);
 
-	it("shows the loading state inside the public layout before the config is known", async () => {
+	it("shows the base loading paragraph before the config is known, without the public layout", async () => {
 		stubConfig(new Promise<Response>(() => undefined));
 		enterPath("/signup");
 		const { container } = render(<AppRouter />);
-		expect(await screen.findByRole("status")).toHaveTextContent("読み込み中");
-		expect(container.querySelector("main.public-main")).not.toBeNull();
+		expect(await screen.findByText("読み込み中")).toBeInTheDocument();
+		expect(screen.queryByRole("status")).toBeNull();
+		expect(container.querySelector("main.public-main")).toBeNull();
 	});
 
 	it("shows the not-found card with a link to login for an unknown address", async () => {

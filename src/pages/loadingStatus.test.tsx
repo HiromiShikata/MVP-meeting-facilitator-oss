@@ -18,10 +18,6 @@ import SsoLoadStatus from "./settings-sso/adapter/presentation/SsoLoadStatus";
 import TenantAccessStoppedPage from "./tenant-access-stopped";
 
 const loadingViews: Array<{ name: string; view: ReactElement }> = [
-	{
-		name: "application shell",
-		view: <AppShellPage route={{ screen: "meetings", tenantSlug: "acme" }} />,
-	},
 	{ name: "billing", view: <SettingsBillingPage tenantSlug="acme" /> },
 	{ name: "data export", view: <SettingsDataExportPage /> },
 	{ name: "role detail", view: <SettingsRoleDetailPage tenantSlug="acme" /> },
@@ -84,11 +80,12 @@ describe("loading screens", () => {
 		expect(container.querySelector(".ui-loading")).not.toBeNull();
 	});
 
-	it("keeps the product header and main area while the session loads", () => {
-		render(<AppShellPage route={{ screen: "meetings", tenantSlug: "acme" }} />);
-		expect(screen.getByRole("banner")).toHaveTextContent("Facilitator");
-		expect(screen.getByRole("main")).toContainElement(
-			screen.getByRole("status"),
+	it("shows the base loading paragraph on the application shell while the session loads, before the flag is known", () => {
+		const { container } = render(
+			<AppShellPage route={{ screen: "meetings", tenantSlug: "acme" }} />,
 		);
+		expect(container.querySelector("p")).toHaveTextContent("読み込み中");
+		expect(screen.queryByRole("status")).toBeNull();
+		expect(screen.queryByRole("banner")).toBeNull();
 	});
 });

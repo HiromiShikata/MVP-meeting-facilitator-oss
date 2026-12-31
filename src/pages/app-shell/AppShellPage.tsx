@@ -1,7 +1,7 @@
+import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 import { productName } from "../../domain/productName";
 import AppShellLayout from "./adapter/presentation/AppShellLayout";
-import AppShellLoadingFrame from "./adapter/presentation/AppShellLoadingFrame";
 import { useSessionRead } from "./adapter/repository/useSessionRead";
 import {
 	isPaidOnlyRoute,
@@ -16,23 +16,44 @@ import MeetingDetailPage from "../meeting-detail";
 import FacilitatorDetailPage from "../facilitator-detail";
 import { useDocumentTitle } from "../useDocumentTitle";
 import {
+	AuthConfigContext,
 	usePaidSignUpEnabled,
-	useAuthConfig,
 } from "../../components/ui/paidSignUpFlag";
 export type AppShellPageProps = {
 	route: ShellAppRoute;
 };
 export default function AppShellPage({ route }: AppShellPageProps) {
+	const state = useSessionRead();
+	const { session } = state;
+	useLayoutEffect(() => {
+		if (session?.paidSignUpEnabled === true)
+			document.documentElement.setAttribute("data-paid-sign-up", "on");
+		else document.documentElement.removeAttribute("data-paid-sign-up");
+	}, [session]);
+	return (
+		<AuthConfigContext.Provider
+			value={
+				session === null
+					? null
+					: {
+							googleLogin: false,
+							paidSignUpEnabled: session.paidSignUpEnabled,
+						}
+			}
+		>
+			<AppShellContent route={route} state={state} />
+		</AuthConfigContext.Provider>
+	);
+}
+
+function AppShellContent({
+	route,
+	state,
+}: AppShellPageProps & { state: ReturnType<typeof useSessionRead> }) {
 	useDocumentTitle(route.screen === "notFound" ? "ページが見つかりません" : "");
 	const paidSignUpEnabled = usePaidSignUpEnabled();
-	const paidSignUpPending = useAuthConfig() === null && isPaidOnlyRoute(route);
-	const { session, loading } = useSessionRead();
-	if (loading || paidSignUpPending)
-		return paidSignUpEnabled || paidSignUpPending ? (
-			<AppShellLoadingFrame productName={productName} />
-		) : (
-			<p>読み込み中</p>
-		);
+	const { session, loading } = state;
+	if (loading) return <p>読み込み中</p>;
 	if (!session) {
 		location.href = "/login";
 		return null;

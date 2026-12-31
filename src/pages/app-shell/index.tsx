@@ -2,13 +2,10 @@ import {
 	isPublicAppRoute,
 	parseAppRoute,
 	paidSignUpRouteGate,
+	type AppRoute,
 } from "./domain/appRoute";
 import { AuthConfigProvider } from "./adapter/repository/AuthConfigProvider";
-import {
-	AuthConfigContext,
-	paidSignUpOnAuthConfig,
-	useAuthConfig,
-} from "../../components/ui/paidSignUpFlag";
+import { useAuthConfig } from "../../components/ui/paidSignUpFlag";
 import AppShellPage from "./AppShellPage";
 import { useSessionRead } from "./adapter/repository/useSessionRead";
 import PublicStatusPage from "./adapter/presentation/PublicStatusPage";
@@ -21,52 +18,50 @@ import { TermsDocumentPage } from "../terms-document";
 import { productName } from "../../domain/productName";
 import { useEffect, useState } from "react";
 export function AppRouter() {
-	return (
-		<AuthConfigProvider>
-			<AppRoutes />
-		</AuthConfigProvider>
-	);
-}
-function AppRoutes() {
 	const [route, setRoute] = useState(() =>
 		parseAppRoute(location.pathname, location.search),
 	);
-	const config = useAuthConfig();
-	const paidSignUpEnabled = config === null ? null : config.paidSignUpEnabled;
 	useEffect(() => {
 		const update = () =>
 			setRoute(parseAppRoute(location.pathname, location.search));
 		window.addEventListener("popstate", update);
 		return () => window.removeEventListener("popstate", update);
 	}, []);
-	if (route.screen === "login") return <LoginPage />;
+	if (route.screen === "login")
+		return (
+			<AuthConfigProvider>
+				<LoginPage />
+			</AuthConfigProvider>
+		);
 	if (route.screen === "invitationAccept")
 		return <InvitationAcceptPage token={route.token} />;
+	if (route.screen !== "notFound" && !isPublicAppRoute(route))
+		return <AppShellPage route={route} />;
+	return (
+		<AuthConfigProvider>
+			<PublicRoute route={route} />
+		</AuthConfigProvider>
+	);
+}
+
+function PublicRoute({ route }: { route: AppRoute }) {
+	const config = useAuthConfig();
+	if (config === null) return <p>読み込み中</p>;
 	if (route.screen === "notFound")
-		return paidSignUpEnabled === true ? (
+		return config.paidSignUpEnabled ? (
 			<UnknownAddressPage />
 		) : (
 			<AppShellPage route={route} />
 		);
-	if (!isPublicAppRoute(route)) return <AppShellPage route={route} />;
-	const gate = paidSignUpRouteGate(route, paidSignUpEnabled);
-	if (gate === "loading")
-		return (
-			<AuthConfigContext.Provider value={paidSignUpOnAuthConfig}>
-				<PublicStatusPage
-					productName={productName}
-					title="読み込み中"
-					isLoading
-				/>
-			</AuthConfigContext.Provider>
-		);
-	if (gate === "notFound")
+	if (paidSignUpRouteGate(route, config.paidSignUpEnabled) === "notFound")
 		return <AppShellPage route={{ screen: "notFound" }} />;
 	if (route.screen === "pricing")
 		return <PricingPage productName={productName} />;
 	if (route.screen === "signUp") return <SignUpPage step={route.step} />;
 	if (route.screen === "passwordReset") return <PasswordResetPage />;
-	return <TermsDocumentPage productName={productName} kind={route.kind} />;
+	if (route.screen === "termsDocument")
+		return <TermsDocumentPage productName={productName} kind={route.kind} />;
+	return <AppShellPage route={{ screen: "notFound" }} />;
 }
 
 function UnknownAddressPage() {

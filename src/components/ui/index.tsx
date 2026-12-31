@@ -11,19 +11,25 @@ export type ButtonVariant = "primary" | "secondary" | "danger-outline";
 export const Button = React.forwardRef<
 	HTMLButtonElement,
 	React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }
->(({ className, variant = "primary", ...p }, ref) => (
+>(({ className, variant, ...p }, ref) => (
 	<button
 		ref={ref}
-		className={cn("ui-button", `ui-button-${variant}`, className)}
+		className={cn(
+			"ui-button",
+			variant !== undefined && `ui-button-${variant}`,
+			className,
+		)}
 		{...p}
 		style={
-			variant === "primary"
-				? {
-						backgroundColor: "var(--color-primary, #1b2a41)",
-						color: "var(--color-on-primary, #ffffff)",
-						...p.style,
-					}
-				: p.style
+			variant === undefined
+				? { backgroundColor: "#1b2a41", color: "#fff", ...p.style }
+				: variant === "primary"
+					? {
+							backgroundColor: "var(--color-primary, #1b2a41)",
+							color: "var(--color-on-primary, #ffffff)",
+							...p.style,
+						}
+					: p.style
 		}
 	/>
 ));
@@ -127,10 +133,17 @@ export const Alert = ({
 export type BadgeTone = "neutral" | "success" | "danger";
 export const Badge = ({
 	className,
-	tone = "neutral",
+	tone,
 	...p
 }: React.HTMLAttributes<HTMLSpanElement> & { tone?: BadgeTone }) => (
-	<span className={cn("ui-badge", `ui-badge-${tone}`, className)} {...p} />
+	<span
+		className={cn(
+			"ui-badge",
+			tone !== undefined && `ui-badge-${tone}`,
+			className,
+		)}
+		{...p}
+	/>
 );
 export const Select = (p: React.SelectHTMLAttributes<HTMLSelectElement>) => (
 	<select className="ui-select" {...p} />

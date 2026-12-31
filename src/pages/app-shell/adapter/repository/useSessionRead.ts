@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { facilitatorApiClient } from "../../../../adapter/repository/http/facilitatorApiClient";
 import type { PermissionKey } from "../../../../domain/entity/Permission";
 import type { TenantAccessStop } from "../../../../domain/entity/TenantAccessStop";
-import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
 import { SESSION_CHANGED_EVENT } from "../../domain/sessionChanged";
 export type Session = {
 	name: string;
@@ -20,7 +19,6 @@ export function useSessionRead(): SessionState {
 		session: null,
 		loading: true,
 	});
-	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const read = useCallback(
 		() =>
 			facilitatorApiClient<
@@ -45,6 +43,7 @@ export function useSessionRead(): SessionState {
 	useEffect(() => {
 		void read();
 	}, [read]);
+	const paidSignUpEnabled = state.session?.paidSignUpEnabled === true;
 	useEffect(() => {
 		if (!paidSignUpEnabled) return;
 		window.addEventListener(SESSION_CHANGED_EVENT, read);

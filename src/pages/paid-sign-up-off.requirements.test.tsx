@@ -176,6 +176,9 @@ const renderSignedInShell = async (paidSignUpEnabled: boolean) => {
 						tenantName: "Example Tenant Inc.",
 						tenantSlug: "example-tenant",
 						isSuperAdmin: false,
+						...(paidSignUpEnabled
+							? { paidSignUpEnabled: true, permissions: [] }
+							: {}),
 					}),
 				);
 			return neverResolving();

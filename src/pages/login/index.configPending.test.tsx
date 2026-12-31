@@ -110,3 +110,33 @@ describe("invitation accept page with the flag OFF config loading", () => {
 		);
 	});
 });
+
+describe("login page with paid sign-up ON while the config is loading", () => {
+	it("keeps the typed email and the same input node when the config switches to the paid layout", async () => {
+		const config = pendingAuthConfig();
+		vi.mocked(facilitatorApiClient).mockImplementation(async (path) => {
+			if (path === "/auth/config") return config.promise;
+			throw new Error(`unexpected path: ${path}`);
+		});
+
+		render(
+			<AuthConfigProvider>
+				<LoginPage />
+			</AuthConfigProvider>,
+		);
+
+		const emailBefore = screen.getByLabelText("メール");
+		fireEvent.change(emailBefore, {
+			target: { value: "shiraishi.misaki@kakuu.example" },
+		});
+
+		await act(async () => {
+			config.resolve({ googleLogin: false, paidSignUpEnabled: true });
+		});
+
+		expect(await screen.findByRole("link", { name: "新規登録" })).toBeVisible();
+		const emailAfter = screen.getByLabelText("メール");
+		expect(emailAfter).toBe(emailBefore);
+		expect(emailAfter).toHaveValue("shiraishi.misaki@kakuu.example");
+	});
+});

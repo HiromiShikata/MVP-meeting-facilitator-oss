@@ -17,8 +17,11 @@ import FacilitatorDetailPage from "../facilitator-detail";
 import { useDocumentTitle } from "../useDocumentTitle";
 import {
 	AuthConfigContext,
+	rememberedPaidSignUpEnabled,
+	rememberPaidSignUpEnabled,
 	usePaidSignUpEnabled,
 } from "../../components/ui/paidSignUpFlag";
+import AppShellLoadingFrame from "./adapter/presentation/AppShellLoadingFrame";
 export type AppShellPageProps = {
 	route: ShellAppRoute;
 };
@@ -29,12 +32,15 @@ export default function AppShellPage({ route }: AppShellPageProps) {
 		if (session?.paidSignUpEnabled === true)
 			document.documentElement.setAttribute("data-paid-sign-up", "on");
 		else document.documentElement.removeAttribute("data-paid-sign-up");
+		if (session !== null) rememberPaidSignUpEnabled(session.paidSignUpEnabled);
 	}, [session]);
 	return (
 		<AuthConfigContext.Provider
 			value={
 				session === null
-					? null
+					? rememberedPaidSignUpEnabled()
+						? { googleLogin: false, paidSignUpEnabled: true }
+						: null
 					: {
 							googleLogin: false,
 							paidSignUpEnabled: session.paidSignUpEnabled,
@@ -53,7 +59,12 @@ function AppShellContent({
 	useDocumentTitle(route.screen === "notFound" ? "ページが見つかりません" : "");
 	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const { session, loading } = state;
-	if (loading) return <p>読み込み中</p>;
+	if (loading)
+		return paidSignUpEnabled ? (
+			<AppShellLoadingFrame productName={productName} />
+		) : (
+			<p>読み込み中</p>
+		);
 	if (!session) {
 		location.href = "/login";
 		return null;

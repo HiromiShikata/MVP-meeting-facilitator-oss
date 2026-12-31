@@ -39,6 +39,10 @@ const phase = async (path) => {
 		})
 		.filter(Boolean);
 	const latest = rows.at(-1);
+	const hasExternalSpeaker = (row) =>
+		row.participant === "external" &&
+		typeof row.speakerName === "string" &&
+		row.speakerName.trim() !== "";
 	if (!latest?.state?.phase) return null;
 	if (rows.some((row) => row.state?.phase === "stop"))
 		return "stoppedAndDeleted";
@@ -52,14 +56,23 @@ const phase = async (path) => {
 		const transcription = transcriptionRows.at(-1);
 		if (
 			transcription?.state?.phase === "granted" &&
-			transcription.participant === "external"
+			hasExternalSpeaker(transcription)
 		)
 			return "transcribing";
 		if (transcription?.state?.phase === "refused") return "refused";
 		return "askingConsent";
 	}
 	if (latest.state.phase === "asking") return "askingConsent";
-	if (latest.state.phase !== "granted" || latest.participant !== "external")
+	if (
+		latest.state.phase === "granted" &&
+		!hasExternalSpeaker(latest) &&
+		rows.some(
+			(row) =>
+				row.question === latest.question && row.state?.phase === "asking",
+		)
+	)
+		return "askingConsent";
+	if (latest.state.phase !== "granted" || !hasExternalSpeaker(latest))
 		return null;
 	return latest.question === "recording-and-transcription"
 		? "recordingAndTranscribing"
@@ -89,6 +102,27 @@ export async function runMeeting({
 	).json();
 	const config = join(workDir, "facilitator.json");
 	await writeFile(config, JSON.stringify(launch.facilitatorConfig));
+	const childEnv = { ...process.env };
+	if (
+		!childEnv.MEET_ACCOUNTS_FILE &&
+		childEnv.BOT_PROFILE_DIR &&
+		typeof launch.accountEmail === "string" &&
+		launch.accountEmail
+	) {
+		const accountsFile = join(workDir, "meet-accounts.json");
+		await writeFile(
+			accountsFile,
+			JSON.stringify([
+				{
+					key: String(launch.account).toLowerCase(),
+					email: launch.accountEmail,
+					profileDir: childEnv.BOT_PROFILE_DIR,
+					voiceConsentEnabled: true,
+				},
+			]),
+		);
+		childEnv.MEET_ACCOUNTS_FILE = accountsFile;
+	}
 	const args = [
 		...botCommand,
 		launch.meetUrl,
@@ -130,10 +164,10 @@ export async function runMeeting({
 			}
 		}
 	};
-	if (spawnImpl) child = await spawnImpl(args);
+	if (spawnImpl) child = await spawnImpl(args, { env: childEnv });
 	else
 		child = await new Promise((resolve, reject) => {
-			const process = spawn(args[0], args.slice(1));
+			const process = spawn(args[0], args.slice(1), { env: childEnv });
 			process.stdout?.resume();
 			process.stderr?.setEncoding("utf8");
 			const stderrChunks = [];

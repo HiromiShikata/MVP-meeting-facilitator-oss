@@ -816,6 +816,9 @@ export function createMeetingRoutes(
 		return c.json(
 			MeetingBotLaunchBuild({
 				account: deps.meetingBotAccount,
+				...(deps.meetingBotAddress
+					? { accountEmail: deps.meetingBotAddress }
+					: {}),
 				meeting,
 				facilitator,
 				tenant,

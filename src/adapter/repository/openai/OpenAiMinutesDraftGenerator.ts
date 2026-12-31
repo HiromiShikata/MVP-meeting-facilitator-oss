@@ -16,7 +16,7 @@ export class OpenAiMinutesDraftGenerator implements MinutesDraftGenerator {
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({
-					model: "gpt-5",
+					model: "gpt-6.2-sol",
 					input: `会議: ${input.meetingTitle}\n${input.lines.map((l) => `${l.speaker ?? ""}: ${l.text}`).join("\n")}`,
 					text: {
 						format: {

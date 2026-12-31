@@ -6,6 +6,7 @@ import type { MeetingParticipant } from "../entity/MeetingParticipant";
 import { FacilitatorLineReadingApply } from "./FacilitatorLineReadingApply";
 export function MeetingBotLaunchBuild(input: {
 	account: string;
+	accountEmail?: string;
 	meeting: Meeting;
 	facilitator: MeetingFacilitator;
 	tenant: Tenant;
@@ -39,8 +40,10 @@ export function MeetingBotLaunchBuild(input: {
 	const greetingText = [line("selfIntroduction"), line("agendaConfirmation")]
 		.filter((x): x is NonNullable<typeof x> => x !== undefined)
 		.map((x) => FacilitatorLineReadingApply(x))
+		.filter((text) => text.trim() !== "")
 		.join("");
 	return {
+		...(input.accountEmail ? { accountEmail: input.accountEmail } : {}),
 		internalSpeakerNames: unique(internal),
 		externalSpeakerNames: unique(
 			input.participants
@@ -71,7 +74,7 @@ export function MeetingBotLaunchBuild(input: {
 			meetingStartAt: input.meeting.startsAt,
 			meetingEndAt: input.meeting.endsAt,
 			...(greetingText ? { greetingText } : {}),
-			...(closingLine
+			...(closingLine && FacilitatorLineReadingApply(closingLine).trim() !== ""
 				? { closingText: FacilitatorLineReadingApply(closingLine) }
 				: {}),
 			agenda: [],

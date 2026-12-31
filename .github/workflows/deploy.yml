@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: HiromiShikata/MVP-meet-ai-bot-oss
-          ref: cc4551be631e86a5a6b8c078b4a90f0b723a84fd
+          ref: 70b2aeccb03a9afc062db2ab496ab13b28f16692
           path: meet-ai-bot
           persist-credentials: false
       - run: docker build -t meet-ai-bot:base meet-ai-bot

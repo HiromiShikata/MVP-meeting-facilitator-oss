@@ -202,10 +202,6 @@ const earlierIso = (a: string, b: string | null) =>
 const laterOrNull = (a: string | null, b: string) =>
 	a === null || b > a ? b : a;
 
-// Keeps the earliest request of the current cancellation, whatever the delivery order.
-// A resume ends every request made before it; a request made after the latest resume
-// starts or keeps the current cancellation. The latest such request is kept so that a
-// resume arriving after the later request can start a new cancellation from it.
 const applyCancelRequest = (
 	contract: TenantContract,
 	event: EventOf<"customer.subscription.updated">,

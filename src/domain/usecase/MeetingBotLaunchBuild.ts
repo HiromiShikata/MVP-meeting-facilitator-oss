@@ -50,21 +50,22 @@ export function MeetingBotLaunchBuild(input: {
 	const unique = (v: string[]) => [
 		...new Set(v.filter((name) => name.trim() !== "" && !name.includes("@"))),
 	];
-	const internalGuestNamesComplete = internalParticipants.every(
-		(participant) => {
-			if (participant.name.trim() !== "" && !participant.name.includes("@")) {
-				return true;
-			}
+	const internalGuestNames = internalParticipants
+		.filter(
+			(participant) =>
+				participant.email.toLowerCase() !== input.accountEmail?.toLowerCase(),
+		)
+		.map((participant) => {
 			const matchingUser = input.users.find(
 				(user) => user.email.toLowerCase() === participant.email.toLowerCase(),
 			);
-			return Boolean(
-				matchingUser &&
-					matchingUser.name.trim() !== "" &&
-					!matchingUser.name.includes("@"),
-			);
-		},
-	);
+			const derivedNameWords = emailLocalPartWords(participant.email);
+			return unique([
+				matchingUser?.name ?? "",
+				participant.name,
+				...(derivedNameWords.length >= 2 ? [derivedNameWords.join(" ")] : []),
+			]);
+		});
 	const closingLine = line("closing");
 	const greetingText = [line("selfIntroduction"), line("agendaConfirmation")]
 		.filter((x): x is NonNullable<typeof x> => x !== undefined)
@@ -112,7 +113,7 @@ export function MeetingBotLaunchBuild(input: {
 			externalGuestCount: input.participants.filter(
 				(participant) => participant.side === "external",
 			).length,
-			internalGuestNamesComplete,
+			internalGuestNames,
 			internalSpeakerNames: unique(internal),
 			externalSpeakerNames: unique(
 				input.participants

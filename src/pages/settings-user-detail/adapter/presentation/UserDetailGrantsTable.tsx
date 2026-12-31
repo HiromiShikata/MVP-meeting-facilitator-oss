@@ -37,10 +37,7 @@ export default function UserDetailGrantsTable({
 								Number(firstGrant.roleName === "SuperAdmin"),
 						)
 						.map((grant, index) => (
-							<tr
-								key={`${grant.roleName}-${index}`}
-								aria-label={`ロール ${grant.roleName}`}
-							>
+							<tr key={`${grant.roleName}-${index}`}>
 								<td data-label="ロール">{grant.roleName}</td>
 								<td
 									aria-label={grant.organizationName}

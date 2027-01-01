@@ -72,6 +72,7 @@ const phase = async (path) => {
 		)
 	)
 		return "askingConsent";
+	if (latest.state.phase === "refused") return "refused";
 	if (latest.state.phase !== "granted" || !hasExternalSpeaker(latest))
 		return null;
 	return latest.question === "recording-and-transcription"

@@ -103,6 +103,21 @@ describe("scheduled worker", () => {
 		expect(dueRun).not.toHaveBeenCalled();
 	});
 
+	it("does not run retention when the facilitator flag is unset", async () => {
+		retentionRun.mockClear();
+		dueRun.mockClear();
+		syncRun.mockClear();
+		const { FACILITATOR_ENABLED: _unused, ...unsetEnvironment } =
+			environment as unknown as Record<string, unknown>;
+		await handler.scheduled(
+			{ cron: "0 3 * * *", scheduledTime: Date.parse("2026-12-28T03:00:00Z") },
+			unsetEnvironment as never,
+		);
+		expect(retentionRun).not.toHaveBeenCalled();
+		expect(dueRun).not.toHaveBeenCalled();
+		expect(syncRun).not.toHaveBeenCalled();
+	});
+
 	it("runs the due launch list once for the per-minute cron", async () => {
 		retentionRun.mockClear();
 		dueRun.mockClear();
@@ -261,12 +276,11 @@ describe.each(closedValues)("closed worker ($name)", ({ bindings }) => {
 		expect(dueRun).not.toHaveBeenCalled();
 	});
 
-	it("still purges expired records on the 03:00 cron", async () => {
+	it("does not purge expired records on the 03:00 cron while closed", async () => {
 		retentionRun.mockClear();
 		const { env } = closedEnvironment(bindings);
 		const scheduledTime = Date.parse("2026-12-28T03:00:00Z");
 		await handler.scheduled({ cron: "0 3 * * *", scheduledTime }, env);
-		expect(retentionRun).toHaveBeenCalledOnce();
-		expect(retentionRun).toHaveBeenCalledWith(new Date(scheduledTime));
+		expect(retentionRun).not.toHaveBeenCalled();
 	});
 });

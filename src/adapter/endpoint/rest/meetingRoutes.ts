@@ -426,11 +426,13 @@ export function createMeetingRoutes(
 		const contentType = c.req.header("content-type") ?? "";
 		if (!f || f.tenantId !== x.tenant.id)
 			return errorResponse(c, "notFound", 404);
+		const allowedContentTypes: string[] =
+			kind === "camera"
+				? ["image/png", "image/jpeg"]
+				: ["image/png", "image/jpeg", "image/webp"];
 		if (
 			!(["icon", "camera"] as string[]).includes(kind) ||
-			!(["image/png", "image/jpeg", "image/webp"] as string[]).includes(
-				contentType,
-			)
+			!allowedContentTypes.includes(contentType)
 		)
 			return errorResponse(c, "invalidReference", 400);
 		const body = await c.req.arrayBuffer();

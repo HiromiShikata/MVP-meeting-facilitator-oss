@@ -306,6 +306,37 @@ describe("meeting bot error and media contract", () => {
 		);
 		expect(image.headers.get("x-content-type-options")).toBe("nosniff");
 	});
+	it.each([
+		{ contentType: "image/png", status: 200 },
+		{ contentType: "image/jpeg", status: 200 },
+		{ contentType: "image/webp", status: 400 },
+	])(
+		"accepts only PNG and JPEG as the camera picture: $contentType -> $status",
+		async ({ contentType, status }) => {
+			const app = makeApp({
+				roles: [
+					{
+						id: "role-owner",
+						tenantId: tenant.id,
+						name: "Owner",
+						fixed: "owner",
+						permissions: ["manageFacilitators"],
+					},
+				],
+			});
+			const { cookie } = await login(app);
+			const upload = await request(
+				app,
+				"/api/facilitators/facilitator/images/camera",
+				{
+					method: "PUT",
+					headers: { cookie, "content-type": contentType },
+					body: new Uint8Array([1, 2, 3]),
+				},
+			);
+			expect(upload.status).toBe(status);
+		},
+	);
 	it("refuses launch when no external speaker can be identified", async () => {
 		const app = makeApp({
 			meetings: [

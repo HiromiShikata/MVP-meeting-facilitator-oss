@@ -48,6 +48,7 @@ export default function FacilitatorDetailPresentation({
 	onPreview,
 	onUpload,
 	onTabChange,
+	initialCameraImageError = "",
 }: {
 	facilitator: MeetingFacilitator;
 	facilitatorId: string;
@@ -59,12 +60,15 @@ export default function FacilitatorDetailPresentation({
 	) => Promise<string | undefined>;
 	onUpload: (kind: "icon" | "camera", file: File) => Promise<string>;
 	onTabChange?: (tab: "basic" | "lines" | "facilitation" | "meetings") => void;
+	initialCameraImageError?: string;
 }) {
 	const [facilitator, setFacilitator] =
 		useState<MeetingFacilitator>(initialFacilitator);
 	const [active, setActive] = useState(tab);
 	const [error, setError] = useState("");
-	const [cameraImageError, setCameraImageError] = useState("");
+	const [cameraImageError, setCameraImageError] = useState(
+		initialCameraImageError,
+	);
 	const [audioVisible, setAudioVisible] = useState(false);
 	const audioRef = useRef<HTMLAudioElement>(null);
 	const [imagePreviewUrls, setImagePreviewUrls] = useState<

@@ -21,6 +21,46 @@ const request = async (fetchImpl, url, token, init = {}) => {
 	if (!response.ok) throw new Error(`API request failed: ${response.status}`);
 	return response;
 };
+const botImageExtensions = { "image/png": "png", "image/jpeg": "jpg" };
+const fetchBotCameraImage = async ({
+	fetchImpl,
+	baseUrl,
+	token,
+	meetingId,
+	workDir,
+}) => {
+	const skip = (detail) =>
+		console.error(
+			`camera image of meeting ${meetingId} is not used (${detail}); continuing without it`,
+		);
+	let response;
+	try {
+		response = await fetchImpl(
+			`${baseUrl}/api/bot/meetings/${meetingId}/camera-image`,
+			{ headers: { authorization: `Bearer ${token}` } },
+		);
+	} catch (error) {
+		skip(
+			`request failed: ${error instanceof Error ? error.message : String(error)}`,
+		);
+		return null;
+	}
+	if (!response.ok) {
+		skip(`HTTP ${response.status}`);
+		return null;
+	}
+	const contentType = (response.headers.get("content-type") ?? "")
+		.split(";")[0]
+		.trim();
+	const extension = botImageExtensions[contentType];
+	if (!extension) {
+		skip(`unsupported format ${contentType || "(none)"}`);
+		return null;
+	}
+	const botImagePath = join(workDir, `camera.${extension}`);
+	await writeFile(botImagePath, Buffer.from(await response.arrayBuffer()));
+	return botImagePath;
+};
 const file = async (path) => readFile(path).catch(() => null);
 const phase = async (path) => {
 	const content = await file(path);
@@ -102,7 +142,22 @@ export async function runMeeting({
 		)
 	).json();
 	const config = join(workDir, "facilitator.json");
-	await writeFile(config, JSON.stringify(launch.facilitatorConfig));
+	const botImagePath = launch.facilitatorConfig?.cameraImageKey
+		? await fetchBotCameraImage({
+				fetchImpl,
+				baseUrl,
+				token,
+				meetingId,
+				workDir,
+			})
+		: null;
+	await writeFile(
+		config,
+		JSON.stringify({
+			...launch.facilitatorConfig,
+			...(botImagePath ? { botImagePath } : {}),
+		}),
+	);
 	const childEnv = { ...process.env };
 	if (
 		!childEnv.MEET_ACCOUNTS_FILE &&

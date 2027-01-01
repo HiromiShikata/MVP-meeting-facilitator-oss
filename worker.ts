@@ -114,7 +114,6 @@ const handler = {
 				? new Date()
 				: new Date(controller.scheduledTime);
 		if (controller.cron === "0 3 * * *") {
-			if (env.FACILITATOR_ENABLED !== "true") return;
 			const database = env.DB as unknown as D1RepositoryDatabase;
 			await new MeetingRetentionPurge({
 				meetings: new D1MeetingRepository(database),

@@ -1502,56 +1502,6 @@ describe("bot runner camera image", () => {
 			reason: "socket hang up",
 		},
 		{
-			name: "webp format the bot cannot read",
-			cameraImage: async () =>
-				new Response(pngBytes, { headers: { "content-type": "image/webp" } }),
-			reason: "image/webp",
-		},
-	])(
-		"continues the meeting without an image when the image is $name and logs why",
-		async ({ cameraImage, reason }) => {
-			const workDir = await mkdtemp(join(tmpdir(), "facilitator-camera-fail-"));
-			const errors: string[] = [];
-			const consoleError = vi
-				.spyOn(console, "error")
-				.mockImplementation((...args: unknown[]) => {
-					errors.push(args.map(String).join(" "));
-				});
-			try {
-				const result = await runWith({
-					workDir,
-					facilitatorConfig: withCameraKey,
-					cameraImage,
-					meetingId: "meeting-fail",
-				});
-				expect(result.seenConfig).not.toHaveProperty("botImagePath");
-			} finally {
-				consoleError.mockRestore();
-			}
-			expect(errors.join("\n")).toContain("meeting-fail");
-			expect(errors.join("\n")).toContain(reason);
-		},
-	);
-
-	it.each([
-		{
-			name: "not found",
-			cameraImage: async () => new Response("", { status: 404 }),
-			reason: "404",
-		},
-		{
-			name: "server error",
-			cameraImage: async () => new Response("", { status: 500 }),
-			reason: "500",
-		},
-		{
-			name: "network failure",
-			cameraImage: async (): Promise<Response> => {
-				throw new Error("socket hang up");
-			},
-			reason: "socket hang up",
-		},
-		{
 			name: "webp format stored before the change",
 			cameraImage: async () =>
 				new Response(pngBytes, { headers: { "content-type": "image/webp" } }),
@@ -1565,7 +1515,9 @@ describe("bot runner camera image", () => {
 	])(
 		"fails the launch and does not start the meeting when the image is $name",
 		async ({ cameraImage, reason }) => {
-			const workDir = await mkdtemp(join(tmpdir(), "facilitator-camera-block-"));
+			const workDir = await mkdtemp(
+				join(tmpdir(), "facilitator-camera-block-"),
+			);
 			const spawned: string[][] = [];
 			const consoleError = vi
 				.spyOn(console, "error")

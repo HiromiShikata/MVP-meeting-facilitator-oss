@@ -29,9 +29,9 @@ const fetchBotCameraImage = async ({
 	meetingId,
 	workDir,
 }) => {
-	const skip = (detail) =>
-		console.error(
-			`camera image of meeting ${meetingId} is not used (${detail}); continuing without it`,
+	const fail = (detail) =>
+		new Error(
+			`camera image of meeting ${meetingId} cannot be used, the meeting is not started: ${detail}`,
 		);
 	let response;
 	try {
@@ -40,23 +40,16 @@ const fetchBotCameraImage = async ({
 			{ headers: { authorization: `Bearer ${token}` } },
 		);
 	} catch (error) {
-		skip(
+		throw fail(
 			`request failed: ${error instanceof Error ? error.message : String(error)}`,
 		);
-		return null;
 	}
-	if (!response.ok) {
-		skip(`HTTP ${response.status}`);
-		return null;
-	}
+	if (!response.ok) throw fail(`HTTP ${response.status}`);
 	const contentType = (response.headers.get("content-type") ?? "")
 		.split(";")[0]
 		.trim();
 	const extension = botImageExtensions[contentType];
-	if (!extension) {
-		skip(`unsupported format ${contentType || "(none)"}`);
-		return null;
-	}
+	if (!extension) throw fail(`unsupported format ${contentType || "(none)"}`);
 	const botImagePath = join(workDir, `camera.${extension}`);
 	await writeFile(botImagePath, Buffer.from(await response.arrayBuffer()));
 	return botImagePath;

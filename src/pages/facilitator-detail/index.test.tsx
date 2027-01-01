@@ -204,6 +204,43 @@ describe("facilitator detail page", () => {
 		},
 	);
 
+	it("limits image uploads to PNG and JPEG and shows a message when the server refuses one", async () => {
+		const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+			if (String(input).includes("/images/") && init?.method === "PUT")
+				return Promise.resolve(
+					new Response(JSON.stringify({ code: "invalidReference" }), {
+						status: 400,
+					}),
+				);
+			return Promise.resolve(new Response(JSON.stringify(facilitator)));
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		history.replaceState(null, "", "/kakuu/facilitators/fac-1");
+		render(
+			<FacilitatorDetailPage
+				tenantSlug="kakuu"
+				facilitatorId="fac-1"
+				tab="basic"
+			/>,
+		);
+		await waitFor(() =>
+			expect(screen.getByText("ファシリテーションボット")).toBeInTheDocument(),
+		);
+		const icon = screen.getByLabelText("アイコン画像");
+		expect(icon.getAttribute("accept")).toBe("image/png,image/jpeg");
+		expect(screen.getByText(/PNG と JPEG だけ/)).toBeInTheDocument();
+		fireEvent.change(icon, {
+			target: {
+				files: [new File(["image"], "icon.webp", { type: "image/webp" })],
+			},
+		});
+		await waitFor(() =>
+			expect(screen.getByRole("alert")).toHaveTextContent(
+				"画像を保存できませんでした",
+			),
+		);
+	});
+
 	it("keeps an empty purpose editable and sends edited line and facilitation values", async () => {
 		const emptyPurpose = { ...facilitator, purpose: "" };
 		const fetchMock = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) =>

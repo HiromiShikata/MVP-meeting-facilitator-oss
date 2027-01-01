@@ -286,6 +286,7 @@ describe("meeting foundation domain contract", () => {
 	});
 	it("uses UTC instants and refreshes an unstarted notJoining meeting", async () => {
 		const result = await MeetingInvitationReceive({
+			rootOrganizationId: "root-org",
 			tenantSlug: "kakuu",
 			calendarEventId: "event",
 			title: "更新後",
@@ -315,7 +316,7 @@ describe("meeting foundation domain contract", () => {
 		expect(result.meeting).toMatchObject({
 			startsAt: "2026-12-26T00:00:00.000Z",
 			endsAt: "2026-12-26T01:00:00.000Z",
-			organizationId: "tenant-root",
+			organizationId: "root-org",
 			status: "scheduled",
 		});
 	});
@@ -876,6 +877,7 @@ describe("meeting foundation domain contract", () => {
 			facilitatorId: "facilitator",
 		};
 		const result = await MeetingInvitationReceive({
+			rootOrganizationId: "root-org",
 			tenantSlug: "kakuu",
 			calendarEventId: "event",
 			title: "新題",

@@ -3,6 +3,10 @@ import type { MeetingFacilitator } from "../../../../domain/entity/MeetingFacili
 import { Alert } from "../../../../components/ui";
 
 const CAMERA_IMAGE_TYPES: readonly string[] = ["image/png", "image/jpeg"];
+const acceptedImageTypes = "image/png,image/jpeg";
+const acceptedImageFormatNotice = "使える画像の形式は PNG と JPEG だけです。";
+const imageUploadFailedMessage =
+	"画像を保存できませんでした。PNG か JPEG の画像を選んでください。";
 const labels: Record<string, string> = {
 	selfIntroduction: "名乗り",
 	consentBoth: "録画と文字起こしの確認",
@@ -69,6 +73,7 @@ export default function FacilitatorDetailPresentation({
 	const [cameraImageError, setCameraImageError] = useState(
 		initialCameraImageError,
 	);
+	const [imageError, setImageError] = useState("");
 	const [audioVisible, setAudioVisible] = useState(false);
 	const audioRef = useRef<HTMLAudioElement>(null);
 	const [imagePreviewUrls, setImagePreviewUrls] = useState<
@@ -123,11 +128,16 @@ export default function FacilitatorDetailPresentation({
 		}
 	};
 	const upload = async (kind: "icon" | "camera", file: File) => {
-		const previewUrl = await onUpload(kind, file);
-		setImagePreviewUrls((current) => ({
-			...current,
-			[kind]: previewUrl,
-		}));
+		setImageError("");
+		try {
+			const previewUrl = await onUpload(kind, file);
+			setImagePreviewUrls((current) => ({
+				...current,
+				[kind]: previewUrl,
+			}));
+		} catch {
+			setImageError(imageUploadFailedMessage);
+		}
 	};
 	const imageUrl = (kind: "icon" | "camera") =>
 		imagePreviewUrls[kind] ??
@@ -176,7 +186,7 @@ export default function FacilitatorDetailPresentation({
 								<input
 									aria-label="アイコン画像"
 									type="file"
-									accept="image/*"
+									accept={acceptedImageTypes}
 									onChange={(e) => {
 										const file = e.target.files?.[0];
 										if (file) void upload("icon", file);
@@ -231,7 +241,7 @@ export default function FacilitatorDetailPresentation({
 							画像を変える
 							<input
 								type="file"
-								accept="image/png,image/jpeg"
+								accept={acceptedImageTypes}
 								onChange={(e) => {
 									const file = e.target.files?.[0];
 									if (!file) return;
@@ -251,6 +261,12 @@ export default function FacilitatorDetailPresentation({
 							<Alert className="camera-image-error">{cameraImageError}</Alert>
 						)}
 					</label>
+					<p className="image-format-hint">{acceptedImageFormatNotice}</p>
+					{imageError && (
+						<p role="alert" className="image-upload-error">
+							{imageError}
+						</p>
+					)}
 					<button type="button" onClick={save}>
 						保存
 					</button>

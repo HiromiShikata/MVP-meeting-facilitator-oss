@@ -430,13 +430,9 @@ export function createMeetingRoutes(
 		const contentType = c.req.header("content-type") ?? "";
 		if (!f || f.tenantId !== x.tenant.id)
 			return errorResponse(c, "notFound", 404);
-		const allowedContentTypes: string[] =
-			kind === "camera"
-				? ["image/png", "image/jpeg"]
-				: ["image/png", "image/jpeg", "image/webp"];
 		if (
 			!(["icon", "camera"] as string[]).includes(kind) ||
-			!allowedContentTypes.includes(contentType)
+			!(["image/png", "image/jpeg"] as string[]).includes(contentType)
 		)
 			return errorResponse(c, "invalidReference", 400);
 		const body = await c.req.arrayBuffer();
@@ -778,6 +774,7 @@ export function createMeetingRoutes(
 			meetings: deps.meetings,
 			facilitators: deps.facilitators,
 			users: deps.users,
+			organizations: deps.organizations,
 		}).run({
 			tenantSlug: String(body.tenantSlug),
 			calendarEventId: c.req.param("calendarEventId"),

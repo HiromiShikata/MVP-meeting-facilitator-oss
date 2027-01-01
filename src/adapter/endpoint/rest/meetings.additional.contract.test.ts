@@ -276,6 +276,43 @@ describe("meeting bot error and media contract", () => {
 		const response = await request(app, "/api/organizations/csv", auth(cookie));
 		expect((await response.text()).split("\n")[1]).toMatch(/^'=IMPORTXML/);
 	});
+	it.each(["icon", "camera"])(
+		"refuses a WebP facilitator %s image and accepts PNG",
+		async (kind) => {
+			const app = makeApp({
+				roles: [
+					{
+						id: "role-owner",
+						tenantId: tenant.id,
+						name: "Owner",
+						fixed: "owner",
+						permissions: ["manageFacilitators"],
+					},
+				],
+			});
+			const { cookie } = await login(app);
+			const webp = await request(
+				app,
+				`/api/facilitators/facilitator/images/${kind}`,
+				{
+					method: "PUT",
+					headers: { cookie, "content-type": "image/webp" },
+					body: new Uint8Array([1, 2, 3]),
+				},
+			);
+			expect(webp.status).toBe(400);
+			const png = await request(
+				app,
+				`/api/facilitators/facilitator/images/${kind}`,
+				{
+					method: "PUT",
+					headers: { cookie, "content-type": "image/png" },
+					body: new Uint8Array([1, 2, 3]),
+				},
+			);
+			expect(png.status).toBe(200);
+		},
+	);
 	it("serves uploaded facilitator images with nosniff", async () => {
 		const app = makeApp({
 			roles: [

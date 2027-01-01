@@ -875,4 +875,60 @@ describe("bot camera image contract", () => {
 		);
 		expect(response.status).toBe(401);
 	});
+
+	describe("camera image unavailable report", () => {
+		const reportUnavailable = (
+			app: ReturnType<typeof makeApp>,
+			body: unknown,
+			meetingId = "meeting-a6",
+		) =>
+			request(app, `/api/bot/meetings/${meetingId}/camera-image-unavailable`, {
+				method: "PUT",
+				headers: {
+					authorization: "Bearer test-bot-token",
+					"content-type": "application/json",
+				},
+				body: JSON.stringify(body),
+			});
+
+		it.each(["fetchFailed", "unsupportedFormat"])(
+			"accepts the %s reason and records it on the meeting",
+			async (reason) => {
+				const app = makeApp({ facilitators: [cameraFacilitator({})] });
+				const response = await reportUnavailable(app, { reason });
+				expect(response.status).toBe(200);
+				expect(await response.json()).toEqual({
+					cameraImageUnavailableReason: reason,
+				});
+			},
+		);
+
+		it.each([
+			{ name: "an unknown code", body: { reason: "socket hang up" } },
+			{ name: "a missing reason", body: {} },
+		])("rejects $name with 400", async ({ body }) => {
+			const app = makeApp({ facilitators: [cameraFacilitator({})] });
+			expect((await reportUnavailable(app, body)).status).toBe(400);
+		});
+
+		it("returns 404 for a meeting that does not exist", async () => {
+			const app = makeApp({ facilitators: [cameraFacilitator({})] });
+			const response = await reportUnavailable(
+				app,
+				{ reason: "fetchFailed" },
+				"meeting-missing",
+			);
+			expect(response.status).toBe(404);
+		});
+
+		it("rejects the request without the bot token", async () => {
+			const app = makeApp({ facilitators: [cameraFacilitator({})] });
+			const response = await request(
+				app,
+				"/api/bot/meetings/meeting-a6/camera-image-unavailable",
+				{ method: "PUT", body: JSON.stringify({ reason: "fetchFailed" }) },
+			);
+			expect(response.status).toBe(401);
+		});
+	});
 });

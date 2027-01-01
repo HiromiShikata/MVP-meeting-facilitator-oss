@@ -14,6 +14,7 @@ import {
 	MAX_RECORDING_SIZE_BYTES,
 	RECORDING_PART_SIZE_BYTES,
 } from "../../../domain/entity/MeetingRecordingUpload";
+import { MeetingCameraImageUnavailableReasons } from "../../../domain/entity/MeetingCameraImageUnavailableReason";
 import {
 	MeetingBotReportableStatuses,
 	MeetingTerminalStatuses,
@@ -858,6 +859,25 @@ export function createMeetingRoutes(
 			"content-type": stored.contentType,
 			"x-content-type-options": "nosniff",
 		});
+	});
+	r.put("/bot/meetings/:id/camera-image-unavailable", async (c) => {
+		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
+		const tenantError = await requireBotTenant(c);
+		if (tenantError) return tenantError;
+		const b = await readJson(c);
+		const reason = String(b.reason);
+		if (
+			!(MeetingCameraImageUnavailableReasons as readonly string[]).includes(
+				reason,
+			)
+		)
+			return errorResponse(c, "invalidReason", 400);
+		const result = await deps.meetings.saveCameraImageUnavailableReason(
+			c.req.param("id"),
+			reason as (typeof MeetingCameraImageUnavailableReasons)[number],
+		);
+		if (result === "notFound") return errorResponse(c, "notFound", 404);
+		return c.json({ cameraImageUnavailableReason: reason });
 	});
 	r.put("/bot/meetings/:id/status", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);

@@ -1487,65 +1487,105 @@ describe("bot runner camera image", () => {
 		{
 			name: "not found",
 			cameraImage: async () => new Response("", { status: 404 }),
-			reason: "404",
+			reason: "fetchFailed",
 		},
 		{
 			name: "server error",
 			cameraImage: async () => new Response("", { status: 500 }),
-			reason: "500",
+			reason: "fetchFailed",
 		},
 		{
 			name: "network failure",
 			cameraImage: async (): Promise<Response> => {
 				throw new Error("socket hang up");
 			},
-			reason: "socket hang up",
+			reason: "fetchFailed",
 		},
 		{
 			name: "webp format stored before the change",
 			cameraImage: async () =>
 				new Response(pngBytes, { headers: { "content-type": "image/webp" } }),
-			reason: "image/webp",
+			reason: "unsupportedFormat",
 		},
 		{
 			name: "no content type",
 			cameraImage: async () => new Response(pngBytes),
-			reason: "(none)",
+			reason: "unsupportedFormat",
 		},
 	])(
-		"fails the launch and does not start the meeting when the image is $name",
+		"starts the meeting without the picture and records $reason when the image is $name",
 		async ({ cameraImage, reason }) => {
 			const workDir = await mkdtemp(
 				join(tmpdir(), "facilitator-camera-block-"),
 			);
 			const spawned: string[][] = [];
-			const consoleError = vi
-				.spyOn(console, "error")
-				.mockImplementation(() => undefined);
-			try {
-				await expect(
-					runMeeting({
-						baseUrl: "http://localhost:8787",
-						token: "token",
-						meetingId: "meeting-blocked",
-						botCommand: ["node", "fake-bot.mjs"],
-						workDir,
-						costLimitUsd: 1,
-						fetchImpl: async (url: string) => {
-							if (url.endsWith("/launch")) return launchBody(withCameraKey);
-							if (url.endsWith("/camera-image")) return cameraImage();
-							return new Response("{}");
-						},
-						spawnImpl: async (args: string[]) => {
-							spawned.push(args);
-							return { exitCode: 0 };
-						},
-					}),
-				).rejects.toThrow(reason);
-			} finally {
-				consoleError.mockRestore();
-			}
-			expect(spawned).toHaveLength(0);
+			const seenConfigs: Record<string, unknown>[] = [];
+			const reports: { url: string; body: unknown }[] = [];
+			await runMeeting({
+				baseUrl: "http://localhost:8787",
+				token: "token",
+				meetingId: "meeting-blocked",
+				botCommand: ["node", "fake-bot.mjs"],
+				workDir,
+				costLimitUsd: 1,
+				fetchImpl: async (url: string, init?: RequestInit) => {
+					if (url.endsWith("/launch")) return launchBody(withCameraKey);
+					if (url.endsWith("/camera-image")) return cameraImage();
+					if (url.endsWith("/camera-image-unavailable")) {
+						reports.push({ url, body: JSON.parse(String(init?.body)) });
+						return new Response("{}");
+					}
+					return new Response("{}");
+				},
+				spawnImpl: async (args: string[]) => {
+					spawned.push(args);
+					const configPath = args[args.indexOf("--facilitator-config") + 1];
+					seenConfigs.push(JSON.parse(await readFile(configPath, "utf8")));
+					return { exitCode: 0 };
+				},
+			});
+			expect(spawned).toHaveLength(1);
+			expect(seenConfigs[0]).not.toHaveProperty("botImagePath");
+			expect(reports).toEqual([
+				{
+					url: "http://localhost:8787/api/bot/meetings/meeting-blocked/camera-image-unavailable",
+					body: { reason },
+				},
+			]);
 		},
 	);
+
+	it("still starts the meeting when recording the unavailable reason fails", async () => {
+		const workDir = await mkdtemp(join(tmpdir(), "facilitator-camera-report-"));
+		const spawned: string[][] = [];
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => undefined);
+		try {
+			await runMeeting({
+				baseUrl: "http://localhost:8787",
+				token: "token",
+				meetingId: "meeting-report-fails",
+				botCommand: ["node", "fake-bot.mjs"],
+				workDir,
+				costLimitUsd: 1,
+				fetchImpl: async (url: string) => {
+					if (url.endsWith("/launch")) return launchBody(withCameraKey);
+					if (url.endsWith("/camera-image"))
+						return new Response("", { status: 404 });
+					if (url.endsWith("/camera-image-unavailable"))
+						throw new Error("socket hang up");
+					return new Response("{}");
+				},
+				spawnImpl: async (args: string[]) => {
+					spawned.push(args);
+					return { exitCode: 0 };
+				},
+			});
+			expect(spawned).toHaveLength(1);
+			expect(consoleError).toHaveBeenCalled();
+		} finally {
+			consoleError.mockRestore();
+		}
+	});
 });

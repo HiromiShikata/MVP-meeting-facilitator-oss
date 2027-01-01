@@ -932,3 +932,30 @@ describe("bot camera image contract", () => {
 		});
 	});
 });
+
+describe("meeting detail camera picture reason", () => {
+	it.each(["fetchFailed", "unsupportedFormat"])(
+		"returns the recorded %s reason on the meeting detail",
+		async (reason) => {
+			const app = makeApp();
+			const { cookie } = await login(app);
+			const report = await request(
+				app,
+				"/api/bot/meetings/meeting-a6/camera-image-unavailable",
+				{
+					method: "PUT",
+					headers: {
+						authorization: "Bearer test-bot-token",
+						"content-type": "application/json",
+					},
+					body: JSON.stringify({ reason }),
+				},
+			);
+			expect(report.status).toBe(200);
+			const detail = await json(
+				await request(app, "/api/meetings/meeting-a6", auth(cookie)),
+			);
+			expect(detail.cameraImageUnavailableReason).toBe(reason);
+		},
+	);
+});

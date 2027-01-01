@@ -1,3 +1,4 @@
+import type { MeetingBotFailureReason } from "../../../entity/MeetingBotFailureReason";
 import type { Invitation } from "../../../entity/Invitation";
 import type { Organization } from "../../../entity/Organization";
 import type { Role } from "../../../entity/Role";
@@ -105,7 +106,13 @@ export interface MeetingRepository {
 		meetingId: string,
 		participants: MeetingParticipant[],
 	): Promise<void>;
-	markFailed(id: string): Promise<"marked" | "leftUnchanged">;
+	markFailed(
+		id: string,
+		reason: MeetingBotFailureReason | null,
+	): Promise<"marked" | "leftUnchanged">;
+	findBotFailureReason(
+		meetingId: string,
+	): Promise<MeetingBotFailureReason | null>;
 	markStoppedAndDeleted(id: string): Promise<"marked" | "leftUnchanged">;
 	listParticipants(meetingId: string): Promise<MeetingParticipant[]>;
 }

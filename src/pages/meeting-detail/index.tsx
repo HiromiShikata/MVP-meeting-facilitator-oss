@@ -5,6 +5,7 @@ import type { MeetingMinutesContent } from "../../domain/entity/MeetingMinutesRe
 import type { MeetingTranscriptLine } from "../../domain/entity/MeetingTranscriptLine";
 import { MeetingStatusLabelGet } from "../../domain/entity/MeetingStatus";
 import type { MeetingCameraImageUnavailableReason } from "../../domain/entity/MeetingCameraImageUnavailableReason";
+import type { MeetingBotFailureReason } from "../../domain/entity/MeetingBotFailureReason";
 import MeetingDetailPresentation from "./adapter/presentation/MeetingDetailPresentation";
 import { useDocumentTitle } from "../useDocumentTitle";
 
@@ -34,6 +35,7 @@ type Detail = {
 	canEditMinutes: boolean;
 	canDelete: boolean;
 	cameraImageUnavailableReason?: MeetingCameraImageUnavailableReason;
+	botFailureReason?: MeetingBotFailureReason;
 };
 type Tab = "minutes" | "transcript" | "consents";
 
@@ -86,6 +88,7 @@ export default function MeetingDetailPage({
 	return (
 		<MeetingDetailPresentation
 			cameraImageUnavailableReason={detail.cameraImageUnavailableReason}
+			botFailureReason={detail.botFailureReason}
 			meeting={{
 				title: detail.meeting.title,
 				startsAt: detail.meeting.startsAt,

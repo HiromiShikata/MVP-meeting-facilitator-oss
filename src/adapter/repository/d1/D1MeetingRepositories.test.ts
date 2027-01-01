@@ -641,7 +641,9 @@ describe("meeting conditional D1 operations", () => {
 				facilitatorId: null,
 			};
 			await meetings.save(meeting);
-			expect(await meetings.markFailed(meeting.id, "includedMeetingMinutesReached")).toBe("marked");
+			expect(
+				await meetings.markFailed(meeting.id, "includedMeetingMinutesReached"),
+			).toBe("marked");
 			expect((await meetings.findById(meeting.id))?.status).toBe("failed");
 		} finally {
 			database.close();
@@ -721,7 +723,9 @@ describe("meeting conditional D1 operations", () => {
 				facilitatorId: null,
 			};
 			await meetings.save(meeting);
-			expect(await meetings.markFailed(meeting.id, "includedMeetingMinutesReached")).toBe("leftUnchanged");
+			expect(
+				await meetings.markFailed(meeting.id, "includedMeetingMinutesReached"),
+			).toBe("leftUnchanged");
 			expect((await meetings.findById(meeting.id))?.status).toBe("notAdmitted");
 		} finally {
 			database.close();
@@ -756,7 +760,12 @@ describe("meeting conditional D1 operations", () => {
 					facilitatorId: null,
 				};
 				await meetings.save(meeting);
-				expect(await meetings.markFailed(meeting.id, "includedMeetingMinutesReached")).toBe("leftUnchanged");
+				expect(
+					await meetings.markFailed(
+						meeting.id,
+						"includedMeetingMinutesReached",
+					),
+				).toBe("leftUnchanged");
 				expect(await meetings.markStoppedAndDeleted(meeting.id)).toBe(
 					"leftUnchanged",
 				);

@@ -1,3 +1,4 @@
+import type { MeetingBotFailureReason } from "../../../domain/entity/MeetingBotFailureReason";
 import type { Meeting } from "../../../domain/entity/Meeting";
 import type { MeetingParticipant } from "../../../domain/entity/MeetingParticipant";
 import type { D1RepositoryDatabase } from "./D1RepositoryDatabase";
@@ -159,7 +160,7 @@ export class D1MeetingRepository implements MeetingRepository {
 				.all()
 		).results as MeetingParticipant[];
 	}
-	private async mark(id: string, target: "failed" | "stoppedAndDeleted") {
+	private async mark(id: string, target: "stoppedAndDeleted") {
 		const result = (await this.db
 			.prepare(
 				"UPDATE meetings SET status = ? WHERE id = ? AND status IN ('scheduled','waitingAdmission','askingConsent','recordingAndTranscribing','transcribing')",
@@ -170,8 +171,23 @@ export class D1MeetingRepository implements MeetingRepository {
 			? ("marked" as const)
 			: ("leftUnchanged" as const);
 	}
-	async markFailed(id: string) {
-		return this.mark(id, "failed");
+	async markFailed(id: string, reason: MeetingBotFailureReason | null) {
+		const result = (await this.db
+			.prepare(
+				"UPDATE meetings SET status = 'failed', bot_failure_reason = ? WHERE id = ? AND status IN ('scheduled','waitingAdmission','askingConsent','recordingAndTranscribing','transcribing')",
+			)
+			.bind(reason, id)
+			.run()) as { meta: { changes: number } };
+		return result.meta.changes === 1
+			? ("marked" as const)
+			: ("leftUnchanged" as const);
+	}
+	async findBotFailureReason(meetingId: string) {
+		const row = await this.db
+			.prepare("SELECT bot_failure_reason AS reason FROM meetings WHERE id = ?")
+			.bind(meetingId)
+			.first();
+		return (row?.reason as MeetingBotFailureReason | null) ?? null;
 	}
 	async markStoppedAndDeleted(id: string) {
 		return this.mark(id, "stoppedAndDeleted");

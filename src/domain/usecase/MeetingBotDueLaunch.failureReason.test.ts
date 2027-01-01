@@ -97,7 +97,9 @@ describe("MeetingBotDueLaunch failure reason", () => {
 
 	it("does not record the cap reason when the bot fails to start", async () => {
 		const h = await setUp({ usedMinutes: 0, startFails: true });
-		await expect(h.launch.run(NOW)).rejects.toThrow("Meeting bot launches failed");
+		await expect(h.launch.run(NOW)).rejects.toThrow(
+			"Meeting bot launches failed",
+		);
 		expect(h.markFailed).not.toHaveBeenCalled();
 	});
 

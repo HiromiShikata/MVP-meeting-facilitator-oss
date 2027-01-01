@@ -68,7 +68,7 @@ export class MeetingBotDueLaunch {
 	}
 	private async recordFailure(meetingId: string, failures: unknown[]) {
 		try {
-			await this.deps.failures.run(meetingId);
+			await this.deps.failures.run(meetingId, "includedMeetingMinutesReached");
 		} catch (error) {
 			failures.push(error);
 		}

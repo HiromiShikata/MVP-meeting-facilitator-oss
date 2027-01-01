@@ -1,3 +1,4 @@
+import type { MeetingBotFailureReason } from "../../entity/MeetingBotFailureReason";
 import {
 	assertOneAccountPerTenant,
 	normalizeEmailAddress,
@@ -276,8 +277,29 @@ export class InMemoryMeetingRepository implements MeetingRepository {
 	async listParticipants(id: string) {
 		return this.participants.get(id) ?? [];
 	}
-	async markFailed(id: string) {
-		return this.mark(id, "failed");
+	async markFailed(id: string, reason: MeetingBotFailureReason | null) {
+		const meeting = this.rows.get(id);
+		if (
+			!meeting ||
+			![
+				"scheduled",
+				"waitingAdmission",
+				"askingConsent",
+				"recordingAndTranscribing",
+				"transcribing",
+			].includes(meeting.status)
+		)
+			return "leftUnchanged" as const;
+		meeting.status = "failed";
+		this.botFailureReasons.set(id, reason);
+		return "marked" as const;
+	}
+	readonly botFailureReasons = new Map<
+		string,
+		MeetingBotFailureReason | null
+	>();
+	async findBotFailureReason(meetingId: string) {
+		return this.botFailureReasons.get(meetingId) ?? null;
 	}
 	async markStoppedAndDeleted(id: string) {
 		return this.mark(id, "stoppedAndDeleted");

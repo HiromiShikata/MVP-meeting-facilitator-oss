@@ -1,3 +1,4 @@
+import type { MeetingBotFailureReason } from "../../../domain/entity/MeetingBotFailureReason";
 import type { MeetingCameraImageUnavailableReason } from "../../../domain/entity/MeetingCameraImageUnavailableReason";
 import { createFacilitatorApp } from "./createFacilitatorApp";
 import type { FacilitatorExtraDeps } from "./featureDeps";
@@ -146,7 +147,13 @@ class ContractMeetingRepository {
 		this.rows.set(meeting.id, meeting);
 		return "saved";
 	}
-	async markFailed(id: string) {
+	async findBotFailureReason(id: string) {
+		const meeting = this.rows.get(id) as
+			| (ContractMeeting & { botFailureReason?: MeetingBotFailureReason })
+			| undefined;
+		return meeting?.botFailureReason ?? null;
+	}
+	async markFailed(id: string, reason: MeetingBotFailureReason | null) {
 		const meeting = this.rows.get(id);
 		if (
 			!meeting ||
@@ -160,6 +167,11 @@ class ContractMeetingRepository {
 		)
 			return "leftUnchanged" as const;
 		meeting.status = "failed";
+		(
+			meeting as ContractMeeting & {
+				botFailureReason?: MeetingBotFailureReason | null;
+			}
+		).botFailureReason = reason;
 		return "marked" as const;
 	}
 	async markStoppedAndDeleted(id: string) {

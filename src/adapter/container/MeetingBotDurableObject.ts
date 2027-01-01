@@ -81,7 +81,7 @@ export class MeetingBotDurableObject {
 					throw new Error("R2 profile object is unavailable");
 			},
 			recordFailure: async (meetingId) => {
-				await failure.run(meetingId);
+				await failure.run(meetingId, null);
 				await reservations.release(meetingId);
 			},
 			now: () => Date.now(),

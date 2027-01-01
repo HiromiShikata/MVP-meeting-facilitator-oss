@@ -122,9 +122,7 @@ describe("meeting detail camera picture note", () => {
 			/>,
 		);
 		expect(
-			screen.getByText(
-				"会議時間の上限に達したため、参加しませんでした。",
-			),
+			screen.getByText("会議時間の上限に達したため、参加しませんでした。"),
 		).toBeTruthy();
 	});
 

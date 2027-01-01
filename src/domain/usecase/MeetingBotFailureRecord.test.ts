@@ -13,7 +13,10 @@ describe("MeetingBotFailureRecord", () => {
 		await new MeetingBotFailureRecord({
 			meetings: { markFailed },
 		}).run("m", "includedMeetingMinutesReached");
-		expect(markFailed).toHaveBeenCalledWith("m", "includedMeetingMinutesReached");
+		expect(markFailed).toHaveBeenCalledWith(
+			"m",
+			"includedMeetingMinutesReached",
+		);
 	});
 
 	it.each([
@@ -27,13 +30,22 @@ describe("MeetingBotFailureRecord", () => {
 		const meetings = { markFailed };
 		const useCase = new MeetingBotFailureRecord({ meetings });
 		await useCase.run("m", "includedMeetingMinutesReached");
-		expect(markFailed).toHaveBeenCalledWith("m", "includedMeetingMinutesReached");
+		expect(markFailed).toHaveBeenCalledWith(
+			"m",
+			"includedMeetingMinutesReached",
+		);
 	});
 
 	it("does not overwrite a final result when the failure arrives later", async () => {
 		const markFailed = vi.fn().mockResolvedValue("leftUnchanged");
-		await new MeetingBotFailureRecord({ meetings: { markFailed } }).run("m", "includedMeetingMinutesReached");
-		expect(markFailed).toHaveBeenCalledWith("m", "includedMeetingMinutesReached");
+		await new MeetingBotFailureRecord({ meetings: { markFailed } }).run(
+			"m",
+			"includedMeetingMinutesReached",
+		);
+		expect(markFailed).toHaveBeenCalledWith(
+			"m",
+			"includedMeetingMinutesReached",
+		);
 	});
 });
 
@@ -45,6 +57,18 @@ describe("MeetingBotFailureRecord reason", () => {
 			"includedMeetingMinutesReached",
 		);
 		expect(markFailed).toHaveBeenCalledTimes(1);
-		expect(markFailed).toHaveBeenCalledWith("m", "includedMeetingMinutesReached");
+		expect(markFailed).toHaveBeenCalledWith(
+			"m",
+			"includedMeetingMinutesReached",
+		);
+	});
+
+	it("records a failure with no reason when the bot fails on its own", async () => {
+		const markFailed = vi.fn().mockResolvedValue("marked");
+		await new MeetingBotFailureRecord({ meetings: { markFailed } }).run(
+			"m",
+			null,
+		);
+		expect(markFailed).toHaveBeenCalledWith("m", null);
 	});
 });

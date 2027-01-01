@@ -226,6 +226,7 @@ export function createMeetingRoutes(
 		const rec = await deps.meetingRecords.findRecording(m.id);
 		const cameraImageUnavailableReason =
 			await deps.meetings.findCameraImageUnavailableReason(m.id);
+		const botFailureReason = await deps.meetings.findBotFailureReason(m.id);
 		return c.json({
 			meeting: base,
 			participants: await deps.meetings.listParticipants(m.id),
@@ -250,6 +251,7 @@ export function createMeetingRoutes(
 			canEditMinutes: await auth.permitted(x, "editMinutes"),
 			canDelete: await auth.permitted(x, "deleteMeetingRecords"),
 			...(cameraImageUnavailableReason ? { cameraImageUnavailableReason } : {}),
+			...(botFailureReason ? { botFailureReason } : {}),
 		});
 	});
 	r.put("/meetings/:id/facilitator", async (c) => {

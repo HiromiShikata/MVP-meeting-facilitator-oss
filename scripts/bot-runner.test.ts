@@ -1396,3 +1396,140 @@ await writeFile(process.argv[2], JSON.stringify({ path: path ?? null, registry }
 		},
 	);
 });
+
+describe("bot runner camera image", () => {
+	const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+	const launchBody = (facilitatorConfig: Record<string, unknown>) =>
+		new Response(
+			JSON.stringify({
+				meetUrl: "https://meet.google.com/abc-wxyz-def",
+				account: "facilitator-bot",
+				hardStopAt: "2026-12-25T21:24:50Z",
+				voiceAgenda: "",
+				facilitatorConfig,
+			}),
+			{ status: 200 },
+		);
+	const withCameraKey = { cameraImageKey: "facilitators/f1/camera" };
+	const runWith = async ({
+		workDir,
+		facilitatorConfig,
+		cameraImage,
+		meetingId,
+	}: {
+		workDir: string;
+		facilitatorConfig: Record<string, unknown>;
+		cameraImage: () => Promise<Response>;
+		meetingId: string;
+	}) => {
+		const requestedUrls: string[] = [];
+		let seenConfig: Record<string, unknown> | null = null;
+		let seenImage: Buffer | null = null;
+		await runMeeting({
+			baseUrl: "http://localhost:8787",
+			token: "token",
+			meetingId,
+			botCommand: ["node", "fake-bot.mjs"],
+			workDir,
+			costLimitUsd: 1,
+			fetchImpl: async (url: string) => {
+				requestedUrls.push(url);
+				if (url.endsWith("/launch")) return launchBody(facilitatorConfig);
+				if (url.endsWith("/camera-image")) return cameraImage();
+				return new Response("{}");
+			},
+			spawnImpl: async (args: string[]) => {
+				const configPath = args[args.indexOf("--facilitator-config") + 1];
+				seenConfig = JSON.parse(await readFile(configPath, "utf8"));
+				const botImagePath = seenConfig?.botImagePath;
+				if (typeof botImagePath === "string")
+					seenImage = await readFile(botImagePath);
+				return { exitCode: 0 };
+			},
+		});
+		return { requestedUrls, seenConfig, seenImage };
+	};
+
+	it("passes the camera image to the bot as botImagePath under the work directory", async () => {
+		const workDir = await mkdtemp(join(tmpdir(), "facilitator-camera-ok-"));
+		const result = await runWith({
+			workDir,
+			facilitatorConfig: withCameraKey,
+			cameraImage: async () =>
+				new Response(pngBytes, { headers: { "content-type": "image/png" } }),
+			meetingId: "meeting-own",
+		});
+		expect(result.requestedUrls).toContain(
+			"http://localhost:8787/api/bot/meetings/meeting-own/camera-image",
+		);
+		const botImagePath = result.seenConfig?.botImagePath;
+		expect(typeof botImagePath).toBe("string");
+		expect(String(botImagePath).startsWith(workDir)).toBe(true);
+		expect(String(botImagePath).endsWith(".png")).toBe(true);
+		expect(result.seenImage).toEqual(Buffer.from(pngBytes));
+	});
+
+	it("does not request or pass an image when no camera image is set", async () => {
+		const workDir = await mkdtemp(join(tmpdir(), "facilitator-camera-none-"));
+		const result = await runWith({
+			workDir,
+			facilitatorConfig: { cameraImageKey: null },
+			cameraImage: async () => new Response("unused", { status: 500 }),
+			meetingId: "meeting-none",
+		});
+		expect(
+			result.requestedUrls.some((url) => url.endsWith("/camera-image")),
+		).toBe(false);
+		expect(result.seenConfig).not.toHaveProperty("botImagePath");
+	});
+
+	it.each([
+		{
+			name: "not found",
+			cameraImage: async () => new Response("", { status: 404 }),
+			reason: "404",
+		},
+		{
+			name: "server error",
+			cameraImage: async () => new Response("", { status: 500 }),
+			reason: "500",
+		},
+		{
+			name: "network failure",
+			cameraImage: async (): Promise<Response> => {
+				throw new Error("socket hang up");
+			},
+			reason: "socket hang up",
+		},
+		{
+			name: "webp format the bot cannot read",
+			cameraImage: async () =>
+				new Response(pngBytes, { headers: { "content-type": "image/webp" } }),
+			reason: "image/webp",
+		},
+	])(
+		"continues the meeting without an image when the image is $name and logs why",
+		async ({ cameraImage, reason }) => {
+			const workDir = await mkdtemp(join(tmpdir(), "facilitator-camera-fail-"));
+			const errors: string[] = [];
+			const consoleError = vi
+				.spyOn(console, "error")
+				.mockImplementation((...args: unknown[]) => {
+					errors.push(args.map(String).join(" "));
+				});
+			try {
+				const result = await runWith({
+					workDir,
+					facilitatorConfig: withCameraKey,
+					cameraImage,
+					meetingId: "meeting-fail",
+				});
+				expect(result.seenConfig).not.toHaveProperty("botImagePath");
+			} finally {
+				consoleError.mockRestore();
+			}
+			expect(errors.join("\n")).toContain("meeting-fail");
+			expect(errors.join("\n")).toContain(reason);
+		},
+	);
+});

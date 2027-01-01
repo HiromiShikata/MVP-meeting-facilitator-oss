@@ -772,6 +772,7 @@ export function createMeetingRoutes(
 			meetings: deps.meetings,
 			facilitators: deps.facilitators,
 			users: deps.users,
+			organizations: deps.organizations,
 		}).run({
 			tenantSlug: String(body.tenantSlug),
 			calendarEventId: c.req.param("calendarEventId"),

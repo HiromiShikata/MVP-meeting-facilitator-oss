@@ -5,11 +5,16 @@ import {
 	InMemoryRoleRepository,
 	InMemoryTenantRepository,
 	InMemoryMeetingFacilitatorRepository,
+	InMemoryMeetingRepository,
+	InMemoryOrganizationRepository,
+	InMemoryUserRepository,
 	FixedClock,
 } from "./testing/inMemoryRepositories";
 import { PERMISSION_KEYS } from "../entity/Permission";
 import type { Tenant } from "../entity/Tenant";
 import { MeetingInvitationReceive } from "./MeetingInvitationReceive";
+import { MeetingInvitationStore } from "./MeetingInvitationStore";
+import { MeetingVisibilityFilter } from "./MeetingVisibilityFilter";
 
 const tenant: Tenant = {
 	id: "t1",
@@ -98,6 +103,7 @@ describe("TenantCreate", () => {
 		expect(defaults[0]?.facilitation.free).toContain("担当者に渡す");
 		expect(defaults[0]?.facilitation.free).not.toContain("青山");
 		const invitation = await MeetingInvitationReceive({
+			rootOrganizationId: "root-org",
 			tenantSlug: "kakuu-new",
 			calendarEventId: "event-new",
 			title: "架空商事株式会社の会議",
@@ -140,5 +146,88 @@ describe("TenantStop", () => {
 		});
 		expect((await tenants.findBySlug("kakuu"))?.status).toBe("stopped");
 		expect((await tenants.findBySlug("other"))?.status).toBe("active");
+	});
+});
+
+describe("invitation into a tenant created by TenantCreate", () => {
+	it("stores the meeting in the tenant's top-level organization, which a grant on that organization lists", async () => {
+		const tenants = new InMemoryTenantRepository();
+		const roles = new InMemoryRoleRepository();
+		const organizations = new InMemoryOrganizationRepository();
+		const facilitators = new InMemoryMeetingFacilitatorRepository();
+		const meetings = new InMemoryMeetingRepository();
+		expect(
+			await TenantCreate(
+				{
+					tenants,
+					roles,
+					organizations,
+					facilitators,
+					clock: new FixedClock("2026-01-01T00:00:00.000Z"),
+					newTenantId: () => "new-tenant-id",
+					botAddress: "meeting@kakuu.example",
+				},
+				{
+					slug: "kakuu-new",
+					companyName: "架空商事株式会社",
+					ownerEmail: "owner@kakuu-new.example",
+					botAddress: "meeting@kakuu.example",
+				},
+			),
+		).toEqual({ ok: true, tenantId: "new-tenant-id" });
+		const rootOrganization = (
+			await organizations.listByTenant("new-tenant-id")
+		).find((organization) => organization.parentId === null);
+		expect(rootOrganization).toBeDefined();
+		const stored = await new MeetingInvitationStore({
+			botAddress: "meeting@kakuu.example",
+			tenants,
+			meetings,
+			facilitators,
+			users: new InMemoryUserRepository([]),
+			organizations,
+		}).run({
+			tenantSlug: "kakuu-new",
+			calendarEventId: "event-new",
+			title: "架空商事株式会社の会議",
+			startsAt: "2026-01-01T01:00:00Z",
+			endsAt: "2026-01-01T02:00:00Z",
+			meetUrl: "https://meet.google.com/abc-wxyz-def",
+			organizerEmail: "owner@kakuu-new.example",
+			attendees: [
+				{ email: "meeting@kakuu.example", displayName: null },
+				{ email: "owner@kakuu-new.example", displayName: "Owner" },
+				{ email: "guest@client.test", displayName: "Guest" },
+			],
+			cancelled: false,
+		});
+		expect(stored.outcome).toBe("stored");
+		if (stored.outcome !== "stored") return;
+		const visible = MeetingVisibilityFilter({
+			userId: "viewer",
+			meetings: await meetings.listByTenant("new-tenant-id"),
+			roles: [
+				{
+					id: "role-viewer",
+					fixed: null,
+					permissions: ["viewMeetingRecords"],
+				},
+			],
+			grants: [
+				{
+					userId: "viewer",
+					roleId: "role-viewer",
+					organizations: [
+						{
+							organizationId: rootOrganization?.id ?? "",
+							includeChildren: true,
+						},
+					],
+				},
+			],
+			organizations: await organizations.listByTenant("new-tenant-id"),
+		});
+		expect(visible.map((meeting) => meeting.id)).toEqual([stored.meetingId]);
+		expect(visible[0]?.organizationId).toBe(rootOrganization?.id);
 	});
 });

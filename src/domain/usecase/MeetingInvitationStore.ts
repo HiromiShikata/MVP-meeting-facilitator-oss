@@ -3,6 +3,7 @@ import type { MeetingStatus } from "../entity/MeetingStatus";
 import type {
 	MeetingRepository,
 	MeetingFacilitatorRepository,
+	OrganizationRepository,
 	TenantRepository,
 	UserRepository,
 } from "./adapter-interface/repository";
@@ -21,6 +22,7 @@ export class MeetingInvitationStore {
 			>;
 			facilitators: Pick<MeetingFacilitatorRepository, "listByTenant">;
 			users: Pick<UserRepository, "listByTenant">;
+			organizations: Pick<OrganizationRepository, "listByTenant">;
 		},
 	) {}
 	async run(
@@ -39,6 +41,9 @@ export class MeetingInvitationStore {
 		);
 		const facilitators = await this.deps.facilitators.listByTenant(tenant.id);
 		const users = await this.deps.users.listByTenant(tenant.id);
+		const topLevelOrganizations = (
+			await this.deps.organizations.listByTenant(tenant.id)
+		).filter((organization) => organization.parentId === null);
 		const result = await MeetingInvitationReceive({
 			botAddress: this.deps.botAddress,
 			...invitation,
@@ -46,6 +51,10 @@ export class MeetingInvitationStore {
 			tenant,
 			users,
 			defaultFacilitatorId: facilitators.find((f) => f.isDefault)?.id ?? null,
+			rootOrganizationId:
+				topLevelOrganizations.length === 1
+					? (topLevelOrganizations[0]?.id ?? null)
+					: null,
 		});
 		const saveResult = await this.deps.meetings.saveFromInvitation(
 			result.meeting,

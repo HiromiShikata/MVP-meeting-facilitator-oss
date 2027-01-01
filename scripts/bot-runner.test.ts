@@ -1532,4 +1532,68 @@ describe("bot runner camera image", () => {
 			expect(errors.join("\n")).toContain(reason);
 		},
 	);
+
+	it.each([
+		{
+			name: "not found",
+			cameraImage: async () => new Response("", { status: 404 }),
+			reason: "404",
+		},
+		{
+			name: "server error",
+			cameraImage: async () => new Response("", { status: 500 }),
+			reason: "500",
+		},
+		{
+			name: "network failure",
+			cameraImage: async (): Promise<Response> => {
+				throw new Error("socket hang up");
+			},
+			reason: "socket hang up",
+		},
+		{
+			name: "webp format stored before the change",
+			cameraImage: async () =>
+				new Response(pngBytes, { headers: { "content-type": "image/webp" } }),
+			reason: "image/webp",
+		},
+		{
+			name: "no content type",
+			cameraImage: async () => new Response(pngBytes),
+			reason: "(none)",
+		},
+	])(
+		"fails the launch and does not start the meeting when the image is $name",
+		async ({ cameraImage, reason }) => {
+			const workDir = await mkdtemp(join(tmpdir(), "facilitator-camera-block-"));
+			const spawned: string[][] = [];
+			const consoleError = vi
+				.spyOn(console, "error")
+				.mockImplementation(() => undefined);
+			try {
+				await expect(
+					runMeeting({
+						baseUrl: "http://localhost:8787",
+						token: "token",
+						meetingId: "meeting-blocked",
+						botCommand: ["node", "fake-bot.mjs"],
+						workDir,
+						costLimitUsd: 1,
+						fetchImpl: async (url: string) => {
+							if (url.endsWith("/launch")) return launchBody(withCameraKey);
+							if (url.endsWith("/camera-image")) return cameraImage();
+							return new Response("{}");
+						},
+						spawnImpl: async (args: string[]) => {
+							spawned.push(args);
+							return { exitCode: 0 };
+						},
+					}),
+				).rejects.toThrow(reason);
+			} finally {
+				consoleError.mockRestore();
+			}
+			expect(spawned).toHaveLength(0);
+		},
+	);
 });

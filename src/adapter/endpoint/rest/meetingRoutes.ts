@@ -428,9 +428,7 @@ export function createMeetingRoutes(
 			return errorResponse(c, "notFound", 404);
 		if (
 			!(["icon", "camera"] as string[]).includes(kind) ||
-			!(["image/png", "image/jpeg", "image/webp"] as string[]).includes(
-				contentType,
-			)
+			!(["image/png", "image/jpeg"] as string[]).includes(contentType)
 		)
 			return errorResponse(c, "invalidReference", 400);
 		const body = await c.req.arrayBuffer();

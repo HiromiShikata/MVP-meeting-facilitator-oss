@@ -20,6 +20,7 @@ export async function MeetingInvitationReceive(input: {
 		organizationId: string | null;
 	}>;
 	defaultFacilitatorId: string | null;
+	rootOrganizationId: string | null;
 }) {
 	if (
 		input.existingMeeting &&
@@ -40,11 +41,15 @@ export async function MeetingInvitationReceive(input: {
 			u.email.toLowerCase() === input.organizerEmail.toLowerCase() &&
 			u.organizationId !== null,
 	);
+	const organizationId = organizer?.organizationId ?? input.rootOrganizationId;
+	if (organizationId === null)
+		throw new Error(
+			"the tenant has no single top-level organization to hold the meeting",
+		);
 	const meeting: Meeting = {
 		id: existing?.id ?? crypto.randomUUID(),
 		tenantId: tenant.id,
-		organizationId:
-			organizer?.organizationId ?? `${tenant.id.split("-")[0]}-root`,
+		organizationId,
 		calendarEventId: input.calendarEventId,
 		title: input.title,
 		startsAt: normalize(input.startsAt),

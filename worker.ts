@@ -439,6 +439,7 @@ const handler = {
 						meetings: new D1MeetingRepository(database),
 						facilitators: new D1MeetingFacilitatorRepository(database),
 						users: new D1UserRepository(env.DB),
+						organizations: new D1OrganizationRepository(env.DB),
 					}),
 				});
 			} catch (error) {

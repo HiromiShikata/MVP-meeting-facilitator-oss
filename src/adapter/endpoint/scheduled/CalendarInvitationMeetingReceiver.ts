@@ -3,6 +3,7 @@ import type {
 	TenantRepository,
 	MeetingRepository,
 	MeetingFacilitatorRepository,
+	OrganizationRepository,
 	UserRepository,
 } from "../../../domain/usecase/adapter-interface/repository";
 import type { CalendarInvitation } from "../../../domain/entity/CalendarInvitation";
@@ -14,6 +15,7 @@ export function CalendarInvitationMeetingReceiver(deps: {
 	meetings: MeetingRepository;
 	facilitators: MeetingFacilitatorRepository;
 	users: UserRepository;
+	organizations: OrganizationRepository;
 }): CalendarInvitationReceiver {
 	const cancel = new MeetingInvitationCancel(deps);
 	return {

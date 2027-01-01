@@ -3,6 +3,7 @@ import { CalendarInvitationSync } from "../../../domain/usecase/CalendarInvitati
 import {
 	InMemoryMeetingFacilitatorRepository,
 	InMemoryMeetingRepository,
+	InMemoryOrganizationRepository,
 	InMemoryTenantRepository,
 	InMemoryUserRepository,
 } from "../../../domain/usecase/testing/inMemoryRepositories";
@@ -97,6 +98,7 @@ describe("CalendarInvitationMeetingReceiver", () => {
 				meetings,
 				facilitators: new InMemoryMeetingFacilitatorRepository([facilitator]),
 				users: new InMemoryUserRepository([user]),
+				organizations: new InMemoryOrganizationRepository(),
 			});
 			await CalendarInvitationSync({
 				botAddress: "meeting@kakuu.example",
@@ -131,6 +133,7 @@ describe("CalendarInvitationMeetingReceiver", () => {
 			meetings: new InMemoryMeetingRepository(),
 			facilitators: new InMemoryMeetingFacilitatorRepository(),
 			users: new InMemoryUserRepository([user]),
+			organizations: new InMemoryOrganizationRepository(),
 		});
 		await expect(
 			receiver.cancelByCalendarEventId("unknown-event"),
@@ -147,6 +150,7 @@ describe("CalendarInvitationMeetingReceiver", () => {
 			meetings: new InMemoryMeetingRepository(),
 			facilitators: new InMemoryMeetingFacilitatorRepository([facilitator]),
 			users: new InMemoryUserRepository([user]),
+			organizations: new InMemoryOrganizationRepository(),
 		});
 		const error = await receiver
 			.receive({

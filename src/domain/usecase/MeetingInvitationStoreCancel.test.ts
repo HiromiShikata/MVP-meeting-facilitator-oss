@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	InMemoryMeetingFacilitatorRepository,
 	InMemoryMeetingRepository,
+	InMemoryOrganizationRepository,
 	InMemoryTenantRepository,
 	InMemoryUserRepository,
 } from "./testing/inMemoryRepositories";
@@ -73,6 +74,7 @@ describe("meeting invitation use cases", () => {
 			meetings,
 			facilitators,
 			users,
+			organizations: new InMemoryOrganizationRepository(),
 		});
 		await expect(store.run(invitation)).resolves.toMatchObject({
 			outcome: "stored",
@@ -106,6 +108,7 @@ describe("meeting invitation use cases", () => {
 				meetings: new InMemoryMeetingRepository(),
 				facilitators: new InMemoryMeetingFacilitatorRepository(),
 				users: new InMemoryUserRepository(),
+				organizations: new InMemoryOrganizationRepository(),
 			});
 			expect(await store.run(invitation)).toEqual({ outcome });
 		}

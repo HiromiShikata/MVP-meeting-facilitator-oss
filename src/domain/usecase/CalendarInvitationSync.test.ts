@@ -243,6 +243,31 @@ describe("CalendarInvitationSync", () => {
 		);
 	});
 
+	it("resolves the tenant from a tenant organizer who is also listed as an attendee, when the only other guests are outside the tenant", async () => {
+		const output = await run(
+			[
+				event({
+					calendarEventId: "organizer-listed-as-attendee",
+					organizerEmail: "owner@example.com",
+					attendees: [
+						{ email: "meeting@kakuu.example", displayName: null },
+						{ email: "owner@example.com", displayName: "Owner" },
+						{ email: "guest@client.test", displayName: "Guest" },
+					],
+				}),
+			],
+			[tenant("tenant-a", "alpha", "example.com")],
+			[user("owner", "tenant-a", "owner@example.com")],
+		);
+		expect(output.result.skipped).toEqual([]);
+		expect(output.received).toEqual([
+			expect.objectContaining({
+				calendarEventId: "organizer-listed-as-attendee",
+				tenantSlug: "alpha",
+			}),
+		]);
+	});
+
 	it("continues after receiver failures and does not advance the token", async () => {
 		const syncState: CalendarSyncStateRepository = {
 			findSyncToken: vi.fn().mockResolvedValue("old-token"),

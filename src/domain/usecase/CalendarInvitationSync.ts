@@ -65,11 +65,8 @@ export async function CalendarInvitationSync(input: {
 		)
 			return { kind: "skipped", reason: "detailsMissing" };
 		const organizerEmail = normalizedEmail(calendarEvent.organizerEmail);
-		const organizerIsSelfInvite = calendarEvent.attendees.some(
-			(attendee) => normalizedEmail(attendee.email) === organizerEmail,
-		);
 		const directTenants =
-			organizerEmail === input.botAddress.toLowerCase() || organizerIsSelfInvite
+			organizerEmail === input.botAddress.toLowerCase()
 				? []
 				: tenants.filter(
 						(tenant) =>

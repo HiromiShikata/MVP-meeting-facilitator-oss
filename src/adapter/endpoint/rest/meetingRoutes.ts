@@ -834,6 +834,29 @@ export function createMeetingRoutes(
 			}),
 		);
 	});
+	r.get("/bot/meetings/:id/camera-image", async (c) => {
+		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
+		const tenantError = await requireBotTenant(c);
+		if (tenantError) return tenantError;
+		const meeting = await deps.meetings.findById(c.req.param("id"));
+		if (!meeting?.facilitatorId) return errorResponse(c, "notFound", 404);
+		const facilitator = await deps.facilitators.findById(meeting.facilitatorId);
+		if (
+			!facilitator ||
+			facilitator.tenantId !== meeting.tenantId ||
+			!facilitator.cameraImageKey
+		)
+			return errorResponse(c, "notFound", 404);
+		const stored = await deps.objectStorage.get(
+			facilitator.cameraImageKey,
+			null,
+		);
+		if (!stored) return errorResponse(c, "notFound", 404);
+		return c.body(stored.body, 200, {
+			"content-type": stored.contentType,
+			"x-content-type-options": "nosniff",
+		});
+	});
 	r.put("/bot/meetings/:id/status", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
 		const tenantError = await requireBotTenant(c);

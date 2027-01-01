@@ -2,6 +2,8 @@ import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
 import { useRef, useState } from "react";
 import type { MeetingFacilitator } from "../../../../domain/entity/MeetingFacilitator";
 import { Alert } from "../../../../components/ui";
+
+const CAMERA_IMAGE_TYPES: readonly string[] = ["image/png", "image/jpeg"];
 const labels: Record<string, string> = {
 	selfIntroduction: "名乗り",
 	consentBoth: "録画と文字起こしの確認",
@@ -47,6 +49,7 @@ export default function FacilitatorDetailPresentation({
 	onPreview,
 	onUpload,
 	onTabChange,
+	initialCameraImageError = "",
 }: {
 	facilitator: MeetingFacilitator;
 	facilitatorId: string;
@@ -58,12 +61,16 @@ export default function FacilitatorDetailPresentation({
 	) => Promise<string | undefined>;
 	onUpload: (kind: "icon" | "camera", file: File) => Promise<string>;
 	onTabChange?: (tab: "basic" | "lines" | "facilitation" | "meetings") => void;
+	initialCameraImageError?: string;
 }) {
 	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const [facilitator, setFacilitator] =
 		useState<MeetingFacilitator>(initialFacilitator);
 	const [active, setActive] = useState(tab);
 	const [error, setError] = useState("");
+	const [cameraImageError, setCameraImageError] = useState(
+		initialCameraImageError,
+	);
 	const [audioVisible, setAudioVisible] = useState(false);
 	const audioRef = useRef<HTMLAudioElement>(null);
 	const [imagePreviewUrls, setImagePreviewUrls] = useState<
@@ -226,13 +233,25 @@ export default function FacilitatorDetailPresentation({
 							画像を変える
 							<input
 								type="file"
-								accept="image/*"
+								accept="image/png,image/jpeg"
 								onChange={(e) => {
 									const file = e.target.files?.[0];
-									if (file) void upload("camera", file);
+									if (!file) return;
+									if (!CAMERA_IMAGE_TYPES.includes(file.type)) {
+										setCameraImageError(
+											"カメラの画像は PNG か JPEG にしてください",
+										);
+										return;
+									}
+									setCameraImageError("");
+									void upload("camera", file);
 								}}
 							/>
 						</span>
+						<span className="camera-image-formats">使える形式: PNG, JPEG</span>
+						{cameraImageError && (
+							<Alert className="camera-image-error">{cameraImageError}</Alert>
+						)}
 					</label>
 					<button type="button" onClick={save}>
 						保存

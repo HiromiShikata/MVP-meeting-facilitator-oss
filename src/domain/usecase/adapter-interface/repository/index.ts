@@ -70,6 +70,7 @@ import type { MeetingRecordingUpload } from "../../../entity/MeetingRecordingUpl
 import type { MeetingTranscriptLine } from "../../../entity/MeetingTranscriptLine";
 import type { MeetingMinutesRevision } from "../../../entity/MeetingMinutesRevision";
 import type { MeetingStatus } from "../../../entity/MeetingStatus";
+import type { MeetingCameraImageUnavailableReason } from "../../../entity/MeetingCameraImageUnavailableReason";
 export interface MeetingBotCandidateRepository {
 	listScheduledForBot(input: {
 		startsAtOrBefore: string;
@@ -93,6 +94,13 @@ export interface MeetingRepository {
 		startedAtIso: string,
 	): Promise<"claimed" | "notScheduled">;
 	saveFromInvitation(meeting: Meeting): Promise<"saved" | "leftUnchanged">;
+	saveCameraImageUnavailableReason(
+		meetingId: string,
+		reason: MeetingCameraImageUnavailableReason,
+	): Promise<"saved" | "notFound">;
+	findCameraImageUnavailableReason(
+		meetingId: string,
+	): Promise<MeetingCameraImageUnavailableReason | null>;
 	replaceParticipants(
 		meetingId: string,
 		participants: MeetingParticipant[],

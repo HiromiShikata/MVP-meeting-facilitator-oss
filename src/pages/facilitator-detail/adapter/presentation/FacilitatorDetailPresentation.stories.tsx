@@ -49,3 +49,15 @@ export const LinesEmpty = {
 		onUpload: async () => "",
 	},
 };
+
+export const CameraImageError = {
+	args: {
+		facilitator,
+		facilitatorId: "fac-1",
+		tab: "basic",
+		onSave: () => {},
+		onPreview: async () => undefined,
+		onUpload: async () => "",
+		initialCameraImageError: "カメラの画像は PNG か JPEG にしてください",
+	},
+};

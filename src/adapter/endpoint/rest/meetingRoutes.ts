@@ -16,6 +16,7 @@ import {
 	MAX_RECORDING_SIZE_BYTES,
 	RECORDING_PART_SIZE_BYTES,
 } from "../../../domain/entity/MeetingRecordingUpload";
+import { MeetingCameraImageUnavailableReasons } from "../../../domain/entity/MeetingCameraImageUnavailableReason";
 import {
 	MeetingBotReportableStatuses,
 	MeetingTerminalStatuses,
@@ -223,6 +224,8 @@ export function createMeetingRoutes(
 		const rev =
 			(await deps.meetingRecords.listMinutesRevisions(m.id)).at(-1) ?? null;
 		const rec = await deps.meetingRecords.findRecording(m.id);
+		const cameraImageUnavailableReason =
+			await deps.meetings.findCameraImageUnavailableReason(m.id);
 		return c.json({
 			meeting: base,
 			participants: await deps.meetings.listParticipants(m.id),
@@ -246,6 +249,7 @@ export function createMeetingRoutes(
 			})),
 			canEditMinutes: await auth.permitted(x, "editMinutes"),
 			canDelete: await auth.permitted(x, "deleteMeetingRecords"),
+			...(cameraImageUnavailableReason ? { cameraImageUnavailableReason } : {}),
 		});
 	});
 	r.put("/meetings/:id/facilitator", async (c) => {
@@ -451,11 +455,13 @@ export function createMeetingRoutes(
 		const contentType = c.req.header("content-type") ?? "";
 		if (!f || f.tenantId !== x.tenant.id)
 			return errorResponse(c, "notFound", 404);
+		const allowedContentTypes: string[] =
+			kind === "camera"
+				? ["image/png", "image/jpeg"]
+				: ["image/png", "image/jpeg", "image/webp"];
 		if (
 			!(["icon", "camera"] as string[]).includes(kind) ||
-			!(["image/png", "image/jpeg", "image/webp"] as string[]).includes(
-				contentType,
-			)
+			!allowedContentTypes.includes(contentType)
 		)
 			return errorResponse(c, "invalidReference", 400);
 		const body = await c.req.arrayBuffer();
@@ -875,6 +881,48 @@ export function createMeetingRoutes(
 			if (extra) await extra.meetingMinuteReservations.release(meeting.id);
 			throw error;
 		}
+	});
+	r.get("/bot/meetings/:id/camera-image", async (c) => {
+		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
+		const tenantError = await requireBotTenant(c);
+		if (tenantError) return tenantError;
+		const meeting = await deps.meetings.findById(c.req.param("id"));
+		if (!meeting?.facilitatorId) return errorResponse(c, "notFound", 404);
+		const facilitator = await deps.facilitators.findById(meeting.facilitatorId);
+		if (
+			!facilitator ||
+			facilitator.tenantId !== meeting.tenantId ||
+			!facilitator.cameraImageKey
+		)
+			return errorResponse(c, "notFound", 404);
+		const stored = await deps.objectStorage.get(
+			facilitator.cameraImageKey,
+			null,
+		);
+		if (!stored) return errorResponse(c, "notFound", 404);
+		return c.body(stored.body, 200, {
+			"content-type": stored.contentType,
+			"x-content-type-options": "nosniff",
+		});
+	});
+	r.put("/bot/meetings/:id/camera-image-unavailable", async (c) => {
+		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);
+		const tenantError = await requireBotTenant(c);
+		if (tenantError) return tenantError;
+		const b = await readJson(c);
+		const reason = String(b.reason);
+		if (
+			!(MeetingCameraImageUnavailableReasons as readonly string[]).includes(
+				reason,
+			)
+		)
+			return errorResponse(c, "invalidReason", 400);
+		const result = await deps.meetings.saveCameraImageUnavailableReason(
+			c.req.param("id"),
+			reason as (typeof MeetingCameraImageUnavailableReasons)[number],
+		);
+		if (result === "notFound") return errorResponse(c, "notFound", 404);
+		return c.json({ cameraImageUnavailableReason: reason });
 	});
 	r.put("/bot/meetings/:id/status", async (c) => {
 		if (!botAuthorized(c)) return errorResponse(c, "unauthenticated", 401);

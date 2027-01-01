@@ -1,3 +1,4 @@
+import type { MeetingCameraImageUnavailableReason } from "../../../domain/entity/MeetingCameraImageUnavailableReason";
 import { createFacilitatorApp } from "./createFacilitatorApp";
 import type { FacilitatorExtraDeps } from "./featureDeps";
 import {
@@ -109,6 +110,21 @@ class ContractMeetingRepository {
 	}
 	async save(meeting: ContractMeeting) {
 		this.rows.set(meeting.id, meeting);
+	}
+	readonly cameraImageUnavailableReasons = new Map<
+		string,
+		MeetingCameraImageUnavailableReason
+	>();
+	async saveCameraImageUnavailableReason(
+		meetingId: string,
+		reason: MeetingCameraImageUnavailableReason,
+	) {
+		if (!this.rows.has(meetingId)) return "notFound" as const;
+		this.cameraImageUnavailableReasons.set(meetingId, reason);
+		return "saved" as const;
+	}
+	async findCameraImageUnavailableReason(meetingId: string) {
+		return this.cameraImageUnavailableReasons.get(meetingId) ?? null;
 	}
 	async saveLiveStatus(meetingId: string, status: string) {
 		const meeting = this.rows.get(meetingId);

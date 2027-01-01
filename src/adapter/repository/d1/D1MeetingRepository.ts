@@ -2,6 +2,7 @@ import type { Meeting } from "../../../domain/entity/Meeting";
 import type { MeetingParticipant } from "../../../domain/entity/MeetingParticipant";
 import type { D1RepositoryDatabase } from "./D1RepositoryDatabase";
 import type { MeetingRepository } from "../../../domain/usecase/adapter-interface/repository";
+import type { MeetingCameraImageUnavailableReason } from "../../../domain/entity/MeetingCameraImageUnavailableReason";
 const map = (r: Record<string, unknown>): Meeting => ({
 	id: String(r.id),
 	tenantId: String(r.tenant_id),
@@ -84,6 +85,29 @@ export class D1MeetingRepository implements MeetingRepository {
 		return result.meta.changes === 1
 			? ("saved" as const)
 			: ("leftUnchanged" as const);
+	}
+	async saveCameraImageUnavailableReason(
+		meetingId: string,
+		reason: MeetingCameraImageUnavailableReason,
+	) {
+		const result = (await this.db
+			.prepare(
+				"UPDATE meetings SET camera_image_unavailable_reason = ? WHERE id = ?",
+			)
+			.bind(reason, meetingId)
+			.run()) as { meta: { changes: number } };
+		return result.meta.changes === 1
+			? ("saved" as const)
+			: ("notFound" as const);
+	}
+	async findCameraImageUnavailableReason(meetingId: string) {
+		const row = await this.db
+			.prepare(
+				"SELECT camera_image_unavailable_reason AS reason FROM meetings WHERE id = ?",
+			)
+			.bind(meetingId)
+			.first();
+		return (row?.reason as MeetingCameraImageUnavailableReason | null) ?? null;
 	}
 	async claimLaunch(id: string, startedAtIso: string) {
 		const result = (await this.db

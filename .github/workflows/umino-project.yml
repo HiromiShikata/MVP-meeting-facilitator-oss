@@ -1,7 +1,7 @@
-# DO NOT EDIT DIRECTLY.
-# This file is auto-synchronized from HiromiShikata/repositories-management.
-# Direct edits in downstream repositories will be overwritten by the next sync.
-# Update the source file in HiromiShikata/repositories-management instead.
+# This repository keeps its own copy of this file. It sets the repository variable
+# COMMON_FILES_IN_REPOSITORY to true, so HiromiShikata/repositories-management no longer
+# distributes common files here, and this file is not overwritten by that sync.
+# Edit this file directly in this repository.
 
 name: UMINO Project
 

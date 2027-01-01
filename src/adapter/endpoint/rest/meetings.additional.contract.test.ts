@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auth, json, login, makeApp, request, tenant } from "./testApp";
+import type { ObjectStorage } from "../../../domain/usecase/adapter-interface/repository";
 import { InMemoryMeetingRecordRepository } from "../../../domain/usecase/testing/inMemoryRepositories";
 
 const botHeaders = (token: string): RequestInit => ({
@@ -743,5 +744,104 @@ describe("meeting bot error and media contract", () => {
 		);
 		expect(recording.status).toBe(404);
 		expect(thumbnail.status).toBe(200);
+	});
+});
+
+describe("bot camera image contract", () => {
+	const imageBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 8]);
+	const storedImages = (
+		objects: Record<string, { bytes: Uint8Array; contentType: string }>,
+	) =>
+		({
+			put: async () => ({ sizeBytes: 0 }),
+			get: async (key: string) => {
+				const object = objects[key];
+				return object
+					? {
+							body: new Response(object.bytes).body as ReadableStream,
+							contentType: object.contentType,
+							sizeBytes: object.bytes.byteLength,
+						}
+					: null;
+			},
+			delete: async () => undefined,
+		}) as unknown as ObjectStorage;
+	const cameraFacilitator = (overrides: Record<string, unknown>) => ({
+		id: "facilitator",
+		tenantId: tenant.id,
+		name: "ファシリテーションボット",
+		purpose: "進行と議事録",
+		inviteEmail: "sales@facilitator.kakuu.example",
+		voice: "marin",
+		isDefault: true,
+		iconKey: null,
+		cameraImageKey: "facilitators/facilitator/camera",
+		lines: [],
+		facilitation: {
+			opening: "開始",
+			agendaHandOff: "議題",
+			timeKeeping: "残り時間",
+			closing: "終了",
+			free: "",
+		},
+		joinCondition: "always",
+		joinTiming: "atStart",
+		consentCriterion: "oneExternalParticipant",
+		...overrides,
+	});
+	const botGet = (app: ReturnType<typeof makeApp>, meetingId: string) =>
+		request(app, `/api/bot/meetings/${meetingId}/camera-image`, {
+			headers: { authorization: "Bearer test-bot-token" },
+		});
+
+	it("serves the camera image of the meeting's facilitator to the bot", async () => {
+		const app = makeApp(
+			{ facilitators: [cameraFacilitator({})] },
+			{
+				objectStorage: storedImages({
+					"facilitators/facilitator/camera": {
+						bytes: imageBytes,
+						contentType: "image/png",
+					},
+				}),
+			},
+		);
+		const response = await botGet(app, "meeting-a6");
+		expect(response.status).toBe(200);
+		expect(response.headers.get("content-type")).toBe("image/png");
+		expect(new Uint8Array(await response.arrayBuffer())).toEqual(imageBytes);
+	});
+
+	it("returns 404 when the facilitator has no camera image", async () => {
+		const app = makeApp(
+			{ facilitators: [cameraFacilitator({ cameraImageKey: null })] },
+			{ objectStorage: storedImages({}) },
+		);
+		expect((await botGet(app, "meeting-a6")).status).toBe(404);
+	});
+
+	it("returns 404 when the facilitator belongs to another tenant", async () => {
+		const app = makeApp(
+			{ facilitators: [cameraFacilitator({ tenantId: "tenant-other" })] },
+			{
+				objectStorage: storedImages({
+					"facilitators/facilitator/camera": {
+						bytes: imageBytes,
+						contentType: "image/png",
+					},
+				}),
+			},
+		);
+		expect((await botGet(app, "meeting-a6")).status).toBe(404);
+	});
+
+	it("rejects the request without the bot token", async () => {
+		const app = makeApp({ facilitators: [cameraFacilitator({})] });
+		const response = await request(
+			app,
+			"/api/bot/meetings/meeting-a6/camera-image",
+			{},
+		);
+		expect(response.status).toBe(401);
 	});
 });

@@ -612,6 +612,65 @@ describe("bot runner", () => {
 		expect(calls.some((call) => call.url.endsWith("/recording"))).toBe(false);
 	});
 
+	it.each([
+		{
+			name: "a transcription refusal after a transcription grant",
+			firstQuestion: "transcription",
+			firstStatus: "transcribing",
+		},
+		{
+			name: "a transcription refusal after a recording grant",
+			firstQuestion: "recording-and-transcription",
+			firstStatus: "recordingAndTranscribing",
+		},
+	] as const)(
+		"reports a refused consent as refused, not askingConsent: $name",
+		async ({ firstQuestion, firstStatus }) => {
+			const workDir = await mkdtemp(
+				join(tmpdir(), "facilitator-runner-consent-refused-"),
+			);
+			await writeFile(join(workDir, "meet-recording.mp4"), "recording");
+			const consentBot = join(workDir, "consent-bot.mjs");
+			await writeFile(
+				consentBot,
+				`import { appendFile, writeFile } from "node:fs/promises";
+const path = process.argv[2];
+await writeFile(path, JSON.stringify({ question: "${firstQuestion}", state: { phase: "granted" }, participant: "external", speakerName: "External speaker" }));
+await new Promise((resolve) => setTimeout(resolve, 1200));
+await appendFile(path, "\\n" + JSON.stringify({ question: "transcription", state: { phase: "refused" }, participant: "unidentified" }));
+await new Promise((resolve) => setTimeout(resolve, 1200));
+`,
+			);
+			const statuses: string[] = [];
+			const fetchImpl = async (url: string, init?: RequestInit) => {
+				if (url.endsWith("/launch"))
+					return new Response(
+						JSON.stringify({
+							meetUrl: "https://meet.google.com/test",
+							account: "configured-bot",
+							hardStopAt: "2026-12-25T21:24:50Z",
+							voiceAgenda: "",
+							facilitatorConfig: {},
+						}),
+					);
+				if (url.endsWith("/status"))
+					statuses.push(JSON.parse(String(init?.body)).status);
+				return new Response("{}", { status: 200 });
+			};
+			await runMeeting({
+				baseUrl: "http://localhost:8787",
+				token: "token",
+				meetingId: `meeting-consent-refused-${firstQuestion}`,
+				botCommand: ["node", consentBot, join(workDir, "voice-consent.jsonl")],
+				workDir,
+				costLimitUsd: 1,
+				fetchImpl,
+			});
+			expect(statuses).toContain(firstStatus);
+			expect(statuses.at(-1)).toBe("refused");
+		},
+	);
+
 	it("uploads recording when an external grant remains in the consent log", async () => {
 		const workDir = await mkdtemp(
 			join(tmpdir(), "facilitator-runner-consent-grant-"),

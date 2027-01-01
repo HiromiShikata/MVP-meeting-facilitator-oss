@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { auth, json, login, makeApp, request, tenant } from "./testApp";
+import {
+	auth,
+	json,
+	login,
+	makeApp,
+	request,
+	tenant,
+	owner,
+	aoyama,
+	root,
+} from "./testApp";
 import type { ObjectStorage } from "../../../domain/usecase/adapter-interface/repository";
 import { InMemoryMeetingRecordRepository } from "../../../domain/usecase/testing/inMemoryRepositories";
 
@@ -995,4 +1005,71 @@ describe("meeting detail camera picture reason", () => {
 			expect(detail.cameraImageUnavailableReason).toBe(reason);
 		},
 	);
+});
+
+describe("meeting detail bot failure reason", () => {
+	const cappedMeeting = {
+		id: "meeting-capped",
+		tenantId: tenant.id,
+		organizationId: root.id,
+		calendarEventId: "meeting-capped-event",
+		title: "上限の会議",
+		startsAt: "2026-12-25T20:49:50Z",
+		endsAt: "2026-12-25T20:54:50Z",
+		meetUrl: "https://meet.google.com/abc-wxyz-def",
+		status: "failed",
+		facilitatorId: "facilitator",
+		botFailureReason: "includedMeetingMinutesReached",
+	};
+	const billingRole = {
+		...owner,
+		id: "role-billing",
+		name: "Billing",
+		fixed: undefined,
+		permissions: [...owner.permissions, "manageContract"],
+	};
+
+	it.each([
+		{
+			label: "a user without the billing permission",
+			roles: undefined,
+			grants: undefined,
+		},
+		{
+			label: "a user with the billing permission",
+			roles: [billingRole],
+			grants: [
+				{
+					userId: aoyama.id,
+					roleId: billingRole.id,
+					organizations: [{ organizationId: root.id, includeChildren: true }],
+				},
+			],
+		},
+	])(
+		"returns the cap reason to $label",
+		async ({ roles, grants }) => {
+			const app = makeApp({
+				meetings: [cappedMeeting],
+				...(roles ? { roles } : {}),
+				...(grants ? { grants } : {}),
+			} as Parameters<typeof makeApp>[0]);
+			const { cookie } = await login(app);
+			const detail = await json(
+				await request(app, "/api/meetings/meeting-capped", auth(cookie)),
+			);
+			expect(detail.botFailureReason).toBe("includedMeetingMinutesReached");
+		},
+	);
+
+	it("leaves the detail response unchanged for a meeting without a failure reason", async () => {
+		const app = makeApp({
+			meetings: [{ ...cappedMeeting, status: "scheduled", botFailureReason: undefined }],
+		} as Parameters<typeof makeApp>[0]);
+		const { cookie } = await login(app);
+		const detail = await json(
+			await request(app, "/api/meetings/meeting-capped", auth(cookie)),
+		);
+		expect(detail).not.toHaveProperty("botFailureReason");
+	});
 });

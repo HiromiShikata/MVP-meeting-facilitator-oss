@@ -114,6 +114,25 @@ describe("meeting detail camera picture note", () => {
 		).toBeTruthy();
 	});
 
+	it("says the meeting did not join because the included minutes ran out", () => {
+		render(
+			<MeetingDetailPresentation
+				{...baseProps}
+				botFailureReason="includedMeetingMinutesReached"
+			/>,
+		);
+		expect(
+			screen.getByText(
+				"会議時間の上限に達したため、参加しませんでした。",
+			),
+		).toBeTruthy();
+	});
+
+	it("shows no cap sentence when no failure reason is recorded", () => {
+		render(<MeetingDetailPresentation {...baseProps} />);
+		expect(screen.queryByText(/会議時間の上限/)).toBeNull();
+	});
+
 	it("shows no camera picture note when no reason is recorded", () => {
 		render(<MeetingDetailPresentation {...baseProps} />);
 		expect(screen.queryByText(/カメラの画像/)).toBeNull();

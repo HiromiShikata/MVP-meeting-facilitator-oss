@@ -641,8 +641,64 @@ describe("meeting conditional D1 operations", () => {
 				facilitatorId: null,
 			};
 			await meetings.save(meeting);
-			expect(await meetings.markFailed(meeting.id)).toBe("marked");
+			expect(await meetings.markFailed(meeting.id, "includedMeetingMinutesReached")).toBe("marked");
 			expect((await meetings.findById(meeting.id))?.status).toBe("failed");
+		} finally {
+			database.close();
+		}
+	});
+
+	it("stores the cap reason on the same row as the failed status in one statement", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const meetings = new D1MeetingRepository(repositoryDatabase);
+			const meeting = {
+				id: "failed-reason",
+				tenantId: "tenant-a",
+				organizationId: "organization-a",
+				calendarEventId: "failed-reason-event",
+				title: "Failure reason",
+				startsAt: "2026-12-25T20:00:00Z",
+				endsAt: "2026-12-25T20:30:00Z",
+				meetUrl: "https://meet.google.com/abc-wxyz-def",
+				status: "scheduled" as const,
+				facilitatorId: null,
+			};
+			await meetings.save(meeting);
+			expect(await meetings.findBotFailureReason(meeting.id)).toBeNull();
+			expect(
+				await meetings.markFailed(meeting.id, "includedMeetingMinutesReached"),
+			).toBe("marked");
+			expect((await meetings.findById(meeting.id))?.status).toBe("failed");
+			expect(await meetings.findBotFailureReason(meeting.id)).toBe(
+				"includedMeetingMinutesReached",
+			);
+		} finally {
+			database.close();
+		}
+	});
+
+	it("keeps the reason null when the meeting already has a final result", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const meetings = new D1MeetingRepository(repositoryDatabase);
+			const meeting = {
+				id: "failed-reason-final",
+				tenantId: "tenant-a",
+				organizationId: "organization-a",
+				calendarEventId: "failed-reason-final-event",
+				title: "Final result",
+				startsAt: "2026-12-25T20:00:00Z",
+				endsAt: "2026-12-25T20:30:00Z",
+				meetUrl: "https://meet.google.com/abc-wxyz-def",
+				status: "notAdmitted" as const,
+				facilitatorId: null,
+			};
+			await meetings.save(meeting);
+			expect(
+				await meetings.markFailed(meeting.id, "includedMeetingMinutesReached"),
+			).toBe("leftUnchanged");
+			expect(await meetings.findBotFailureReason(meeting.id)).toBeNull();
 		} finally {
 			database.close();
 		}
@@ -665,7 +721,7 @@ describe("meeting conditional D1 operations", () => {
 				facilitatorId: null,
 			};
 			await meetings.save(meeting);
-			expect(await meetings.markFailed(meeting.id)).toBe("leftUnchanged");
+			expect(await meetings.markFailed(meeting.id, "includedMeetingMinutesReached")).toBe("leftUnchanged");
 			expect((await meetings.findById(meeting.id))?.status).toBe("notAdmitted");
 		} finally {
 			database.close();
@@ -700,7 +756,7 @@ describe("meeting conditional D1 operations", () => {
 					facilitatorId: null,
 				};
 				await meetings.save(meeting);
-				expect(await meetings.markFailed(meeting.id)).toBe("leftUnchanged");
+				expect(await meetings.markFailed(meeting.id, "includedMeetingMinutesReached")).toBe("leftUnchanged");
 				expect(await meetings.markStoppedAndDeleted(meeting.id)).toBe(
 					"leftUnchanged",
 				);

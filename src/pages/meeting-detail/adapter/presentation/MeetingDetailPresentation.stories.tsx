@@ -50,3 +50,10 @@ export const CameraImageUnsupportedFormat = {
 		cameraImageUnavailableReason: "unsupportedFormat" as const,
 	},
 };
+
+export const BotNotJoinedIncludedMinutesReached = {
+	args: {
+		...Default.args,
+		botFailureReason: "includedMeetingMinutesReached" as const,
+	},
+};

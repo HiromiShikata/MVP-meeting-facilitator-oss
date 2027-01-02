@@ -97,8 +97,22 @@ export function isPaidSignUpInvited(env: PaidSignUpEnvironment): boolean {
 	return paidSignUpModeOf(env) === "invited";
 }
 
+const paidPlanEnvironmentNames = [
+	"PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN",
+	"PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN",
+	"PAID_PLAN_INCLUDED_MEETING_MINUTES",
+	"PAID_PLAN_STRIPE_PRICE_ID",
+	"PAID_PLAN_STRIPE_TAX_RATE_ID",
+] as const;
+
 export function readPaidPlans(env: PaidSignUpEnvironment): Plan[] {
-	if (paidSignUpModeOf(env) === null) return [];
+	paidSignUpModeOf(env);
+	const missing = paidPlanEnvironmentNames.filter((name) => !env[name]);
+	if (missing.length === paidPlanEnvironmentNames.length) return [];
+	if (missing.length > 0)
+		throw new Error(
+			`PAID_PLAN values are partly missing: ${missing.join(", ")}`,
+		);
 	return [readPaidPlan(env)];
 }
 

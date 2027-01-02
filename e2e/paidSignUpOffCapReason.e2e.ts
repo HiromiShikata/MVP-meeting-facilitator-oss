@@ -9,6 +9,7 @@ import {
 	minutesFromNow,
 	openMeetingFromList,
 	saveScreenshot,
+	waitForMeetingDetail,
 	uniqueSuffix,
 } from "./fixtures/capReason";
 
@@ -33,6 +34,7 @@ test("a tenant without a contract shows no cap reason on its meeting detail", as
 
 	await page.setViewportSize(DESKTOP_VIEWPORT);
 	await page.reload();
+	await waitForMeetingDetail(page, title);
 	await expect(page.getByText(CAP_REASON_TEXT, { exact: true })).toHaveCount(0);
 	await assertNoHorizontalOverflow(page);
 	await saveScreenshot(page, "no-contract-desktop");

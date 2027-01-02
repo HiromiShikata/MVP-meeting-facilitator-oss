@@ -118,13 +118,25 @@ export async function readMeetingState(
 	)) as { status: string; bot_failure_reason: string | null }[];
 }
 
+export async function waitForMeetingDetail(
+	page: Page,
+	title: string,
+): Promise<void> {
+	await expect(
+		page.getByRole("heading", { level: 1, name: title, exact: true }),
+	).toBeVisible();
+	await expect(page.locator(".meeting-metadata")).toContainText("参加者");
+	await expect(page.getByRole("tab", { name: "議事録" })).toBeVisible();
+	await expect(page.getByText("読み込み中", { exact: true })).toHaveCount(0);
+}
+
 export async function openMeetingFromList(
 	page: Page,
 	title: string,
 ): Promise<void> {
 	await page.goto(`/${TENANT_SLUG}/meetings?q=&status=&organization=`);
 	await page.getByRole("link", { name: title, exact: true }).click();
-	await expect(page.getByRole("tab", { name: "議事録" })).toBeVisible();
+	await waitForMeetingDetail(page, title);
 }
 
 export async function assertNoHorizontalOverflow(page: Page): Promise<void> {

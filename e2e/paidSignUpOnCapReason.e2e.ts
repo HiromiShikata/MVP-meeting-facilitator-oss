@@ -12,6 +12,7 @@ import {
 	minutesFromNow,
 	openMeetingFromList,
 	readMeetingState,
+	waitForMeetingDetail,
 	runMinuteJob,
 	runSql,
 	saveScreenshot,
@@ -71,6 +72,7 @@ test.describe("admin with contract permission", () => {
 
 		await page.setViewportSize(DESKTOP_VIEWPORT);
 		await page.reload();
+		await waitForMeetingDetail(page, title);
 		await assertCapReasonFits(page);
 		await assertNoHorizontalOverflow(page);
 		await saveScreenshot(page, "admin-cap-desktop");
@@ -79,6 +81,7 @@ test.describe("admin with contract permission", () => {
 		const afterSecondRun = await readMeetingState(persistDir, meetingId);
 		expect(afterSecondRun).toEqual(afterFirstRun);
 		await page.reload();
+		await waitForMeetingDetail(page, title);
 		await assertCapReasonFits(page);
 
 		const renewedPeriodStartIso = daysFromNow(0).toISOString();
@@ -87,6 +90,7 @@ test.describe("admin with contract permission", () => {
 			`UPDATE tenant_contracts SET current_period_start_iso = '${renewedPeriodStartIso}', current_period_end_iso = '${daysFromNow(30).toISOString()}' WHERE tenant_id = (SELECT id FROM tenants WHERE slug = '${TENANT_SLUG}')`,
 		);
 		await page.reload();
+		await waitForMeetingDetail(page, title);
 		await assertCapReasonFits(page);
 		await assertNoHorizontalOverflow(page);
 		await saveScreenshot(page, "admin-renewed-desktop");
@@ -136,6 +140,7 @@ test.describe("member without contract permission", () => {
 
 		await page.setViewportSize(DESKTOP_VIEWPORT);
 		await page.reload();
+		await waitForMeetingDetail(page, title);
 		await assertCapReasonFits(page);
 		await assertNoHorizontalOverflow(page);
 		await saveScreenshot(page, "member-cap-desktop");
@@ -172,6 +177,7 @@ test.describe("admin, meeting failed for another reason", () => {
 
 		await page.setViewportSize(DESKTOP_VIEWPORT);
 		await page.reload();
+		await waitForMeetingDetail(page, title);
 		await expect(page.getByText(CAP_REASON_TEXT, { exact: true })).toHaveCount(
 			0,
 		);

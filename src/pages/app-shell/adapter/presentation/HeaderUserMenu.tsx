@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { UserIcon } from "../../../../components/ui/UserIcon";
 export default function HeaderUserMenu({
 	userName,
 	compact = false,
@@ -27,7 +28,7 @@ export default function HeaderUserMenu({
 				}}
 				onClick={() => setOpen(!open)}
 			>
-				{compact ? "◉" : "▼"}
+				{compact ? <UserIcon /> : "▼"}
 			</button>
 			{open && (
 				<div role="menu" className="ui-menu">

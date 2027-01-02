@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import AccountSummaryCard from "./adapter/presentation/AccountSummaryCard";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
+import { useDocumentTitle } from "../useDocumentTitle";
 type Me = { name: string; email: string; tenantName: string };
 export type AccountPageProps = { tenantSlug: string };
 export default function AccountPage(_props: AccountPageProps) {
+	useDocumentTitle("自分のアカウント");
 	const [me, setMe] = useState<Me>();
 	useEffect(() => {
 		facilitatorApiClient<Me>("/me").then(setMe);

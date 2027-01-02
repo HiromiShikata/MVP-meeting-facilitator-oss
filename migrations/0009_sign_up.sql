@@ -1,0 +1,10 @@
+CREATE TABLE terms_document_versions (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('termsOfService', 'privacyPolicy', 'specifiedCommercialTransactions')), markdown_body TEXT NOT NULL, effective_from_iso TEXT NOT NULL);
+CREATE INDEX terms_document_versions_kind_effective ON terms_document_versions (kind, effective_from_iso);
+CREATE TABLE user_terms_document_versions (user_id TEXT NOT NULL, terms_document_version_id TEXT NOT NULL, agreed_at_iso TEXT NOT NULL, PRIMARY KEY (user_id, terms_document_version_id));
+CREATE TABLE user_email_verifications (id TEXT PRIMARY KEY, email TEXT NOT NULL, code_hash TEXT NOT NULL, expires_at_iso TEXT NOT NULL, last_sent_at_iso TEXT NOT NULL, failed_attempt_count INTEGER NOT NULL DEFAULT 0, used_at_iso TEXT, signed_up_at_iso TEXT);
+CREATE INDEX user_email_verifications_email_sent ON user_email_verifications (email, last_sent_at_iso);
+CREATE TABLE meeting_facilitators_rebuilt (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL, purpose TEXT NOT NULL, invite_email TEXT NOT NULL, voice TEXT NOT NULL, is_default INTEGER NOT NULL, icon_key TEXT, camera_image_key TEXT, lines_json TEXT NOT NULL, facilitation_json TEXT NOT NULL, join_condition TEXT NOT NULL, join_timing TEXT NOT NULL, consent_criterion TEXT NOT NULL);
+INSERT INTO meeting_facilitators_rebuilt SELECT * FROM meeting_facilitators;
+DROP TABLE meeting_facilitators;
+ALTER TABLE meeting_facilitators_rebuilt RENAME TO meeting_facilitators;
+CREATE UNIQUE INDEX meeting_facilitators_tenant_invite_email ON meeting_facilitators (tenant_id, invite_email) WHERE invite_email <> '';

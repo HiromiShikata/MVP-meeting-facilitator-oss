@@ -17,6 +17,19 @@ const values = {
 	CLOUDFLARE_API_TOKEN: "made-up-api-token",
 	CLOUDFLARE_ACCOUNT_ID: "made-up-account-id",
 };
+const deployValues = {
+	APP_BASE_URL: "https://facilitator.example.test",
+	SES_REGION: "us-east-1",
+	MAIL_FROM_ADDRESS: "mail@example.test",
+	PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN: "1000",
+	PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN: "1100",
+	PAID_PLAN_INCLUDED_MEETING_MINUTES: "60",
+	PAID_PLAN_STRIPE_PRICE_ID: "price_test",
+	PAID_PLAN_STRIPE_TAX_RATE_ID: "tax_test",
+	VOICE_COST_LIMIT_USD: "10.5",
+	PAID_SIGN_UP_ENABLED: "true",
+	FACILITATOR_ENABLED: "true",
+};
 
 type CommandResult = {
 	code: number;
@@ -35,7 +48,7 @@ const createTemporaryWranglerToml = async () => {
 
 const runPreparation = async (
 	pathArguments: string[],
-	environmentVariables: Partial<Record<(typeof variables)[number], string>>,
+	environmentVariables: Record<string, string>,
 ): Promise<CommandResult> => {
 	const environment = { PATH: process.env.PATH ?? "", ...environmentVariables };
 	try {
@@ -85,6 +98,101 @@ describe("prepare production deploy script", () => {
 		expect(result.stdout).not.toContain(values.CLOUDFLARE_ACCOUNT_ID);
 		expect(result.stderr).not.toContain(values.CLOUDFLARE_ACCOUNT_ID);
 		expect(updated.toString()).not.toContain(values.CLOUDFLARE_ACCOUNT_ID);
+	});
+
+	it("writes every non-empty deploy variable and the facilitator URL", async () => {
+		const path = await createTemporaryWranglerToml();
+		const result = await runPreparation([path], { ...values, ...deployValues });
+		const updated = await readFile(path, "utf8");
+		expect(result.code).toBe(0);
+		for (const [name, value] of Object.entries(deployValues))
+			expect(updated).toContain(`${name} = "${value}"`);
+		expect(updated).toContain(
+			`FACILITATOR_URL = "${deployValues.APP_BASE_URL}"`,
+		);
+	});
+
+	it("does not fail when deploy variables are absent", async () => {
+		const path = await createTemporaryWranglerToml();
+		const result = await runPreparation([path], values);
+		const updated = await readFile(path, "utf8");
+		expect(result.code).toBe(0);
+		expect(updated).not.toContain("FACILITATOR_ENABLED");
+	});
+
+	it("accepts only the enabled facilitator repository variable value", async () => {
+		const cases = [
+			{ name: "unset", environment: {}, expectedCode: 0 },
+			{
+				name: "empty",
+				environment: { FACILITATOR_ENABLED: "" },
+				expectedCode: 0,
+			},
+			{
+				name: "true",
+				environment: { FACILITATOR_ENABLED: "true" },
+				expectedCode: 0,
+			},
+			{
+				name: "false",
+				environment: { FACILITATOR_ENABLED: "false" },
+				expectedCode: 1,
+			},
+			{
+				name: "uppercase TRUE",
+				environment: { FACILITATOR_ENABLED: "TRUE" },
+				expectedCode: 1,
+			},
+			{
+				name: "one",
+				environment: { FACILITATOR_ENABLED: "1" },
+				expectedCode: 1,
+			},
+			{
+				name: "leading space",
+				environment: { FACILITATOR_ENABLED: " true" },
+				expectedCode: 1,
+			},
+		] as const;
+
+		for (const testCase of cases) {
+			const path = await createTemporaryWranglerToml();
+			const original = await readFile(path);
+			const result = await runPreparation([path], {
+				...values,
+				...testCase.environment,
+			});
+			const updated = await readFile(path, "utf8");
+
+			expect(result.code, testCase.name).toBe(testCase.expectedCode);
+			if (testCase.name === "true")
+				expect(updated).toContain('FACILITATOR_ENABLED = "true"');
+			else if (testCase.expectedCode === 0)
+				expect(updated).not.toContain("FACILITATOR_ENABLED =");
+			if (testCase.expectedCode === 1) {
+				expect(result.stderr).toContain("FACILITATOR_ENABLED");
+				expect(await readFile(path)).toEqual(original);
+			}
+		}
+	});
+
+	it("escapes TOML deploy variable values", async () => {
+		const path = await createTemporaryWranglerToml();
+		const result = await runPreparation([path], {
+			...values,
+			...deployValues,
+			MAIL_FROM_ADDRESS: 'a"b\\c@example.test',
+		});
+		expect(result.code).toBe(0);
+		expect(await readFile(path, "utf8")).toContain(
+			'MAIL_FROM_ADDRESS = "a\\"b\\\\c@example.test"',
+		);
+	});
+
+	it("passes every deploy variable from repository variables in the workflow", async () => {
+		const workflow = await readFile(".github/workflows/deploy.yml", "utf8");
+		for (const name of Object.keys(deployValues))
+			expect(workflow).toContain(`${name}: "\${{ vars.${name} }}"`);
 	});
 
 	it.each([

@@ -498,7 +498,7 @@ describe("meeting foundation domain contract", () => {
 		]);
 	});
 
-	it("creates the fourteen design lines and applies readings globally", () => {
+	it("creates the fourteen design lines without readings and applies a given reading", () => {
 		const lines = FacilitatorDefaultLinesCreate("架空商事株式会社", "白石美咲");
 		expect(lines).toHaveLength(14);
 		expect(lines.every((line) => line.reading === null)).toBe(true);

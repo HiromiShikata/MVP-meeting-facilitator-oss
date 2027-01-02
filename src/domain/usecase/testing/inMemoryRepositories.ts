@@ -1,3 +1,9 @@
+import type { MeetingBotFailureReason } from "../../entity/MeetingBotFailureReason";
+import {
+	assertOneAccountPerTenant,
+	normalizeEmailAddress,
+} from "../../entity/EmailAddress";
+import type { MeetingCameraImageUnavailableReason } from "../../entity/MeetingCameraImageUnavailableReason";
 import type { Invitation } from "../../entity/Invitation";
 import type { Organization } from "../../entity/Organization";
 import type { Role } from "../../entity/Role";
@@ -5,6 +11,15 @@ import type { Session } from "../../entity/Session";
 import type { Tenant } from "../../entity/Tenant";
 import type { User } from "../../entity/User";
 import type { UserRoleGrant } from "../../entity/UserRoleGrant";
+import type { UserSessionRevocationRepository } from "../adapter-interface/repository/UserSessionRevocationRepository";
+import type { UserPasswordReset } from "../../entity/UserPasswordReset";
+import type { UserTwoFactorAuthentication } from "../../entity/UserTwoFactorAuthentication";
+import type { UserLoginChallenge } from "../../entity/UserLoginChallenge";
+import type { UserTwoFactorDisableAttempt } from "../../entity/UserTwoFactorDisableAttempt";
+import type { UserTwoFactorDisableAttemptRepository } from "../adapter-interface/repository/UserTwoFactorDisableAttemptRepository";
+import type { UserPasswordResetRepository } from "../adapter-interface/repository/UserPasswordResetRepository";
+import type { UserTwoFactorAuthenticationRepository } from "../adapter-interface/repository/UserTwoFactorAuthenticationRepository";
+import type { UserLoginChallengeRepository } from "../adapter-interface/repository/UserLoginChallengeRepository";
 import type { MeetingRecordingUpload } from "../../entity/MeetingRecordingUpload";
 import type {
 	InvitationRepository,
@@ -22,14 +37,21 @@ export class InMemoryUserRepository implements UserRepository {
 		for (const user of users) this.rows.set(user.id, user);
 	}
 	async findByTenantAndEmail(tenantId: string, email: string) {
-		return (
-			[...this.rows.values()].find(
-				(user) => user.tenantId === tenantId && user.email === email,
-			) ?? null
+		const users = [...this.rows.values()].filter(
+			(user) =>
+				user.tenantId === tenantId &&
+				normalizeEmailAddress(user.email) === normalizeEmailAddress(email),
 		);
+		assertOneAccountPerTenant(users);
+		return users[0] ?? null;
 	}
 	async findAllByEmail(email: string) {
-		return [...this.rows.values()].filter((user) => user.email === email);
+		const users = [...this.rows.values()].filter(
+			(user) =>
+				normalizeEmailAddress(user.email) === normalizeEmailAddress(email),
+		);
+		assertOneAccountPerTenant(users);
+		return users;
 	}
 	async findById(userId: string) {
 		return this.rows.get(userId) ?? null;
@@ -42,7 +64,9 @@ export class InMemoryUserRepository implements UserRepository {
 	}
 }
 
-export class InMemorySessionRepository implements SessionRepository {
+export class InMemorySessionRepository
+	implements SessionRepository, UserSessionRevocationRepository
+{
 	private static readonly sharedRows = new Map<string, Session>();
 	readonly rows = InMemorySessionRepository.sharedRows;
 	async save(session: Session) {
@@ -57,6 +81,10 @@ export class InMemorySessionRepository implements SessionRepository {
 	async deleteOtherByUserId(userId: string, tokenHash: string) {
 		for (const [key, session] of this.rows)
 			if (session.userId === userId && key !== tokenHash) this.rows.delete(key);
+	}
+	async deleteAllByUserId(userId: string) {
+		for (const [key, session] of this.rows)
+			if (session.userId === userId) this.rows.delete(key);
 	}
 }
 
@@ -179,6 +207,21 @@ import type { MeetingStatus } from "../../entity/MeetingStatus";
 export class InMemoryMeetingRepository implements MeetingRepository {
 	readonly rows = new Map<string, Meeting>();
 	readonly participants = new Map<string, MeetingParticipant[]>();
+	readonly cameraImageUnavailableReasons = new Map<
+		string,
+		MeetingCameraImageUnavailableReason
+	>();
+	async saveCameraImageUnavailableReason(
+		meetingId: string,
+		reason: MeetingCameraImageUnavailableReason,
+	) {
+		if (!this.rows.has(meetingId)) return "notFound" as const;
+		this.cameraImageUnavailableReasons.set(meetingId, reason);
+		return "saved" as const;
+	}
+	async findCameraImageUnavailableReason(meetingId: string) {
+		return this.cameraImageUnavailableReasons.get(meetingId) ?? null;
+	}
 	constructor(meetings: Meeting[] = []) {
 		for (const m of meetings) this.rows.set(m.id, m);
 	}
@@ -214,10 +257,11 @@ export class InMemoryMeetingRepository implements MeetingRepository {
 		meeting.status = status;
 		return "saved" as const;
 	}
-	async claimLaunch(id: string) {
+	async claimLaunch(id: string, startedAtIso: string) {
 		const meeting = this.rows.get(id);
 		if (meeting?.status !== "scheduled") return "notScheduled" as const;
 		meeting.status = "waitingAdmission";
+		meeting.startedAtIso ??= startedAtIso;
 		return "claimed" as const;
 	}
 	async saveFromInvitation(meeting: Meeting) {
@@ -233,8 +277,29 @@ export class InMemoryMeetingRepository implements MeetingRepository {
 	async listParticipants(id: string) {
 		return this.participants.get(id) ?? [];
 	}
-	async markFailed(id: string) {
-		return this.mark(id, "failed");
+	async markFailed(id: string, reason: MeetingBotFailureReason | null) {
+		const meeting = this.rows.get(id);
+		if (
+			!meeting ||
+			![
+				"scheduled",
+				"waitingAdmission",
+				"askingConsent",
+				"recordingAndTranscribing",
+				"transcribing",
+			].includes(meeting.status)
+		)
+			return "leftUnchanged" as const;
+		meeting.status = "failed";
+		this.botFailureReasons.set(id, reason);
+		return "marked" as const;
+	}
+	readonly botFailureReasons = new Map<
+		string,
+		MeetingBotFailureReason | null
+	>();
+	async findBotFailureReason(meetingId: string) {
+		return this.botFailureReasons.get(meetingId) ?? null;
 	}
 	async markStoppedAndDeleted(id: string) {
 		return this.mark(id, "stoppedAndDeleted");
@@ -388,5 +453,118 @@ export class InMemoryMeetingRecordRepository
 	async deleteTranscriptAndMinutes(id: string) {
 		this.transcripts.delete(id);
 		this.minutes.delete(id);
+	}
+}
+
+export class InMemoryUserPasswordResetRepository
+	implements UserPasswordResetRepository
+{
+	readonly rows = new Map<string, UserPasswordReset>();
+	async save(reset: UserPasswordReset) {
+		this.rows.set(reset.userId, reset);
+	}
+	async findByUserId(userId: string) {
+		return this.rows.get(userId) ?? null;
+	}
+	async markUsed(userId: string, usedAtIso: string) {
+		const row = this.rows.get(userId);
+		if (!row || row.usedAtIso !== null) return false;
+		this.rows.set(userId, { ...row, usedAtIso });
+		return true;
+	}
+	async recordFailedAttempt(userId: string, maxFailedAttempts: number) {
+		const row = this.rows.get(userId);
+		if (
+			!row ||
+			row.usedAtIso !== null ||
+			row.failedAttempts >= maxFailedAttempts
+		)
+			return null;
+		const failedAttempts = row.failedAttempts + 1;
+		this.rows.set(userId, { ...row, failedAttempts });
+		return failedAttempts;
+	}
+}
+
+export class InMemoryUserTwoFactorAuthenticationRepository
+	implements UserTwoFactorAuthenticationRepository
+{
+	readonly rows = new Map<string, UserTwoFactorAuthentication>();
+	constructor(rows: UserTwoFactorAuthentication[] = []) {
+		for (const row of rows) this.rows.set(row.userId, row);
+	}
+	async save(row: UserTwoFactorAuthentication) {
+		this.rows.set(row.userId, row);
+	}
+	async findByUserId(userId: string) {
+		return this.rows.get(userId) ?? null;
+	}
+	async replaceIfUnchanged(
+		expected: UserTwoFactorAuthentication,
+		next: UserTwoFactorAuthentication,
+	) {
+		const row = this.rows.get(expected.userId);
+		if (
+			!row ||
+			row.lastUsedTimeStep !== expected.lastUsedTimeStep ||
+			JSON.stringify(row.backupCodeHashes) !==
+				JSON.stringify(expected.backupCodeHashes)
+		)
+			return false;
+		this.rows.set(expected.userId, next);
+		return true;
+	}
+	async deleteByUserId(userId: string) {
+		this.rows.delete(userId);
+	}
+}
+
+export class InMemoryUserLoginChallengeRepository
+	implements UserLoginChallengeRepository
+{
+	readonly rows = new Map<string, UserLoginChallenge>();
+	async save(challenge: UserLoginChallenge) {
+		this.rows.set(challenge.tokenHash, challenge);
+	}
+	async findByTokenHash(tokenHash: string) {
+		return this.rows.get(tokenHash) ?? null;
+	}
+	async markUsed(tokenHash: string, usedAtIso: string) {
+		const row = this.rows.get(tokenHash);
+		if (!row || row.usedAtIso !== null) return false;
+		this.rows.set(tokenHash, { ...row, usedAtIso });
+		return true;
+	}
+	async recordFailedAttempt(tokenHash: string, maxFailedAttempts: number) {
+		const row = this.rows.get(tokenHash);
+		if (
+			!row ||
+			row.usedAtIso !== null ||
+			row.failedAttempts >= maxFailedAttempts
+		)
+			return null;
+		const failedAttempts = row.failedAttempts + 1;
+		this.rows.set(tokenHash, { ...row, failedAttempts });
+		return failedAttempts;
+	}
+}
+
+export class InMemoryUserTwoFactorDisableAttemptRepository
+	implements UserTwoFactorDisableAttemptRepository
+{
+	private readonly attempts = new Map<string, UserTwoFactorDisableAttempt>();
+
+	async findByUserId(
+		userId: string,
+	): Promise<UserTwoFactorDisableAttempt | null> {
+		return this.attempts.get(userId) ?? null;
+	}
+
+	async save(attempt: UserTwoFactorDisableAttempt): Promise<void> {
+		this.attempts.set(attempt.userId, attempt);
+	}
+
+	async deleteByUserId(userId: string): Promise<void> {
+		this.attempts.delete(userId);
 	}
 }

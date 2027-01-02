@@ -641,8 +641,126 @@ describe("meeting conditional D1 operations", () => {
 				facilitatorId: null,
 			};
 			await meetings.save(meeting);
-			expect(await meetings.markFailed(meeting.id)).toBe("marked");
+			expect(
+				await meetings.markFailed(meeting.id, "includedMeetingMinutesReached"),
+			).toBe("marked");
 			expect((await meetings.findById(meeting.id))?.status).toBe("failed");
+		} finally {
+			database.close();
+		}
+	});
+
+	it("stores the cap reason on the same row as the failed status in one statement", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const meetings = new D1MeetingRepository(repositoryDatabase);
+			const meeting = {
+				id: "failed-reason",
+				tenantId: "tenant-a",
+				organizationId: "organization-a",
+				calendarEventId: "failed-reason-event",
+				title: "Failure reason",
+				startsAt: "2026-12-25T20:00:00Z",
+				endsAt: "2026-12-25T20:30:00Z",
+				meetUrl: "https://meet.google.com/abc-wxyz-def",
+				status: "scheduled" as const,
+				facilitatorId: null,
+			};
+			await meetings.save(meeting);
+			expect(await meetings.findBotFailureReason(meeting.id)).toBeNull();
+			expect(
+				await meetings.markFailed(meeting.id, "includedMeetingMinutesReached"),
+			).toBe("marked");
+			expect((await meetings.findById(meeting.id))?.status).toBe("failed");
+			expect(await meetings.findBotFailureReason(meeting.id)).toBe(
+				"includedMeetingMinutesReached",
+			);
+		} finally {
+			database.close();
+		}
+	});
+
+	it("keeps the cap reason after the contract period renews with remaining minutes", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const meetings = new D1MeetingRepository(repositoryDatabase);
+			const meeting = {
+				id: "reason-after-renewal",
+				tenantId: "tenant-a",
+				organizationId: "organization-a",
+				calendarEventId: "reason-after-renewal-event",
+				title: "Reason after renewal",
+				startsAt: "2026-12-25T20:00:00Z",
+				endsAt: "2026-12-25T20:30:00Z",
+				meetUrl: "https://meet.google.com/abc-wxyz-def",
+				status: "scheduled" as const,
+				facilitatorId: null,
+			};
+			database
+				.prepare(
+					"INSERT INTO tenant_contracts (tenant_id, plan_id, status, current_period_start_iso, current_period_end_iso) VALUES (?, ?, ?, ?, ?)",
+				)
+				.run(
+					"tenant-a",
+					"plan-paid",
+					"active",
+					"2026-12-01T00:00:00.000Z",
+					"2027-01-01T00:00:00.000Z",
+				);
+			database
+				.prepare(
+					"INSERT INTO tenant_usages (tenant_id, period_start_iso, meeting_id, used_minutes) VALUES (?, ?, ?, ?)",
+				)
+				.run("tenant-a", "2026-12-01T00:00:00.000Z", "earlier-meeting", 1800);
+			await meetings.save(meeting);
+			expect(
+				await meetings.markFailed(meeting.id, "includedMeetingMinutesReached"),
+			).toBe("marked");
+
+			database
+				.prepare(
+					"UPDATE tenant_contracts SET current_period_start_iso = ?, current_period_end_iso = ? WHERE tenant_id = ?",
+				)
+				.run(
+					"2027-01-01T00:00:00.000Z",
+					"2027-02-01T00:00:00.000Z",
+					"tenant-a",
+				);
+			database
+				.prepare(
+					"INSERT INTO tenant_usages (tenant_id, period_start_iso, meeting_id, used_minutes) VALUES (?, ?, ?, ?)",
+				)
+				.run("tenant-a", "2027-01-01T00:00:00.000Z", "new-period-meeting", 0);
+
+			expect(await meetings.findBotFailureReason(meeting.id)).toBe(
+				"includedMeetingMinutesReached",
+			);
+		} finally {
+			database.close();
+		}
+	});
+
+	it("keeps the reason null when the meeting already has a final result", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const meetings = new D1MeetingRepository(repositoryDatabase);
+			const meeting = {
+				id: "failed-reason-final",
+				tenantId: "tenant-a",
+				organizationId: "organization-a",
+				calendarEventId: "failed-reason-final-event",
+				title: "Final result",
+				startsAt: "2026-12-25T20:00:00Z",
+				endsAt: "2026-12-25T20:30:00Z",
+				meetUrl: "https://meet.google.com/abc-wxyz-def",
+				status: "notAdmitted" as const,
+				facilitatorId: null,
+			};
+			await meetings.save(meeting);
+			expect(
+				await meetings.markFailed(meeting.id, "includedMeetingMinutesReached"),
+			).toBe("leftUnchanged");
+			expect(await meetings.findBotFailureReason(meeting.id)).toBeNull();
 		} finally {
 			database.close();
 		}
@@ -665,7 +783,9 @@ describe("meeting conditional D1 operations", () => {
 				facilitatorId: null,
 			};
 			await meetings.save(meeting);
-			expect(await meetings.markFailed(meeting.id)).toBe("leftUnchanged");
+			expect(
+				await meetings.markFailed(meeting.id, "includedMeetingMinutesReached"),
+			).toBe("leftUnchanged");
 			expect((await meetings.findById(meeting.id))?.status).toBe("notAdmitted");
 		} finally {
 			database.close();
@@ -700,7 +820,12 @@ describe("meeting conditional D1 operations", () => {
 					facilitatorId: null,
 				};
 				await meetings.save(meeting);
-				expect(await meetings.markFailed(meeting.id)).toBe("leftUnchanged");
+				expect(
+					await meetings.markFailed(
+						meeting.id,
+						"includedMeetingMinutesReached",
+					),
+				).toBe("leftUnchanged");
 				expect(await meetings.markStoppedAndDeleted(meeting.id)).toBe(
 					"leftUnchanged",
 				);
@@ -710,4 +835,54 @@ describe("meeting conditional D1 operations", () => {
 			}
 		},
 	);
+});
+
+describe("meeting camera image unavailable reason", () => {
+	it("stores the reason of a meeting and reads it back, and leaves other meetings without one", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const meetings = new D1MeetingRepository(repositoryDatabase);
+			const meeting = {
+				id: "meeting-camera",
+				tenantId: "tenant-kakuu",
+				organizationId: "organization-root",
+				calendarEventId: "event-camera",
+				title: "Weekly sync",
+				startsAt: "2026-12-25T10:00:00Z",
+				endsAt: "2026-12-25T11:00:00Z",
+				meetUrl: "https://meet.google.com/abc-wxyz-def",
+				status: "scheduled",
+				facilitatorId: "facilitator",
+			} as const;
+			await meetings.save(meeting);
+			await meetings.save({
+				...meeting,
+				id: "meeting-other",
+				calendarEventId: "event-other",
+			});
+			expect(
+				await meetings.findCameraImageUnavailableReason("meeting-camera"),
+			).toBeNull();
+			expect(
+				await meetings.saveCameraImageUnavailableReason(
+					"meeting-camera",
+					"fetchFailed",
+				),
+			).toBe("saved");
+			expect(
+				await meetings.findCameraImageUnavailableReason("meeting-camera"),
+			).toBe("fetchFailed");
+			expect(
+				await meetings.findCameraImageUnavailableReason("meeting-other"),
+			).toBeNull();
+			expect(
+				await meetings.saveCameraImageUnavailableReason(
+					"meeting-missing",
+					"fetchFailed",
+				),
+			).toBe("notFound");
+		} finally {
+			database.close();
+		}
+	});
 });

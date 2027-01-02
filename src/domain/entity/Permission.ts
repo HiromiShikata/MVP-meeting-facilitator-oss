@@ -7,7 +7,21 @@ export const PERMISSION_KEYS = [
 	"manageOrganizationsAndUsers",
 	"manageRoles",
 	"manageTenantSettings",
+	"manageContract",
+	"exportTenantData",
+	"manageIdentityProvider",
+	"viewAuditLog",
 ] as const;
+export const PAID_SERVICE_PERMISSION_KEYS = [
+	"manageContract",
+	"exportTenantData",
+	"manageIdentityProvider",
+	"viewAuditLog",
+] as const satisfies readonly (typeof PERMISSION_KEYS)[number][];
+
+export const isPaidServicePermissionKey = (key: PermissionKey): boolean =>
+	(PAID_SERVICE_PERMISSION_KEYS as readonly PermissionKey[]).includes(key);
+
 export type PermissionKey =
 	| (typeof PERMISSION_KEYS)[number]
 	| "inviteAndManageUsers"
@@ -23,4 +37,8 @@ export const PERMISSION_LABELS: Record<
 	manageOrganizationsAndUsers: "組織とユーザーを管理する",
 	manageRoles: "ロールを管理する",
 	manageTenantSettings: "テナントの設定を変える",
+	manageContract: "契約と支払いを管理する",
+	exportTenantData: "テナントのデータをエクスポートする",
+	manageIdentityProvider: "SSO を設定する",
+	viewAuditLog: "監査ログを見る",
 };

@@ -10,4 +10,5 @@ export type Meeting = {
 	meetUrl: string;
 	status: MeetingStatus;
 	facilitatorId: string | null;
+	startedAtIso?: string | null;
 };

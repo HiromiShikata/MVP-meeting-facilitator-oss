@@ -1,0 +1,1 @@
+CREATE TABLE tenant_meeting_minute_reservations (tenant_id TEXT NOT NULL, period_start_iso TEXT NOT NULL, meeting_id TEXT NOT NULL, reserved_minutes INTEGER NOT NULL, expires_at_iso TEXT NOT NULL, PRIMARY KEY(tenant_id, period_start_iso, meeting_id));

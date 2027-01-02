@@ -16,6 +16,7 @@ type Row = {
 	retention_days: number | null;
 	mail_domain: string | null;
 	status: Tenant["status"];
+	stopped_at_iso?: string | null;
 };
 const map = (r: Row): Tenant =>
 	({
@@ -27,13 +28,14 @@ const map = (r: Row): Tenant =>
 			: { retentionDays: r.retention_days }),
 		mailDomain: r.mail_domain ?? null,
 		status: r.status,
+		...(r.stopped_at_iso ? { stoppedAtIso: r.stopped_at_iso } : {}),
 	}) as Tenant;
 export class D1TenantRepository implements TenantRepository {
 	constructor(private readonly db: DB) {}
 	async list() {
 		const x = await this.db
 			.prepare(
-				"SELECT id,slug,company_name,retention_days,mail_domain,status FROM tenants ORDER BY id",
+				"SELECT id,slug,company_name,retention_days,mail_domain,status,stopped_at_iso FROM tenants ORDER BY id",
 			)
 			.bind()
 			.all();
@@ -42,14 +44,14 @@ export class D1TenantRepository implements TenantRepository {
 	async findBySlug(slug: string) {
 		const first = await this.db
 			.prepare(
-				"SELECT id,slug,company_name,retention_days,mail_domain,status FROM tenants WHERE slug = ?",
+				"SELECT id,slug,company_name,retention_days,mail_domain,status,stopped_at_iso FROM tenants WHERE slug = ?",
 			)
 			.bind(slug)
 			.first<Row>();
 		if (!first) return null;
 		const row = await this.db
 			.prepare(
-				"SELECT id,slug,company_name,retention_days,mail_domain,status FROM tenants WHERE slug = ? AND id = ? /* tenant_id scope */",
+				"SELECT id,slug,company_name,retention_days,mail_domain,status,stopped_at_iso FROM tenants WHERE slug = ? AND id = ? /* tenant_id scope */",
 			)
 			.bind(slug, first.id)
 			.first<Row>();
@@ -58,7 +60,7 @@ export class D1TenantRepository implements TenantRepository {
 	async findById(tenantId: string) {
 		const row = await this.db
 			.prepare(
-				"SELECT id,slug,company_name,retention_days,mail_domain,status FROM tenants WHERE id = ?",
+				"SELECT id,slug,company_name,retention_days,mail_domain,status,stopped_at_iso FROM tenants WHERE id = ?",
 			)
 			.bind(tenantId)
 			.first<Row>();
@@ -67,7 +69,7 @@ export class D1TenantRepository implements TenantRepository {
 	async save(t: Tenant) {
 		await this.db
 			.prepare(
-				"INSERT INTO tenants (id,slug,company_name,retention_days,mail_domain,status,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET slug=excluded.slug,company_name=excluded.company_name,retention_days=excluded.retention_days,mail_domain=excluded.mail_domain,status=excluded.status",
+				"INSERT INTO tenants (id,slug,company_name,retention_days,mail_domain,status,created_at,stopped_at_iso) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET slug=excluded.slug,company_name=excluded.company_name,retention_days=excluded.retention_days,mail_domain=excluded.mail_domain,status=excluded.status,stopped_at_iso=excluded.stopped_at_iso",
 			)
 			.bind(
 				t.id,
@@ -77,6 +79,7 @@ export class D1TenantRepository implements TenantRepository {
 				t.mailDomain ?? null,
 				t.status,
 				new Date().toISOString(),
+				t.stoppedAtIso ?? null,
 			)
 			.run();
 	}

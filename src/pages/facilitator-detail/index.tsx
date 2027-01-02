@@ -1,7 +1,9 @@
+import { LoadingStatus } from "../../components/ui";
 import { useEffect, useState } from "react";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import type { MeetingFacilitator } from "../../domain/entity/MeetingFacilitator";
 import FacilitatorDetailPresentation from "./adapter/presentation/FacilitatorDetailPresentation";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 type Tab = "basic" | "lines" | "facilitation" | "meetings";
 export default function FacilitatorDetailPage({
@@ -16,12 +18,13 @@ export default function FacilitatorDetailPage({
 	const [facilitator, setFacilitator] = useState<MeetingFacilitator | null>(
 		null,
 	);
+	useDocumentTitle(facilitator?.name ?? "ファシリテーター詳細");
 	useEffect(() => {
 		void facilitatorApiClient<MeetingFacilitator>(
 			`/facilitators/${facilitatorId}`,
 		).then(setFacilitator);
 	}, [facilitatorId]);
-	if (!facilitator) return <p>読み込み中</p>;
+	if (!facilitator) return <LoadingStatus />;
 	const save = (value: MeetingFacilitator) =>
 		void facilitatorApiClient(`/facilitators/${facilitatorId}`, {
 			method: "PUT",

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Select, Label } from "../../components/ui";
+import { Alert, Card, Select, Label } from "../../components/ui";
 import UserDetailProfile from "./adapter/presentation/UserDetailProfile";
 import UserDetailGrantsTable from "./adapter/presentation/UserDetailGrantsTable";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
+import { useDocumentTitle } from "../useDocumentTitle";
 
 type Org = { id: string; name: string };
 type Role = { id: string; name: string; fixed?: string | null };
@@ -30,6 +31,7 @@ export type SettingsUserDetailPageProps = {
 export default function SettingsUserDetailPage({
 	userId = "",
 }: SettingsUserDetailPageProps) {
+	useDocumentTitle("ユーザー詳細");
 	const [user, setUser] = useState<User>();
 	const [orgs, setOrgs] = useState<Org[]>([]);
 	const [roles, setRoles] = useState<Role[]>([]);
@@ -39,46 +41,57 @@ export default function SettingsUserDetailPage({
 	const [draftOrganizationId, setDraftOrganizationId] = useState("");
 	const [draftIncludeChildren, setDraftIncludeChildren] = useState(false);
 	const [error, setError] = useState("");
+	const [denied, setDenied] = useState(false);
+	const [loadFailed, setLoadFailed] = useState(false);
 
 	const load = () =>
 		Promise.all([
 			facilitatorApiClient<{ user: User }>(`/users/${userId}`),
 			facilitatorApiClient<{ organizations: Org[] }>("/organizations"),
 			facilitatorApiClient<{ roles: Role[] }>("/roles"),
-		]).then(([u, o, r]) => {
-			setUser(u.user);
-			setOrgs(o.organizations);
-			setGrants(
-				(u.user.grants ?? []).map((grant) => {
-					const organizations = grant.organizations ?? [];
-					const organizationName = organizations
-						.map(
-							(organization) =>
-								o.organizations.find(
-									(candidate) => candidate.id === organization.organizationId,
-								)?.name ?? "",
-						)
-						.filter(Boolean)
-						.join(" / ");
-					return {
-						...grant,
-						organizationId: organizations[0]?.organizationId,
-						organizationName:
-							organizationName ||
-							grant.organizationName ||
-							(grant.roleName === "SuperAdmin" ? "全テナント" : ""),
-						includeChildren: organizations[0]?.includeChildren ?? false,
-					};
-				}),
-			);
-			const assignable = (r.roles || []).filter(
-				(role) => role.fixed !== "superAdmin",
-			);
-			setRoles(assignable);
-			setDraftRoleId((current) => current || assignable[0]?.id || "");
-		});
+		])
+			.then(([u, o, r]) => {
+				setUser(u.user);
+				setOrgs(o.organizations);
+				setGrants(
+					(u.user.grants ?? []).map((grant) => {
+						const organizations = grant.organizations ?? [];
+						const organizationName = organizations
+							.map(
+								(organization) =>
+									o.organizations.find(
+										(candidate) => candidate.id === organization.organizationId,
+									)?.name ?? "",
+							)
+							.filter(Boolean)
+							.join(" / ");
+						return {
+							...grant,
+							organizationId: organizations[0]?.organizationId,
+							organizationName:
+								organizationName ||
+								grant.organizationName ||
+								(grant.roleName === "SuperAdmin" ? "全テナント" : ""),
+							includeChildren: organizations[0]?.includeChildren ?? false,
+						};
+					}),
+				);
+				const assignable = (r.roles || []).filter(
+					(role) => role.fixed !== "superAdmin",
+				);
+				setRoles(assignable);
+				setDraftRoleId((current) => current || assignable[0]?.id || "");
+			})
+			.catch((caught: unknown) => {
+				const refused =
+					caught instanceof Error && ["403", "404"].includes(caught.message);
+				if (refused) setDenied(true);
+				else setLoadFailed(true);
+			});
 
 	useEffect(() => {
+		setDenied(false);
+		setLoadFailed(false);
 		void load();
 	}, [userId]);
 
@@ -141,6 +154,26 @@ export default function SettingsUserDetailPage({
 			setError(caught instanceof Error ? caught.message : "requestFailed");
 		}
 	};
+
+	if (denied) {
+		return (
+			<>
+				<h1>ユーザー詳細</h1>
+				<Card>
+					<p>このユーザーを表示する権限がありません</p>
+				</Card>
+			</>
+		);
+	}
+
+	if (loadFailed) {
+		return (
+			<>
+				<h1>ユーザー詳細</h1>
+				<Alert>ユーザーを読み込めませんでした</Alert>
+			</>
+		);
+	}
 
 	return (
 		<>

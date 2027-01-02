@@ -1,3 +1,4 @@
+import type { MeetingBotFailureReason } from "../../../entity/MeetingBotFailureReason";
 import type { Invitation } from "../../../entity/Invitation";
 import type { Organization } from "../../../entity/Organization";
 import type { Role } from "../../../entity/Role";
@@ -70,6 +71,7 @@ import type { MeetingRecordingUpload } from "../../../entity/MeetingRecordingUpl
 import type { MeetingTranscriptLine } from "../../../entity/MeetingTranscriptLine";
 import type { MeetingMinutesRevision } from "../../../entity/MeetingMinutesRevision";
 import type { MeetingStatus } from "../../../entity/MeetingStatus";
+import type { MeetingCameraImageUnavailableReason } from "../../../entity/MeetingCameraImageUnavailableReason";
 export interface MeetingBotCandidateRepository {
 	listScheduledForBot(input: {
 		startsAtOrBefore: string;
@@ -88,13 +90,29 @@ export interface MeetingRepository {
 		meetingId: string,
 		status: MeetingStatus,
 	): Promise<"saved" | "leftUnchanged">;
-	claimLaunch(id: string): Promise<"claimed" | "notScheduled">;
+	claimLaunch(
+		id: string,
+		startedAtIso: string,
+	): Promise<"claimed" | "notScheduled">;
 	saveFromInvitation(meeting: Meeting): Promise<"saved" | "leftUnchanged">;
+	saveCameraImageUnavailableReason(
+		meetingId: string,
+		reason: MeetingCameraImageUnavailableReason,
+	): Promise<"saved" | "notFound">;
+	findCameraImageUnavailableReason(
+		meetingId: string,
+	): Promise<MeetingCameraImageUnavailableReason | null>;
 	replaceParticipants(
 		meetingId: string,
 		participants: MeetingParticipant[],
 	): Promise<void>;
-	markFailed(id: string): Promise<"marked" | "leftUnchanged">;
+	markFailed(
+		id: string,
+		reason: MeetingBotFailureReason | null,
+	): Promise<"marked" | "leftUnchanged">;
+	findBotFailureReason(
+		meetingId: string,
+	): Promise<MeetingBotFailureReason | null>;
 	markStoppedAndDeleted(id: string): Promise<"marked" | "leftUnchanged">;
 	listParticipants(meetingId: string): Promise<MeetingParticipant[]>;
 }

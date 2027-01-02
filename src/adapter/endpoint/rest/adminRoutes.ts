@@ -208,7 +208,7 @@ export function createAdminRoutes(
 		if (tenant.id === current.tenant.id)
 			return errorResponse(context, "ownTenant", 409);
 		const result = await TenantStop(
-			{ tenants: deps.tenants },
+			{ tenants: deps.tenants, clock: deps.clock },
 			{ tenantId: tenant.id },
 		);
 		if (!result.ok) return errorResponse(context, result.reason, 404);

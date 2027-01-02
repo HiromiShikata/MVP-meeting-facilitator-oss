@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import FacilitatorsPresentation from "./adapter/presentation/FacilitatorsPresentation";
+import { useDocumentTitle } from "../useDocumentTitle";
 type Row = {
 	id: string;
 	name: string;
@@ -14,6 +15,7 @@ export default function FacilitatorsPage({
 }: {
 	tenantSlug: string;
 }) {
+	useDocumentTitle("ファシリテーター");
 	const [rows, setRows] = useState<Row[]>([]);
 	const load = () =>
 		void facilitatorApiClient<{ facilitators: Row[] }>("/facilitators").then(

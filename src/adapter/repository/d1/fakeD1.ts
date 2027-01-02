@@ -53,11 +53,17 @@ export class FakeD1Database {
 			);
 			if (slug) return rows.filter((row) => row.slug === slug) as T[];
 		}
-		if (/\bemail\s*=\s*\?/i.test(sql)) {
+		if (/\b(?:lower\()?email\)?\s*=\s*\?/i.test(sql)) {
 			const email = args.find(
 				(arg) => typeof arg === "string" && arg.includes("@"),
 			);
-			if (email) return rows.filter((row) => row.email === email) as T[];
+			const ignoreCase = /\blower\(/i.test(sql);
+			if (email)
+				return rows.filter((row) =>
+					ignoreCase
+						? String(row.email).toLowerCase() === email
+						: row.email === email,
+				) as T[];
 		}
 		if (/\buser_id\s*=\s*\?/i.test(sql)) {
 			const userId = args.find(

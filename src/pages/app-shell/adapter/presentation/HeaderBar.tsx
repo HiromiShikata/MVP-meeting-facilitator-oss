@@ -1,3 +1,4 @@
+import { useViewportWidthAtMost } from "../../../../components/ui/useViewportWidthAtMost";
 import HeaderUserMenu from "./HeaderUserMenu";
 export type HeaderBarProps = {
 	productName: string;
@@ -15,7 +16,7 @@ export default function HeaderBar({
 	navigationOpen,
 	onLogout,
 }: HeaderBarProps) {
-	const compact = typeof window !== "undefined" && window.innerWidth <= 900;
+	const compact = useViewportWidthAtMost(900);
 	return (
 		<header className="header-bar">
 			<button

@@ -1,7 +1,11 @@
+import { Alert } from "../../../../components/ui";
+
 export default function RoleCreateForm({
 	onSubmit,
+	errorMessage = null,
 }: {
-	onSubmit: (value: { name: string }) => void;
+	onSubmit: (value: { name: string }) => void | Promise<void>;
+	errorMessage?: string | null;
 }) {
 	return (
 		<form
@@ -17,6 +21,7 @@ export default function RoleCreateForm({
 				名前
 				<input name="name" />
 			</label>
+			{errorMessage !== null && <Alert>{errorMessage}</Alert>}
 			<button type="submit">保存</button>
 		</form>
 	);

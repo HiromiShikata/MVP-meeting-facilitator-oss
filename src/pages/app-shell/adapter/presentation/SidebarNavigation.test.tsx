@@ -4,7 +4,18 @@ import SidebarNavigation from "./SidebarNavigation";
 
 describe("SidebarNavigation contract", () => {
 	it("links only to in-scope tenant settings", () => {
-		render(<SidebarNavigation tenantSlug="kakuu" isSuperAdmin={false} />);
+		render(
+			<SidebarNavigation
+				tenantSlug="kakuu"
+				isSuperAdmin={false}
+				permissions={[
+					"inviteAndManageUsers",
+					"manageOrganizations",
+					"manageRoles",
+					"manageTenantSettings",
+				]}
+			/>,
+		);
 		expect(screen.getByRole("link", { name: "組織" })).toHaveAttribute(
 			"href",
 			"/kakuu/settings/organizations",
@@ -24,6 +35,12 @@ describe("SidebarNavigation contract", () => {
 				{...({
 					tenantSlug: "kakuu",
 					isSuperAdmin: true,
+					permissions: [
+						"inviteAndManageUsers",
+						"manageOrganizations",
+						"manageRoles",
+						"manageTenantSettings",
+					],
 					currentPath: "/kakuu/settings/roles/role-owner",
 				} as never)}
 			/>,

@@ -16,7 +16,9 @@ describe("auth REST contract", () => {
 	it("reports whether Google login is configured without exposing credentials", async () => {
 		const disabled = await request(makeApp(), "/api/auth/config");
 		expect(disabled.status).toBe(200);
-		expect(await json(disabled)).toEqual({ googleLogin: false });
+		expect(await json(disabled)).toEqual({
+			googleLogin: false,
+		});
 		const partial = await request(
 			makeApp(
 				{},
@@ -30,7 +32,9 @@ describe("auth REST contract", () => {
 			),
 			"/api/auth/config",
 		);
-		expect(await json(partial)).toEqual({ googleLogin: false });
+		expect(await json(partial)).toEqual({
+			googleLogin: false,
+		});
 
 		const configured = await request(
 			makeApp(
@@ -46,7 +50,9 @@ describe("auth REST contract", () => {
 			"/api/auth/config",
 		);
 		expect(configured.status).toBe(200);
-		expect(await json(configured)).toEqual({ googleLogin: true });
+		expect(await json(configured)).toEqual({
+			googleLogin: true,
+		});
 	});
 
 	it("starts Google login with a PKCE challenge and protected state cookies", async () => {

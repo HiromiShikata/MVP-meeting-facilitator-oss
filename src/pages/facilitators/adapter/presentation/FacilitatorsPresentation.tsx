@@ -1,3 +1,5 @@
+import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
+import { useViewportWidthAtMost } from "../../../../components/ui/useViewportWidthAtMost";
 import { useState } from "react";
 type Row = {
 	id: string;
@@ -20,7 +22,9 @@ export default function FacilitatorsPresentation({
 		inviteEmail: string;
 	}) => void;
 }) {
-	const [mobile] = useState(() => window.innerWidth <= 900);
+	const paidSignUpEnabled = usePaidSignUpEnabled();
+	const emptyMessageShown = paidSignUpEnabled && rows.length === 0;
+	const mobile = useViewportWidthAtMost(900);
 	const [open, setOpen] = useState(false);
 	const [form, setForm] = useState({ name: "", purpose: "", inviteEmail: "" });
 	const ordered = [...rows].sort((a, b) => {
@@ -51,7 +55,8 @@ export default function FacilitatorsPresentation({
 					＋ ファシリテーターを追加
 				</button>
 			</div>
-			{!mobile && (
+			{emptyMessageShown && <p>ファシリテーターはありません</p>}
+			{!emptyMessageShown && !mobile && (
 				<div className="facilitator-desktop-list">
 					<table className="facilitator-table">
 						<thead>

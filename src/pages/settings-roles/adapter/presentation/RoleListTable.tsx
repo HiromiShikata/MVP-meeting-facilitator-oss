@@ -1,3 +1,4 @@
+import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
 export default function RoleListTable({
 	roles,
 	tenantSlug,
@@ -12,7 +13,10 @@ export default function RoleListTable({
 	onSelect?: (id: string) => void;
 	tenantSlug: string;
 }) {
-	return (
+	const paidSignUpEnabled = usePaidSignUpEnabled();
+	return paidSignUpEnabled && roles.length === 0 ? (
+		<p>ロールはありません</p>
+	) : (
 		<table className="ui-table responsive-table role-list-table">
 			<thead>
 				<tr>

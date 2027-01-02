@@ -3,6 +3,8 @@ import { Button, Dialog, DialogContent, Input } from "../../components/ui";
 import OrganizationTree from "./adapter/presentation/OrganizationTree";
 import CsvUploadConfirmationDialog from "./adapter/presentation/CsvUploadConfirmationDialog";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
+import { organizationParentName } from "../../domain/entity/OrganizationParentName";
+import { useDocumentTitle } from "../useDocumentTitle";
 type Organization = { id: string; name: string; parentId: string | null };
 type CsvError = { line: number; message: string; values: string[] };
 function Upload({
@@ -12,6 +14,7 @@ function Upload({
 	onDone: () => void;
 	existingNames: Set<string>;
 }) {
+	useDocumentTitle("組織");
 	const [open, setOpen] = useState(false);
 	const [preview, setPreview] = useState<{
 		errors: CsvError[];
@@ -137,7 +140,7 @@ export default function SettingsOrganizationsPage({
 					<Button
 						type="button"
 						onClick={() => {
-							const csv = `組織名,親の組織名\n${orgs.map((organization) => `${organization.name},${orgs.find((parent) => parent.id === organization.parentId)?.name || ""}`).join("\n")}`;
+							const csv = `組織名,親の組織名\n${orgs.map((organization) => `${organization.name},${organizationParentName(organization, orgs)}`).join("\n")}`;
 							const link = document.createElement("a");
 							link.href = URL.createObjectURL(
 								new Blob([csv], { type: "text/csv" }),

@@ -1,7 +1,9 @@
+import type { MeetingBotFailureReason } from "../../../domain/entity/MeetingBotFailureReason";
 import type { Meeting } from "../../../domain/entity/Meeting";
 import type { MeetingParticipant } from "../../../domain/entity/MeetingParticipant";
 import type { D1RepositoryDatabase } from "./D1RepositoryDatabase";
 import type { MeetingRepository } from "../../../domain/usecase/adapter-interface/repository";
+import type { MeetingCameraImageUnavailableReason } from "../../../domain/entity/MeetingCameraImageUnavailableReason";
 const map = (r: Record<string, unknown>): Meeting => ({
 	id: String(r.id),
 	tenantId: String(r.tenant_id),
@@ -13,6 +15,7 @@ const map = (r: Record<string, unknown>): Meeting => ({
 	meetUrl: String(r.meet_url),
 	status: r.status as Meeting["status"],
 	facilitatorId: (r.facilitator_id as string | null) ?? null,
+	...(r.started_at_iso ? { startedAtIso: String(r.started_at_iso) } : {}),
 });
 export class D1MeetingRepository implements MeetingRepository {
 	constructor(private readonly db: D1RepositoryDatabase) {}
@@ -84,12 +87,35 @@ export class D1MeetingRepository implements MeetingRepository {
 			? ("saved" as const)
 			: ("leftUnchanged" as const);
 	}
-	async claimLaunch(id: string) {
+	async saveCameraImageUnavailableReason(
+		meetingId: string,
+		reason: MeetingCameraImageUnavailableReason,
+	) {
 		const result = (await this.db
 			.prepare(
-				"UPDATE meetings SET status = 'waitingAdmission' WHERE id = ? AND status = 'scheduled'",
+				"UPDATE meetings SET camera_image_unavailable_reason = ? WHERE id = ?",
 			)
-			.bind(id)
+			.bind(reason, meetingId)
+			.run()) as { meta: { changes: number } };
+		return result.meta.changes === 1
+			? ("saved" as const)
+			: ("notFound" as const);
+	}
+	async findCameraImageUnavailableReason(meetingId: string) {
+		const row = await this.db
+			.prepare(
+				"SELECT camera_image_unavailable_reason AS reason FROM meetings WHERE id = ?",
+			)
+			.bind(meetingId)
+			.first();
+		return (row?.reason as MeetingCameraImageUnavailableReason | null) ?? null;
+	}
+	async claimLaunch(id: string, startedAtIso: string) {
+		const result = (await this.db
+			.prepare(
+				"UPDATE meetings SET status = 'waitingAdmission', started_at_iso = COALESCE(started_at_iso, ?) WHERE id = ? AND status = 'scheduled'",
+			)
+			.bind(startedAtIso, id)
 			.run()) as { meta: { changes: number } };
 		return result.meta.changes === 1 ? "claimed" : "notScheduled";
 	}
@@ -134,7 +160,7 @@ export class D1MeetingRepository implements MeetingRepository {
 				.all()
 		).results as MeetingParticipant[];
 	}
-	private async mark(id: string, target: "failed" | "stoppedAndDeleted") {
+	private async mark(id: string, target: "stoppedAndDeleted") {
 		const result = (await this.db
 			.prepare(
 				"UPDATE meetings SET status = ? WHERE id = ? AND status IN ('scheduled','waitingAdmission','askingConsent','recordingAndTranscribing','transcribing')",
@@ -145,8 +171,23 @@ export class D1MeetingRepository implements MeetingRepository {
 			? ("marked" as const)
 			: ("leftUnchanged" as const);
 	}
-	async markFailed(id: string) {
-		return this.mark(id, "failed");
+	async markFailed(id: string, reason: MeetingBotFailureReason | null) {
+		const result = (await this.db
+			.prepare(
+				"UPDATE meetings SET status = 'failed', bot_failure_reason = ? WHERE id = ? AND status IN ('scheduled','waitingAdmission','askingConsent','recordingAndTranscribing','transcribing')",
+			)
+			.bind(reason, id)
+			.run()) as { meta: { changes: number } };
+		return result.meta.changes === 1
+			? ("marked" as const)
+			: ("leftUnchanged" as const);
+	}
+	async findBotFailureReason(meetingId: string) {
+		const row = await this.db
+			.prepare("SELECT bot_failure_reason AS reason FROM meetings WHERE id = ?")
+			.bind(meetingId)
+			.first();
+		return (row?.reason as MeetingBotFailureReason | null) ?? null;
 	}
 	async markStoppedAndDeleted(id: string) {
 		return this.mark(id, "stoppedAndDeleted");

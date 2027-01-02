@@ -55,4 +55,36 @@ describe("organization screen contract", () => {
 		expect(screen.getByText("└ 架空商事株式会社")).toBeInTheDocument();
 		expect(document.querySelector('input[type="file"]')).not.toBeVisible();
 	});
+
+	it("marks a parent outside the visible organizations in the downloaded CSV", async () => {
+		api.mockImplementation((path: string) =>
+			Promise.resolve(
+				path === "/organizations"
+					? {
+							organizations: [
+								{ id: "development", name: "開発", parentId: "root" },
+								{ id: "design", name: "設計", parentId: "development" },
+							],
+						}
+					: { users: [] },
+			),
+		);
+		const blobs: Blob[] = [];
+		vi.stubGlobal(
+			"URL",
+			Object.assign(URL, {
+				createObjectURL: (blob: Blob) => {
+					blobs.push(blob);
+					return "blob:organizations";
+				},
+				revokeObjectURL: () => undefined,
+			}),
+		);
+		render(<SettingsOrganizationsPage tenantSlug="kakuu" />);
+		await screen.findByText("└ 開発");
+		fireEvent.click(screen.getByText("CSV をダウンロード"));
+		expect(await blobs[0]?.text()).toBe(
+			"組織名,親の組織名\n開発,表示できない組織\n設計,開発",
+		);
+	});
 });

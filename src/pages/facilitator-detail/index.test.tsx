@@ -1,3 +1,10 @@
+const paidSignUpFlag = vi.hoisted(() => ({ enabled: true }));
+vi.mock("../../components/ui/paidSignUpFlag", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("../../components/ui/paidSignUpFlag")
+	>()),
+	usePaidSignUpEnabled: () => paidSignUpFlag.enabled,
+}));
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import FacilitatorDetailPage from "./index";
@@ -130,6 +137,21 @@ describe("facilitator detail page", () => {
 				expect.stringContaining("/images/icon"),
 				expect.objectContaining({ method: "PUT" }),
 			),
+		);
+		const webpCamera = new File(["image"], "camera.webp", {
+			type: "image/webp",
+		});
+		fireEvent.change(screen.getByLabelText(/カメラに出す画像/), {
+			target: { files: [webpCamera] },
+		});
+		await waitFor(() =>
+			expect(
+				screen.getByText("カメラの画像は PNG か JPEG にしてください"),
+			).toBeInTheDocument(),
+		);
+		expect(fetchMock).not.toHaveBeenCalledWith(
+			expect.stringContaining("/images/camera"),
+			expect.anything(),
 		);
 		fireEvent.click(screen.getByRole("tab", { name: "話す文" }));
 		fireEvent.click(screen.getAllByRole("button", { name: /試聴/ })[0]);
@@ -421,4 +443,27 @@ describe("facilitator detail page", () => {
 			await waitFor(() => expect(saved().lines[0].reading).toBeNull());
 		},
 	);
+
+	it("shows an empty state instead of a table with no rows when the facilitator has no lines", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(() =>
+				Promise.resolve(
+					new Response(JSON.stringify({ ...facilitator, lines: [] })),
+				),
+			),
+		);
+		history.replaceState(null, "", "/kakuu/facilitators/fac-1/lines");
+		render(
+			<FacilitatorDetailPage
+				tenantSlug="kakuu"
+				facilitatorId="fac-1"
+				tab="lines"
+			/>,
+		);
+		await waitFor(() =>
+			expect(screen.getByText("話す文はありません")).toBeInTheDocument(),
+		);
+		expect(screen.queryByRole("table")).toBeNull();
+	});
 });

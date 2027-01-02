@@ -10,6 +10,7 @@ import type { Tenant } from "../../../domain/entity/Tenant";
 import type { User } from "../../../domain/entity/User";
 import type { UserRoleGrant } from "../../../domain/entity/UserRoleGrant";
 import { D1InvitationRepository } from "./D1InvitationRepository";
+import { D1OperatorErrorStateRepository } from "./D1OperatorErrorStateRepository";
 import { D1OrganizationRepository } from "./D1OrganizationRepository";
 import { D1RoleRepository } from "./D1RoleRepository";
 import { D1SessionRepository } from "./D1SessionRepository";
@@ -153,6 +154,61 @@ describe("fresh D1 migrations", () => {
 			expect(
 				await invitationRepository.findByTokenHash(invitation.tokenHash),
 			).toEqual(acceptedInvitation);
+		} finally {
+			database.close();
+		}
+	});
+});
+
+describe("D1OperatorErrorStateRepository", () => {
+	it("adds occurrences atomically, reports the first of each kind once, takes only past days, and lists kinds", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const repository = new D1OperatorErrorStateRepository(repositoryDatabase);
+			const kind = "POST /api/tenant/data-exports TypeError";
+			const occurrences = await Promise.all(
+				Array.from({ length: 20 }, (_, index) =>
+					repository.recordOccurrence({
+						kind,
+						occurredAtIso: `2026-12-27T00:00:${String(index).padStart(2, "0")}.000Z`,
+						utcDate: "2026-12-27",
+					}),
+				),
+			);
+			expect(
+				occurrences.filter((occurrence) => occurrence.isFirstOfKind),
+			).toHaveLength(1);
+			expect(
+				await repository.recordOccurrence({
+					kind,
+					occurredAtIso: "2026-12-28T01:00:00.000Z",
+					utcDate: "2026-12-28",
+				}),
+			).toEqual({ isFirstOfKind: false });
+			await repository.recordOccurrence({
+				kind: "GET /api/tenant/audit-logs Error",
+				occurredAtIso: "2026-12-27T02:00:00.000Z",
+				utcDate: "2026-12-27",
+			});
+
+			expect(await repository.listCountsBefore(kind, "2026-12-28")).toEqual([
+				{ utcDate: "2026-12-27", count: 20 },
+			]);
+			await repository.recordOccurrence({
+				kind,
+				occurredAtIso: "2026-12-27T03:00:00.000Z",
+				utcDate: "2026-12-27",
+			});
+			await repository.subtractCount(kind, "2026-12-27", 20);
+			expect(await repository.listCountsBefore(kind, "2026-12-28")).toEqual([
+				{ utcDate: "2026-12-27", count: 1 },
+			]);
+			await repository.subtractCount(kind, "2026-12-27", 1);
+			expect(await repository.listCountsBefore(kind, "2026-12-28")).toEqual([]);
+			expect(await repository.listKinds()).toEqual([
+				"GET /api/tenant/audit-logs Error",
+				kind,
+			]);
 		} finally {
 			database.close();
 		}

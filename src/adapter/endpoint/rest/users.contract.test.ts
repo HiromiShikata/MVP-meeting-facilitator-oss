@@ -255,7 +255,7 @@ describe("users REST contract", () => {
 				}),
 			});
 			expect(response.status).toBe(
-				method === "PUT" ? 200 : method === "POST" ? 201 : 200,
+				method === "PUT" ? 403 : method === "POST" ? 201 : 200,
 			);
 		},
 	);

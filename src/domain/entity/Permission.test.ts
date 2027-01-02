@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { PERMISSION_KEYS } from "./Permission";
 
-test("foundation permissions are exactly the seven contract permissions", () => {
+test("permissions are the seven foundation permissions plus the four paid SaaS permissions", () => {
 	expect(PERMISSION_KEYS).toEqual([
 		"viewMeetingRecords",
 		"editMinutes",
@@ -10,5 +10,9 @@ test("foundation permissions are exactly the seven contract permissions", () => 
 		"manageOrganizationsAndUsers",
 		"manageRoles",
 		"manageTenantSettings",
+		"manageContract",
+		"exportTenantData",
+		"manageIdentityProvider",
+		"viewAuditLog",
 	]);
 });

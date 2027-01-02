@@ -248,8 +248,12 @@ describe("foundation acceptance regressions", () => {
 				screen.getByRole("heading", { name: "テナント詳細" }),
 			).toBeInTheDocument(),
 		);
-		expect(screen.getAllByText("青山花子", { exact: true })).toHaveLength(1);
-		expect(screen.getAllByText("白石美咲", { exact: true })).toHaveLength(1);
+		await waitFor(() =>
+			expect(screen.getAllByText("青山花子", { exact: true })).toHaveLength(1),
+		);
+		await waitFor(() =>
+			expect(screen.getAllByText("白石美咲", { exact: true })).toHaveLength(1),
+		);
 	});
 
 	it("reports invitation acceptance failure without navigating away", async () => {

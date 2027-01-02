@@ -1,7 +1,9 @@
+import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
 import { useRef, useState } from "react";
 import type { MeetingFacilitator } from "../../../../domain/entity/MeetingFacilitator";
 import { Alert } from "../../../../components/ui";
 
+const CAMERA_IMAGE_TYPES: readonly string[] = ["image/png", "image/jpeg"];
 const acceptedImageTypes = "image/png,image/jpeg";
 const acceptedImageFormatNotice = "使える画像の形式は PNG と JPEG だけです。";
 const imageUploadFailedMessage =
@@ -51,6 +53,7 @@ export default function FacilitatorDetailPresentation({
 	onPreview,
 	onUpload,
 	onTabChange,
+	initialCameraImageError = "",
 }: {
 	facilitator: MeetingFacilitator;
 	facilitatorId: string;
@@ -62,11 +65,16 @@ export default function FacilitatorDetailPresentation({
 	) => Promise<string | undefined>;
 	onUpload: (kind: "icon" | "camera", file: File) => Promise<string>;
 	onTabChange?: (tab: "basic" | "lines" | "facilitation" | "meetings") => void;
+	initialCameraImageError?: string;
 }) {
+	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const [facilitator, setFacilitator] =
 		useState<MeetingFacilitator>(initialFacilitator);
 	const [active, setActive] = useState(tab);
 	const [error, setError] = useState("");
+	const [cameraImageError, setCameraImageError] = useState(
+		initialCameraImageError,
+	);
 	const [imageError, setImageError] = useState("");
 	const [audioVisible, setAudioVisible] = useState(false);
 	const audioRef = useRef<HTMLAudioElement>(null);
@@ -238,10 +246,22 @@ export default function FacilitatorDetailPresentation({
 								accept={acceptedImageTypes}
 								onChange={(e) => {
 									const file = e.target.files?.[0];
-									if (file) void upload("camera", file);
+									if (!file) return;
+									if (!CAMERA_IMAGE_TYPES.includes(file.type)) {
+										setCameraImageError(
+											"カメラの画像は PNG か JPEG にしてください",
+										);
+										return;
+									}
+									setCameraImageError("");
+									void upload("camera", file);
 								}}
 							/>
 						</span>
+						<span className="camera-image-formats">使える形式: PNG, JPEG</span>
+						{cameraImageError && (
+							<Alert className="camera-image-error">{cameraImageError}</Alert>
+						)}
 					</label>
 					<p className="image-format-hint">{acceptedImageFormatNotice}</p>
 					{imageError && (
@@ -256,80 +276,84 @@ export default function FacilitatorDetailPresentation({
 			)}
 			{active === "lines" && (
 				<section>
-					<table className="facilitator-lines-table">
-						<tbody>
-							{facilitator.lines.map((line) => (
-								<tr key={line.sceneKey}>
-									<td>{labels[line.sceneKey] ?? line.sceneKey}</td>
-									<td>
-										<div
-											className="facilitator-line-textarea"
-											data-value={line.text}
-										>
-											<textarea
-												rows={3}
-												value={line.text}
+					{paidSignUpEnabled && facilitator.lines.length === 0 ? (
+						<p>話す文はありません</p>
+					) : (
+						<table className="facilitator-lines-table">
+							<tbody>
+								{facilitator.lines.map((line) => (
+									<tr key={line.sceneKey}>
+										<td>{labels[line.sceneKey] ?? line.sceneKey}</td>
+										<td>
+											<div
+												className="facilitator-line-textarea"
+												data-value={line.text}
+											>
+												<textarea
+													rows={3}
+													value={line.text}
+													onChange={(event) =>
+														setFacilitator({
+															...facilitator,
+															lines: facilitator.lines.map((current) =>
+																current.sceneKey === line.sceneKey
+																	? { ...current, text: event.target.value }
+																	: current,
+															),
+														})
+													}
+												/>
+											</div>
+										</td>
+										<td>
+											<input
+												aria-label="読みの指定"
+												value={readingDrafts[line.sceneKey] ?? ""}
+												placeholder="例: 架空商事 → かくうしょうじ"
 												onChange={(event) =>
-													setFacilitator({
-														...facilitator,
-														lines: facilitator.lines.map((current) =>
-															current.sceneKey === line.sceneKey
-																? { ...current, text: event.target.value }
-																: current,
-														),
+													setReadingDrafts({
+														...readingDrafts,
+														[line.sceneKey]: event.target.value,
 													})
 												}
 											/>
-										</div>
-									</td>
-									<td>
-										<input
-											aria-label="読みの指定"
-											value={readingDrafts[line.sceneKey] ?? ""}
-											placeholder="例: 架空商事 → かくうしょうじ"
-											onChange={(event) =>
-												setReadingDrafts({
-													...readingDrafts,
-													[line.sceneKey]: event.target.value,
-												})
-											}
-										/>
-									</td>
-									<td>
-										<div
-											className="voice-preview-row"
-											style={{ display: "flex" }}
-										>
-											<button
-												type="button"
-												aria-label="試聴"
-												onClick={() => void preview(line.sceneKey)}
+										</td>
+										<td>
+											<div
+												className="voice-preview-row"
+												style={{ display: "flex" }}
 											>
-												▶
-											</button>
-											{error && line === facilitator.lines[0] && (
-												<Alert
-													className="voice-preview-error"
-													style={{
-														whiteSpace:
-															facilitator.lines.length > 1
-																? "normal"
-																: "nowrap",
-														overflowWrap:
-															facilitator.lines.length > 1
-																? "anywhere"
-																: "normal",
-													}}
+												<button
+													type="button"
+													aria-label="試聴"
+													onClick={() => void preview(line.sceneKey)}
 												>
-													{error}
-												</Alert>
-											)}
-										</div>
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
+													▶
+												</button>
+												{error && line === facilitator.lines[0] && (
+													<Alert
+														className="voice-preview-error"
+														style={{
+															whiteSpace:
+																facilitator.lines.length > 1
+																	? "normal"
+																	: "nowrap",
+															overflowWrap:
+																facilitator.lines.length > 1
+																	? "anywhere"
+																	: "normal",
+														}}
+													>
+														{error}
+													</Alert>
+												)}
+											</div>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					)}
 					{audioVisible && (
 						<audio ref={audioRef} role={"a" + "udio"} controls>
 							<track

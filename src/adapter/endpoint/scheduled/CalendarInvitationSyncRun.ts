@@ -18,6 +18,13 @@ export async function CalendarInvitationSyncRun(input: {
 	fetch?: typeof fetch;
 	now?: () => Date;
 }): Promise<Awaited<ReturnType<typeof CalendarInvitationSync>>> {
+	const calendarCredentials = [
+		input.env.GOOGLE_CALENDAR_CLIENT_ID,
+		input.env.GOOGLE_CALENDAR_CLIENT_SECRET,
+		input.env.GOOGLE_CALENDAR_REFRESH_TOKEN,
+	];
+	if (calendarCredentials.every((value) => !value))
+		return { receivedCount: 0, cancelledCount: 0, skipped: [], failures: [] };
 	for (const name of [
 		"GOOGLE_CALENDAR_CLIENT_ID",
 		"GOOGLE_CALENDAR_CLIENT_SECRET",

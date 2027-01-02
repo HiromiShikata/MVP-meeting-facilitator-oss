@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { auth, json, login, makeApp, request, tenant } from "./testApp";
+import {
+	auth,
+	json,
+	login,
+	makeApp,
+	request,
+	tenant,
+	aoyama,
+	root,
+} from "./testApp";
+import type { ContractRole } from "./testApp";
+import type { ObjectStorage } from "../../../domain/usecase/adapter-interface/repository";
 import { InMemoryMeetingRecordRepository } from "../../../domain/usecase/testing/inMemoryRepositories";
 
 const botHeaders = (token: string): RequestInit => ({
@@ -342,6 +353,37 @@ describe("meeting bot error and media contract", () => {
 		);
 		expect(image.headers.get("x-content-type-options")).toBe("nosniff");
 	});
+	it.each([
+		{ contentType: "image/png", status: 200 },
+		{ contentType: "image/jpeg", status: 200 },
+		{ contentType: "image/webp", status: 400 },
+	])(
+		"accepts only PNG and JPEG as the camera picture: $contentType -> $status",
+		async ({ contentType, status }) => {
+			const app = makeApp({
+				roles: [
+					{
+						id: "role-owner",
+						tenantId: tenant.id,
+						name: "Owner",
+						fixed: "owner",
+						permissions: ["manageFacilitators"],
+					},
+				],
+			});
+			const { cookie } = await login(app);
+			const upload = await request(
+				app,
+				"/api/facilitators/facilitator/images/camera",
+				{
+					method: "PUT",
+					headers: { cookie, "content-type": contentType },
+					body: new Uint8Array([1, 2, 3]),
+				},
+			);
+			expect(upload.status).toBe(status);
+		},
+	);
 	it("refuses launch when no external speaker can be identified", async () => {
 		const app = makeApp({
 			meetings: [
@@ -780,5 +822,258 @@ describe("meeting bot error and media contract", () => {
 		);
 		expect(recording.status).toBe(404);
 		expect(thumbnail.status).toBe(200);
+	});
+});
+
+describe("bot camera image contract", () => {
+	const imageBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 8]);
+	const storedImages = (
+		objects: Record<string, { bytes: Uint8Array; contentType: string }>,
+	) =>
+		({
+			put: async () => ({ sizeBytes: 0 }),
+			get: async (key: string) => {
+				const object = objects[key];
+				return object
+					? {
+							body: new Response(object.bytes).body as ReadableStream,
+							contentType: object.contentType,
+							sizeBytes: object.bytes.byteLength,
+						}
+					: null;
+			},
+			delete: async () => undefined,
+		}) as unknown as ObjectStorage;
+	const cameraFacilitator = (overrides: Record<string, unknown>) => ({
+		id: "facilitator",
+		tenantId: tenant.id,
+		name: "ファシリテーションボット",
+		purpose: "進行と議事録",
+		inviteEmail: "sales@facilitator.kakuu.example",
+		voice: "marin",
+		isDefault: true,
+		iconKey: null,
+		cameraImageKey: "facilitators/facilitator/camera",
+		lines: [],
+		facilitation: {
+			opening: "開始",
+			agendaHandOff: "議題",
+			timeKeeping: "残り時間",
+			closing: "終了",
+			free: "",
+		},
+		joinCondition: "always",
+		joinTiming: "atStart",
+		consentCriterion: "oneExternalParticipant",
+		...overrides,
+	});
+	const botGet = (app: ReturnType<typeof makeApp>, meetingId: string) =>
+		request(app, `/api/bot/meetings/${meetingId}/camera-image`, {
+			headers: { authorization: "Bearer test-bot-token" },
+		});
+
+	it("serves the camera image of the meeting's facilitator to the bot", async () => {
+		const app = makeApp(
+			{ facilitators: [cameraFacilitator({})] },
+			{
+				objectStorage: storedImages({
+					"facilitators/facilitator/camera": {
+						bytes: imageBytes,
+						contentType: "image/png",
+					},
+				}),
+			},
+		);
+		const response = await botGet(app, "meeting-a6");
+		expect(response.status).toBe(200);
+		expect(response.headers.get("content-type")).toBe("image/png");
+		expect(new Uint8Array(await response.arrayBuffer())).toEqual(imageBytes);
+	});
+
+	it("returns 404 when the facilitator has no camera image", async () => {
+		const app = makeApp(
+			{ facilitators: [cameraFacilitator({ cameraImageKey: null })] },
+			{ objectStorage: storedImages({}) },
+		);
+		expect((await botGet(app, "meeting-a6")).status).toBe(404);
+	});
+
+	it("returns 404 when the facilitator belongs to another tenant", async () => {
+		const app = makeApp(
+			{ facilitators: [cameraFacilitator({ tenantId: "tenant-other" })] },
+			{
+				objectStorage: storedImages({
+					"facilitators/facilitator/camera": {
+						bytes: imageBytes,
+						contentType: "image/png",
+					},
+				}),
+			},
+		);
+		expect((await botGet(app, "meeting-a6")).status).toBe(404);
+	});
+
+	it("rejects the request without the bot token", async () => {
+		const app = makeApp({ facilitators: [cameraFacilitator({})] });
+		const response = await request(
+			app,
+			"/api/bot/meetings/meeting-a6/camera-image",
+			{},
+		);
+		expect(response.status).toBe(401);
+	});
+
+	describe("camera image unavailable report", () => {
+		const reportUnavailable = (
+			app: ReturnType<typeof makeApp>,
+			body: unknown,
+			meetingId = "meeting-a6",
+		) =>
+			request(app, `/api/bot/meetings/${meetingId}/camera-image-unavailable`, {
+				method: "PUT",
+				headers: {
+					authorization: "Bearer test-bot-token",
+					"content-type": "application/json",
+				},
+				body: JSON.stringify(body),
+			});
+
+		it.each(["fetchFailed", "unsupportedFormat"])(
+			"accepts the %s reason and records it on the meeting",
+			async (reason) => {
+				const app = makeApp({ facilitators: [cameraFacilitator({})] });
+				const response = await reportUnavailable(app, { reason });
+				expect(response.status).toBe(200);
+				expect(await response.json()).toEqual({
+					cameraImageUnavailableReason: reason,
+				});
+			},
+		);
+
+		it.each([
+			{ name: "an unknown code", body: { reason: "socket hang up" } },
+			{ name: "a missing reason", body: {} },
+		])("rejects $name with 400", async ({ body }) => {
+			const app = makeApp({ facilitators: [cameraFacilitator({})] });
+			expect((await reportUnavailable(app, body)).status).toBe(400);
+		});
+
+		it("returns 404 for a meeting that does not exist", async () => {
+			const app = makeApp({ facilitators: [cameraFacilitator({})] });
+			const response = await reportUnavailable(
+				app,
+				{ reason: "fetchFailed" },
+				"meeting-missing",
+			);
+			expect(response.status).toBe(404);
+		});
+
+		it("rejects the request without the bot token", async () => {
+			const app = makeApp({ facilitators: [cameraFacilitator({})] });
+			const response = await request(
+				app,
+				"/api/bot/meetings/meeting-a6/camera-image-unavailable",
+				{ method: "PUT", body: JSON.stringify({ reason: "fetchFailed" }) },
+			);
+			expect(response.status).toBe(401);
+		});
+	});
+});
+
+describe("meeting detail camera picture reason", () => {
+	it.each(["fetchFailed", "unsupportedFormat"])(
+		"returns the recorded %s reason on the meeting detail",
+		async (reason) => {
+			const app = makeApp();
+			const { cookie } = await login(app);
+			const report = await request(
+				app,
+				"/api/bot/meetings/meeting-a6/camera-image-unavailable",
+				{
+					method: "PUT",
+					headers: {
+						authorization: "Bearer test-bot-token",
+						"content-type": "application/json",
+					},
+					body: JSON.stringify({ reason }),
+				},
+			);
+			expect(report.status).toBe(200);
+			const detail = await json(
+				await request(app, "/api/meetings/meeting-a6", auth(cookie)),
+			);
+			expect(detail.cameraImageUnavailableReason).toBe(reason);
+		},
+	);
+});
+
+describe("meeting detail bot failure reason", () => {
+	const cappedMeeting = {
+		id: "meeting-capped",
+		tenantId: tenant.id,
+		organizationId: root.id,
+		calendarEventId: "meeting-capped-event",
+		title: "上限の会議",
+		startsAt: "2026-12-25T20:49:50Z",
+		endsAt: "2026-12-25T20:54:50Z",
+		meetUrl: "https://meet.google.com/abc-wxyz-def",
+		status: "failed",
+		facilitatorId: "facilitator",
+		botFailureReason: "includedMeetingMinutesReached",
+	};
+	const roleWith = (id: string, permissions: string[]) =>
+		({
+			id,
+			tenantId: tenant.id,
+			name: id,
+			fixed: null,
+			permissions,
+		}) as unknown as ContractRole;
+	const grantTo = (roleId: string) => [
+		{
+			userId: aoyama.id,
+			roleId,
+			organizations: [{ organizationId: root.id, includeChildren: true }],
+		},
+	];
+	const withoutBilling = roleWith("role-viewer", ["viewMeetingRecords"]);
+	const withBilling = roleWith("role-billing", [
+		"viewMeetingRecords",
+		"manageContract",
+	]);
+
+	it.each([
+		{
+			label: "a user without the billing permission",
+			role: withoutBilling,
+		},
+		{
+			label: "a user with the billing permission",
+			role: withBilling,
+		},
+	])("returns the cap reason to $label", async ({ role }) => {
+		const app = makeApp({
+			meetings: [cappedMeeting],
+			roles: [role],
+			grants: grantTo(role.id),
+		} as Parameters<typeof makeApp>[0]);
+		const { cookie } = await login(app);
+		const detail = await json(
+			await request(app, "/api/meetings/meeting-capped", auth(cookie)),
+		);
+		expect(detail.botFailureReason).toBe("includedMeetingMinutesReached");
+	});
+
+	it("leaves the detail response unchanged for a meeting without a failure reason", async () => {
+		const app = makeApp({
+			meetings: [
+				{ ...cappedMeeting, status: "scheduled", botFailureReason: undefined },
+			],
+		} as Parameters<typeof makeApp>[0]);
+		const { cookie } = await login(app);
+		const detail = await json(
+			await request(app, "/api/meetings/meeting-capped", auth(cookie)),
+		);
+		expect(detail).not.toHaveProperty("botFailureReason");
 	});
 });

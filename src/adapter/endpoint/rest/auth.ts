@@ -1,5 +1,7 @@
 import type { Context } from "hono";
 import type { PermissionKey } from "../../../domain/entity/Permission";
+import { hasRootOrganizationFullReach } from "../../../domain/usecase/RootOrganizationFullReach";
+import { resolveUserRoleOrganizationVisibility } from "../../../domain/usecase/UserRoleOrganizationVisibility";
 import type { FacilitatorDeps, ErrorCode, PublicUser } from "./restTypes";
 import { ERROR_STATUS } from "./restTypes";
 
@@ -133,16 +135,57 @@ export function createAuth(deps: FacilitatorDeps) {
 	) {
 		if (!(await permitted(current, permission))) return false;
 		if (!current || organizationId === null) return true;
+		const organizationIds = await permittedOrganizationIds(current, permission);
+		return organizationIds === null || organizationIds.includes(organizationId);
+	}
+
+	async function permittedOrganizationIds(
+		current: Awaited<ReturnType<typeof authenticate>>,
+		permission: PermissionKey,
+	): Promise<string[] | null> {
+		if (!(await permitted(current, permission)) || !current) return [];
 		const roles = await deps.roles.listByTenant(current.tenant.id);
-		return (await deps.grants.listByUser(current.user.id)).some((grant) => {
+		const grants = await deps.grants.listByUser(current.user.id);
+		if (
+			grants.some((grant) =>
+				roles.some(
+					(role) =>
+						role.id === grant.roleId &&
+						(role.fixed === "owner" || role.fixed === "superAdmin"),
+				),
+			)
+		)
+			return null;
+		const permissionGrants = grants.filter((grant) => {
 			const role = roles.find((candidate) => candidate.id === grant.roleId);
 			return (
-				role?.fixed === "owner" ||
-				role?.fixed === "superAdmin" ||
-				(role?.permissions.includes(permission) &&
-					(grant.viewableOrganizationIds ?? []).includes(organizationId))
+				role?.permissions.includes(permission) ||
+				((permission === "inviteAndManageUsers" ||
+					permission === "manageOrganizations") &&
+					role?.permissions.includes("manageOrganizationsAndUsers"))
 			);
 		});
+		const organizations = await deps.organizations.listByTenant(
+			current.tenant.id,
+		);
+		if (hasRootOrganizationFullReach(permissionGrants, organizations))
+			return null;
+		const organizationGrants = new Map<string, boolean>();
+		for (const grant of permissionGrants)
+			for (const organizationId of grant.viewableOrganizationIds)
+				organizationGrants.set(
+					organizationId,
+					(organizationGrants.get(organizationId) ?? false) ||
+						grant.includeChildren,
+				);
+		return resolveUserRoleOrganizationVisibility(
+			[],
+			[...organizationGrants].map(([organizationId, includeChildren]) => ({
+				organizationId,
+				includeChildren,
+			})),
+			organizations,
+		);
 	}
 
 	async function isSuperAdmin(
@@ -170,6 +213,7 @@ export function createAuth(deps: FacilitatorDeps) {
 		requireAuth,
 		permitted,
 		permittedForOrganization,
+		permittedOrganizationIds,
 		isSuperAdmin,
 		invalidateOtherSessions,
 	};

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import MeetingsPresentation from "./adapter/presentation/MeetingsPresentation";
+import { useDocumentTitle } from "../useDocumentTitle";
 type Row = {
 	id: string;
 	title: string;
@@ -19,6 +20,7 @@ type Data = {
 	canChangeFacilitator: boolean;
 };
 export default function MeetingsPage({ tenantSlug }: { tenantSlug: string }) {
+	useDocumentTitle("会議");
 	const params = new URLSearchParams(location.search);
 	const [q, setQ] = useState(params.get("q") ?? "");
 	const [status, setStatus] = useState(params.get("status") ?? "");

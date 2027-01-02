@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import type { MeetingCameraImageUnavailableReason } from "../../../../domain/entity/MeetingCameraImageUnavailableReason";
+import type { MeetingBotFailureReason } from "../../../../domain/entity/MeetingBotFailureReason";
 
 type MinutesContent = {
 	summary: string[];
@@ -21,6 +23,21 @@ const minutesContentNormalize = (content: MinutesContent): MinutesContent =>
 		),
 	) as MinutesContent;
 
+const botFailureSentences: Record<MeetingBotFailureReason, string> = {
+	includedMeetingMinutesReached:
+		"会議時間の上限に達したため、参加しませんでした。",
+};
+
+const cameraImageUnavailableSentences: Record<
+	MeetingCameraImageUnavailableReason,
+	string
+> = {
+	fetchFailed:
+		"カメラの画像を取得できなかったため、画像なしで会議を行いました。",
+	unsupportedFormat:
+		"カメラの画像が PNG でも JPEG でもないため、画像なしで会議を行いました。",
+};
+
 export default function MeetingDetailPresentation({
 	meeting,
 	minutes,
@@ -28,6 +45,8 @@ export default function MeetingDetailPresentation({
 	consents,
 	canEditMinutes,
 	canDelete,
+	cameraImageUnavailableReason,
+	botFailureReason,
 	recording = null,
 	initialTab = "minutes",
 	initialQuery = "",
@@ -60,6 +79,8 @@ export default function MeetingDetailPresentation({
 	}[];
 	canEditMinutes: boolean;
 	canDelete: boolean;
+	cameraImageUnavailableReason?: MeetingCameraImageUnavailableReason;
+	botFailureReason?: MeetingBotFailureReason;
 	recording?: { thumbnailUrl: string; url: string } | null;
 	initialTab?: Tab;
 	initialQuery?: string;
@@ -138,6 +159,14 @@ export default function MeetingDetailPresentation({
 					<span>参加者 {meeting.participantCount}名</span>
 				</strong>
 			</p>
+			{cameraImageUnavailableReason && (
+				<p className="meeting-note">
+					{cameraImageUnavailableSentences[cameraImageUnavailableReason]}
+				</p>
+			)}
+			{botFailureReason && (
+				<p className="meeting-note">{botFailureSentences[botFailureReason]}</p>
+			)}
 			{recording && (
 				<div className="recording-player">
 					<video

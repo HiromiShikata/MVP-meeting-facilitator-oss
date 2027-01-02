@@ -1,6 +1,8 @@
 name = "facilitator-mvp"
 main = "worker.ts"
 compatibility_date = "2026-12-25"
+compatibility_flags = ["nodejs_compat"]
+routes = [{ pattern = "facilitator.uminoseisaku.com", custom_domain = true }]
 
 [triggers]
 crons = ["0 3 * * *", "* * * * *"]

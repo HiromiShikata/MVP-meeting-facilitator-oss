@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import HeaderBar from "./HeaderBar";
 import SidebarNavigation from "./SidebarNavigation";
+import type { PermissionKey } from "../../../../domain/entity/Permission";
 const NAVIGATION_BREAKPOINT = 1100;
 export type AppShellLayoutProps = {
 	children: ReactNode;
@@ -11,6 +12,8 @@ export type AppShellLayoutProps = {
 	isSuperAdmin: boolean;
 	userHref: string;
 	onLogout: () => void;
+	permissions?: readonly PermissionKey[];
+	paidSignUpEnabled?: boolean;
 };
 export default function AppShellLayout({
 	children,
@@ -21,6 +24,8 @@ export default function AppShellLayout({
 	isSuperAdmin,
 	userHref,
 	onLogout,
+	permissions,
+	paidSignUpEnabled,
 }: AppShellLayoutProps) {
 	const [navigationOpen, setNavigationOpen] = useState(false);
 	const [isMobile, setIsMobile] = useState(
@@ -49,6 +54,8 @@ export default function AppShellLayout({
 						isSuperAdmin={isSuperAdmin}
 						userHref={userHref}
 						onNavigate={() => setNavigationOpen(false)}
+						permissions={permissions}
+						paidSignUpEnabled={paidSignUpEnabled}
 					/>
 				</aside>
 			)}

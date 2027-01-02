@@ -2,6 +2,10 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import SettingsRolesPage from "./index";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
+import {
+	AuthConfigContext,
+	paidSignUpOnAuthConfig,
+} from "../../components/ui/paidSignUpFlag";
 
 vi.mock("../../adapter/repository/http/facilitatorApiClient", () => ({
 	facilitatorApiClient: vi.fn().mockResolvedValue({
@@ -23,7 +27,7 @@ describe("role list screen contract", () => {
 		expect(screen.getByText("3")).toBeInTheDocument();
 	});
 
-	it("shows all seven permissions for SuperAdmin", async () => {
+	const superAdminRole = () =>
 		vi.mocked(facilitatorApiClient).mockResolvedValueOnce({
 			roles: [
 				{
@@ -34,10 +38,27 @@ describe("role list screen contract", () => {
 				},
 			],
 		});
+
+	it("shows all eleven permissions for SuperAdmin when the paid sign-up flag is on", async () => {
+		superAdminRole();
+		render(
+			<AuthConfigContext.Provider value={paidSignUpOnAuthConfig}>
+				<SettingsRolesPage tenantSlug="kakuu" />
+			</AuthConfigContext.Provider>,
+		);
+		await waitFor(() =>
+			expect(screen.getByText("SuperAdmin")).toBeInTheDocument(),
+		);
+		expect(screen.getByText("11")).toBeInTheDocument();
+	});
+
+	it("shows the seven permissions the base shows for SuperAdmin when the flag is off", async () => {
+		superAdminRole();
 		render(<SettingsRolesPage tenantSlug="kakuu" />);
 		await waitFor(() =>
 			expect(screen.getByText("SuperAdmin")).toBeInTheDocument(),
 		);
 		expect(screen.getByText("7")).toBeInTheDocument();
+		expect(screen.queryByText("11")).toBeNull();
 	});
 });

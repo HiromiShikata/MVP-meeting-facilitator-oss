@@ -17,9 +17,11 @@ import type {
 	GoogleIdentityRepository,
 } from "../../../domain/usecase/adapter-interface/repository";
 import type { User } from "../../../domain/entity/User";
+import type { LoginChallengeDependencies } from "../../../domain/usecase/UserLoginChallengeCreate";
 import type { MeetingBotStopper } from "../../../domain/usecase/adapter-interface/MeetingBotStarter";
 
 export type FacilitatorDeps = {
+	loginChallenge: LoginChallengeDependencies;
 	users: UserRepository;
 	sessions: SessionRepository;
 	invitations: InvitationRepository;
@@ -79,6 +81,8 @@ export const ERROR_STATUS: Record<string, ContentfulStatusCode> = {
 	invitationNotFound: 404,
 	invalidEmail: 422,
 	emailAlreadyRegistered: 409,
+	twoFactorDisableLocked: 429,
+	twoFactorKeyMissing: 503,
 };
 
 export type PublicUser = Pick<

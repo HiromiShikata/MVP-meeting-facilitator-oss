@@ -3,9 +3,11 @@ import { Dialog, DialogContent, DialogTitle } from "../../components/ui";
 import TenantListTable from "./adapter/presentation/TenantListTable";
 import TenantCreateForm from "./adapter/presentation/TenantCreateForm";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
+import { useDocumentTitle } from "../useDocumentTitle";
 type Tenant = { slug: string; companyName: string; status: string };
 export type AdminTenantsPageProps = { tenantSlug: string };
 export default function AdminTenantsPage(_props: AdminTenantsPageProps) {
+	useDocumentTitle("テナント一覧");
 	const [tenants, setTenants] = useState<Tenant[]>([]);
 	const [open, setOpen] = useState(false);
 	const [created, setCreated] = useState<Tenant>();

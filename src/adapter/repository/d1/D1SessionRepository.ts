@@ -1,5 +1,6 @@
 import type { Session } from "../../../domain/entity/Session";
 import type { SessionRepository } from "../../../domain/usecase/adapter-interface/repository";
+import type { UserSessionRevocationRepository } from "../../../domain/usecase/adapter-interface/repository/UserSessionRevocationRepository";
 
 type Database = {
 	prepare(query: string): {
@@ -24,7 +25,9 @@ const mapSession = (row: SessionRow): Session => ({
 	expiresAtIso: row.expires_at_iso,
 });
 
-export class D1SessionRepository implements SessionRepository {
+export class D1SessionRepository
+	implements SessionRepository, UserSessionRevocationRepository
+{
 	constructor(private readonly database: Database) {}
 
 	async save(session: Session) {
@@ -70,6 +73,13 @@ export class D1SessionRepository implements SessionRepository {
 		await this.database
 			.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
 			.bind(userId, tokenHash)
+			.run();
+	}
+
+	async deleteAllByUserId(userId: string) {
+		await this.database
+			.prepare("DELETE FROM sessions WHERE user_id = ?")
+			.bind(userId)
 			.run();
 	}
 }

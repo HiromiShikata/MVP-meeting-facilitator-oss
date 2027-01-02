@@ -1,3 +1,4 @@
+import { normalizeEmailAddress } from "./EmailAddress";
 export type CsvError = { line: number; message: string };
 export type UserCsvRow = {
 	name: string;
@@ -30,9 +31,10 @@ export function parseUserCsv(text: string): UserCsvResult {
 			errors.push({ line, message: "CSV row must contain five columns" });
 			continue;
 		}
-		const [name, email, organizationName, roleName, viewable] = columns.map(
+		const [name, rawEmail, organizationName, roleName, viewable] = columns.map(
 			(column) => column.trim(),
 		);
+		const email = normalizeEmailAddress(rawEmail ?? "");
 		if (!name) errors.push({ line, message: "Name is required" });
 		if (!email || !EMAIL.test(email))
 			errors.push({ line, message: "A valid email is required" });

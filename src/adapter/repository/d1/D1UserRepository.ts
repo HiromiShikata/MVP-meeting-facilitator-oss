@@ -1,3 +1,7 @@
+import {
+	assertOneAccountPerTenant,
+	normalizeEmailAddress,
+} from "../../../domain/entity/EmailAddress";
 import type { User } from "../../../domain/entity/User";
 import type { UserRepository } from "../../../domain/usecase/adapter-interface/repository";
 import type { D1RepositoryDatabase } from "./D1RepositoryDatabase";
@@ -25,20 +29,24 @@ export class D1UserRepository implements UserRepository {
 	async findByTenantAndEmail(tenantId: string, email: string) {
 		const r = await this.db
 			.prepare(
-				"SELECT id, tenant_id, name, email, organization_id, status, password_hash FROM users WHERE tenant_id = ? AND email = ?",
+				"SELECT id, tenant_id, name, email, organization_id, status, password_hash FROM users WHERE tenant_id = ? AND LOWER(email) = ? ORDER BY id",
 			)
-			.bind(tenantId, email)
-			.first<Row>();
-		return r ? map(r) : null;
+			.bind(tenantId, normalizeEmailAddress(email))
+			.all<Row>();
+		const users = r.results.map(map);
+		assertOneAccountPerTenant(users);
+		return users[0] ?? null;
 	}
 	async findAllByEmail(email: string) {
 		const r = await this.db
 			.prepare(
-				"SELECT id, tenant_id, name, email, organization_id, status, password_hash FROM users WHERE email = ? ORDER BY id",
+				"SELECT id, tenant_id, name, email, organization_id, status, password_hash FROM users WHERE LOWER(email) = ? ORDER BY id",
 			)
-			.bind(email)
+			.bind(normalizeEmailAddress(email))
 			.all<Row>();
-		return r.results.map(map);
+		const users = r.results.map(map);
+		assertOneAccountPerTenant(users);
+		return users;
 	}
 	async findById(userId: string) {
 		const r = await this.db

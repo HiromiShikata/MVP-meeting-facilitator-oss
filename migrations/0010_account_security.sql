@@ -1,0 +1,3 @@
+CREATE TABLE user_password_resets (user_id TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at_iso TEXT NOT NULL, failed_attempts INTEGER NOT NULL DEFAULT 0, used_at_iso TEXT);
+CREATE TABLE user_two_factor_authentications (user_id TEXT PRIMARY KEY, encrypted_secret TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, last_used_time_step INTEGER, backup_code_hashes_json TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE user_login_challenges (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, tenant_id TEXT NOT NULL, expires_at_iso TEXT NOT NULL, failed_attempts INTEGER NOT NULL DEFAULT 0, used_at_iso TEXT);

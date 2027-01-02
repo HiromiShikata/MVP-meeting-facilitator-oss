@@ -334,13 +334,41 @@ describe("foundation UI acceptance criteria", () => {
 	it("keeps the four administrative tables on the shared table treatment", () => {
 		render(
 			<div>
-				<UserListTable rows={[]} onSelect={vi.fn()} />
-				<OrganizationTree rows={[]} />
-				<RoleListTable roles={[]} tenantSlug="kakuu" />
-				<TenantListTable tenants={[]} onSelect={vi.fn()} />
+				<UserListTable
+					rows={[
+						{
+							id: "user-a",
+							name: "青山花子",
+							email: "aoyama.hanako@kakuu.example",
+							organizationName: "本社",
+							roleNames: ["Owner"],
+							status: "active",
+						},
+					]}
+					onSelect={vi.fn()}
+				/>
+				<OrganizationTree
+					rows={[{ id: "org-a", name: "本社", memberCount: 1, depth: 0 }]}
+				/>
+				<RoleListTable
+					roles={[{ id: "owner", name: "Owner" }]}
+					tenantSlug="kakuu"
+				/>
+				<TenantListTable
+					tenants={[
+						{
+							slug: "kakuu",
+							companyName: "架空商事株式会社",
+							status: "active",
+						},
+					]}
+					onSelect={vi.fn()}
+				/>
 			</div>,
 		);
-		for (const table of screen.getAllByRole("table")) {
+		const tables = screen.getAllByRole("table");
+		expect(tables).toHaveLength(4);
+		for (const table of tables) {
 			expect(table).toHaveClass("ui-table");
 		}
 	});
@@ -365,11 +393,15 @@ describe("foundation UI acceptance criteria", () => {
 				/>
 			</div>,
 		);
-		for (const label of screen
-			.getAllByRole("textbox")
-			.map((input) => input.closest("label"))) {
-			expect(label).not.toBeNull();
-			expect(label).toHaveStyle({ display: "grid" });
+		for (const input of screen.getAllByRole<HTMLInputElement>("textbox")) {
+			const label = input.labels?.[0];
+			if (label === undefined) throw new Error(`${input.name} has no label`);
+			if (label.contains(input)) {
+				expect(label).toHaveStyle({ display: "grid" });
+				continue;
+			}
+			expect(input.closest(".form-stack")).not.toBeNull();
+			expect(label.nextElementSibling).toBe(input);
 		}
 	});
 

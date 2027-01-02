@@ -1,6 +1,7 @@
 {
 	"name": "facilitator",
 	"private": true,
+	"license": "MIT",
 	"scripts": {
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit",
@@ -43,10 +44,16 @@
 		"@radix-ui/react-slot": "^1.5.4",
 		"@radix-ui/react-tabs": "^1.2.6",
 		"@radix-ui/react-tooltip": "^1.5.1",
+		"@types/qrcode": "^1.5.6",
+		"@xmldom/xmldom": "^0.9.12",
 		"class-variance-authority": "^0.7.1",
 		"clsx": "^2.1.1",
 		"lucide-react": "^1.96.0",
+		"qrcode": "^1.5.4",
+		"react-markdown": "10.1.0",
+		"remark-gfm": "4.0.1",
 		"tailwind-merge": "^3.7.3",
-		"tailwindcss": "^4.3.5"
+		"tailwindcss": "^4.3.5",
+		"xml-crypto": "^6.4.0"
 	}
 }

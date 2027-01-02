@@ -6,6 +6,7 @@ import type {
 	UserRepository,
 } from "./adapter-interface/repository";
 import { hashToken as defaultHashToken } from "./tokenHash";
+import type { User } from "../entity/User";
 type Dependencies = {
 	users: UserRepository;
 	sessions: SessionRepository;
@@ -14,6 +15,7 @@ type Dependencies = {
 	newSessionToken: () => string;
 	hashToken?: (value: string) => Promise<string>;
 	verifyPassword?: (value: string, hashed: string) => Promise<boolean>;
+	secondFactorChallenge?: (user: User) => Promise<string | null>;
 };
 export async function UserLogin(
 	deps: Dependencies,
@@ -44,6 +46,15 @@ export async function UserLogin(
 		return { ok: false as const, reason: "tenantStopped" as const };
 	if (user.status === "suspended")
 		return { ok: false as const, reason: "userSuspended" as const };
+	const challengeToken = deps.secondFactorChallenge
+		? await deps.secondFactorChallenge(user)
+		: null;
+	if (challengeToken !== null)
+		return {
+			ok: true as const,
+			twoFactorRequired: true as const,
+			challengeToken,
+		};
 	const sessionToken = deps.newSessionToken();
 	const now = Date.parse(deps.clock.nowIso());
 	await deps.sessions.save({

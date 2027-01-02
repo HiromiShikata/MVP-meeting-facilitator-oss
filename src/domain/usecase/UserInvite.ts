@@ -4,6 +4,7 @@ import type {
 	OrganizationRepository,
 	UserRepository,
 } from "./adapter-interface/repository";
+import { normalizeEmailAddress } from "../entity/EmailAddress";
 import { hashToken as defaultHashToken } from "./tokenHash";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export async function UserInvite(
@@ -24,19 +25,17 @@ export async function UserInvite(
 		expiresInHours: number;
 	},
 ) {
-	if (!EMAIL.test(input.email))
+	const email = normalizeEmailAddress(input.email);
+	if (!EMAIL.test(email))
 		return { ok: false as const, reason: "invalidEmail" as const };
-	const existing = await deps.users.findByTenantAndEmail(
-		input.tenantId,
-		input.email,
-	);
+	const existing = await deps.users.findByTenantAndEmail(input.tenantId, email);
 	if (existing)
 		return { ok: false as const, reason: "emailAlreadyRegistered" as const };
 	const user = existing ?? {
 		id: crypto.randomUUID(),
 		tenantId: input.tenantId,
 		name: input.name,
-		email: input.email,
+		email,
 		organizationId: input.organizationId,
 		status: "active" as const,
 		passwordHash: null,
@@ -48,7 +47,7 @@ export async function UserInvite(
 	await deps.invitations.save({
 		tokenHash: await (deps.hashToken ?? defaultHashToken)(token),
 		tenantId: input.tenantId,
-		email: input.email,
+		email,
 		roleIds: [...input.roleIds],
 		expiresAtIso: new Date(
 			Date.parse(deps.clock.nowIso()) + input.expiresInHours * 3600000,

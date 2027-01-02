@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { usePaidSignUpEnabled } from "../../../../components/ui/paidSignUpFlag";
+import { useViewportWidthAtMost } from "../../../../components/ui/useViewportWidthAtMost";
 import { MeetingStatusLabelGet } from "../../../../domain/entity/MeetingStatus";
 type Row = {
 	id: string;
@@ -45,7 +46,9 @@ export default function MeetingsPresentation({
 	onFilterChange,
 	onFacilitatorChange,
 }: Props) {
-	const [mobile] = useState(() => window.innerWidth <= 900);
+	const paidSignUpEnabled = usePaidSignUpEnabled();
+	const emptyMessageShown = paidSignUpEnabled && rows.length === 0;
+	const mobile = useViewportWidthAtMost(900);
 	const editor = (row: Row) =>
 		canChangeFacilitator && row.status !== "notJoining" ? (
 			<select
@@ -118,7 +121,8 @@ export default function MeetingsPresentation({
 					))}
 				</select>
 			</div>
-			{!mobile && (
+			{emptyMessageShown && <p>会議はありません</p>}
+			{!emptyMessageShown && !mobile && (
 				<div className="meeting-desktop-list">
 					<table className="meeting-table">
 						<thead>
@@ -154,7 +158,7 @@ export default function MeetingsPresentation({
 					</table>
 				</div>
 			)}
-			{mobile && (
+			{!emptyMessageShown && mobile && (
 				<div className="meeting-mobile-list">
 					<div className="meeting-cards">
 						{rows.map((row) => (

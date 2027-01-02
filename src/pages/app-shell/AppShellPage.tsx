@@ -1,36 +1,121 @@
+import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
+import { productName } from "../../domain/productName";
+import ManagementScreenRefusal from "./adapter/presentation/ManagementScreenRefusal";
 import AppShellLayout from "./adapter/presentation/AppShellLayout";
 import { useSessionRead } from "./adapter/repository/useSessionRead";
-import type { AppRoute } from "./domain/appRoute";
+import {
+	isPaidOnlyRoute,
+	isStopExemptRoute,
+	type ShellAppRoute,
+} from "./domain/appRoute";
+import {
+	managementRouteRefusal,
+	type ManagementRouteRefusal,
+} from "./domain/managementRoutePermission";
+import TenantAccessStoppedPage from "../tenant-access-stopped";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
 import MeetingsPage from "../meetings";
 import FacilitatorsPage from "../facilitators";
 import MeetingDetailPage from "../meeting-detail";
 import FacilitatorDetailPage from "../facilitator-detail";
+import { useDocumentTitle } from "../useDocumentTitle";
+import {
+	AuthConfigContext,
+	rememberedPaidSignUpEnabled,
+	rememberPaidSignUpEnabled,
+	usePaidSignUpEnabled,
+} from "../../components/ui/paidSignUpFlag";
+import AppShellLoadingFrame from "./adapter/presentation/AppShellLoadingFrame";
 export type AppShellPageProps = {
-	route: Exclude<AppRoute, { screen: "login" | "invitationAccept" }>;
+	route: ShellAppRoute;
 };
 export default function AppShellPage({ route }: AppShellPageProps) {
-	const { session, loading } = useSessionRead();
-	if (loading) return <p>読み込み中</p>;
+	const state = useSessionRead();
+	const { session } = state;
+	useLayoutEffect(() => {
+		if (session?.paidSignUpEnabled === true)
+			document.documentElement.setAttribute("data-paid-sign-up", "on");
+		else document.documentElement.removeAttribute("data-paid-sign-up");
+		if (session !== null) rememberPaidSignUpEnabled(session.paidSignUpEnabled);
+	}, [session]);
+	return (
+		<AuthConfigContext.Provider
+			value={
+				session === null
+					? null
+					: {
+							googleLogin: false,
+							paidSignUpEnabled: session.paidSignUpEnabled,
+						}
+			}
+		>
+			<AppShellContent route={route} state={state} />
+		</AuthConfigContext.Provider>
+	);
+}
+
+function AppShellContent({
+	route,
+	state,
+}: AppShellPageProps & { state: ReturnType<typeof useSessionRead> }) {
+	useDocumentTitle(route.screen === "notFound" ? "ページが見つかりません" : "");
+	const paidSignUpEnabled = usePaidSignUpEnabled();
+	const { session, loading } = state;
+	if (loading)
+		return rememberedPaidSignUpEnabled() ? (
+			<AuthConfigContext.Provider
+				value={{ googleLogin: false, paidSignUpEnabled: true }}
+			>
+				<AppShellLoadingFrame productName={productName} />
+			</AuthConfigContext.Provider>
+		) : (
+			<p>読み込み中</p>
+		);
 	if (!session) {
 		location.href = "/login";
 		return null;
 	}
-	const content =
-		route.screen === "account" ? (
+	const visibleRoute: ShellAppRoute =
+		isPaidOnlyRoute(route) && !paidSignUpEnabled
+			? { screen: "notFound" }
+			: route;
+	const refusal = managementRouteRefusal(
+		visibleRoute.screen,
+		session.permissions,
+	);
+	const routeContent =
+		refusal !== null ? (
+			<ManagementRefusedContent {...refusal} />
+		) : visibleRoute.screen === "account" ? (
 			<AccountContent tenantSlug={session.tenantSlug} />
 		) : (
-			<RouteContent route={route} tenantSlug={session.tenantSlug} />
+			<RouteContent route={visibleRoute} tenantSlug={session.tenantSlug} />
 		);
+	const content = (
+		<TenantAccessStoppedPage
+			tenantName={session.tenantName}
+			tenantSlug={session.tenantSlug}
+			permissions={session.permissions}
+			stop={
+				paidSignUpEnabled && !isStopExemptRoute(visibleRoute)
+					? session.tenantAccessStop
+					: null
+			}
+		>
+			{routeContent}
+		</TenantAccessStoppedPage>
+	);
 	return (
 		<AppShellLayout
-			productName="Facilitator"
+			productName={productName}
 			tenantName={session.tenantName}
 			userName={session.name}
 			tenantSlug={session.tenantSlug}
 			isSuperAdmin={session.isSuperAdmin}
 			userHref={`/${session.tenantSlug}/settings/users?q=&organization=`}
+			permissions={session.permissions}
+			paidSignUpEnabled={paidSignUpEnabled}
 			onLogout={() => {
 				void facilitatorApiClient("/logout", { method: "POST" });
 			}}
@@ -39,6 +124,10 @@ export default function AppShellPage({ route }: AppShellPageProps) {
 		</AppShellLayout>
 	);
 }
+function ManagementRefusedContent({ title, message }: ManagementRouteRefusal) {
+	useDocumentTitle(title);
+	return <ManagementScreenRefusal title={title} message={message} />;
+}
 function AccountContent({ tenantSlug }: { tenantSlug: string }) {
 	return <AccountPage tenantSlug={tenantSlug} />;
 }
@@ -46,10 +135,7 @@ function RouteContent({
 	route,
 	tenantSlug,
 }: {
-	route: Exclude<
-		AppRoute,
-		{ screen: "login" | "invitationAccept" | "account" }
-	>;
+	route: Exclude<ShellAppRoute, { screen: "account" }>;
 	tenantSlug: string;
 }): ReactNode {
 	switch (route.screen) {
@@ -101,11 +187,26 @@ function RouteContent({
 			return (
 				<AdminTenantDetailPage tenantSlug={tenantSlug} slug={route.slug} />
 			);
+		case "settingsBilling":
+			return <SettingsBillingPage tenantSlug={route.tenantSlug} />;
+		case "settingsDataExport":
+			return <SettingsDataExportPage />;
+		case "settingsSecurity":
+			return <SettingsSecurityPage />;
+		case "settingsSso":
+			return <SettingsSsoPage />;
+		case "settingsAuditLog":
+			return <SettingsAuditLogPage />;
 		case "notFound":
 			return <p>ページが見つかりません</p>;
 	}
 }
 import AccountPage from "../account";
+import SettingsAuditLogPage from "../settings-audit-log";
+import SettingsBillingPage from "../settings-billing";
+import SettingsDataExportPage from "../settings-data-export";
+import SettingsSecurityPage from "../settings-security";
+import SettingsSsoPage from "../settings-sso";
 import AdminTenantDetailPage from "../admin-tenant-detail";
 import AdminTenantsPage from "../admin-tenants";
 import SettingsOrganizationsPage from "../settings-organizations";

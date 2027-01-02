@@ -1,0 +1,49 @@
+.terms-document-meta {
+	margin-bottom: var(--space-4);
+}
+.terms-document-body {
+	color: var(--color-text);
+	line-height: 1.8;
+	overflow-wrap: anywhere;
+}
+.terms-document-body h3 {
+	margin: var(--space-6) 0 var(--space-3);
+	font-size: var(--font-size-section);
+}
+.terms-document-body h4 {
+	margin: var(--space-5) 0 var(--space-2);
+	font-size: var(--font-size-body);
+}
+.terms-document-body h5 {
+	margin: var(--space-4) 0 var(--space-2);
+	font-size: var(--font-size-control);
+}
+.terms-document-body p,
+.terms-document-body ul,
+.terms-document-body ol {
+	margin: 0 0 var(--space-3);
+}
+.terms-document-body ul,
+.terms-document-body ol {
+	padding-left: 1.5em;
+}
+.terms-document-body a {
+	overflow-wrap: anywhere;
+}
+.terms-table-scroll {
+	max-width: 100%;
+	margin: 0 0 var(--space-4);
+	overflow-x: auto;
+	border: 1px solid var(--color-divider);
+	border-radius: var(--radius-md);
+}
+.terms-table-scroll table {
+	width: max-content;
+	min-width: 100%;
+}
+.terms-table-scroll th,
+.terms-table-scroll td {
+	min-width: 6em;
+	vertical-align: top;
+	overflow-wrap: anywhere;
+}

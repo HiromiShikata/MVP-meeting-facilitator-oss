@@ -10,6 +10,8 @@ import UserListTable from "./adapter/presentation/UserListTable";
 import UserInviteDialog from "./adapter/presentation/UserInviteDialog";
 import CsvUploadConfirmationDialog from "../settings-organizations/adapter/presentation/CsvUploadConfirmationDialog";
 import { facilitatorApiClient } from "../../adapter/repository/http/facilitatorApiClient";
+import { useDocumentTitle } from "../useDocumentTitle";
+import { usePaidSignUpEnabled } from "../../components/ui/paidSignUpFlag";
 type Org = { id: string; name: string; parentId: string | null };
 type Role = { id: string; name: string; fixed?: string | null };
 type User = {
@@ -34,6 +36,8 @@ export type SettingsUsersPageProps = { tenantSlug: string };
 export default function SettingsUsersPage({
 	tenantSlug,
 }: SettingsUsersPageProps) {
+	useDocumentTitle("ユーザー");
+	const paidSignUpEnabled = usePaidSignUpEnabled();
 	const [users, setUsers] = useState<User[]>([]);
 	const [orgs, setOrgs] = useState<Org[]>([]);
 	const [roles, setRoles] = useState<Role[]>([]);
@@ -47,15 +51,17 @@ export default function SettingsUsersPage({
 			if (search.has(key)) filters.set(key, search.get(key) || "");
 		}
 		const userPath = filters.toString() ? `/users?${filters}` : "/users";
-		return Promise.all([
-			facilitatorApiClient<{ users: User[] }>(userPath),
-			facilitatorApiClient<{ organizations: Org[] }>("/organizations"),
-			facilitatorApiClient<{ roles: Role[] }>("/roles"),
-		]).then(([u, o, r]) => {
+		const usersRequest = facilitatorApiClient<{ users: User[] }>(userPath);
+		const organizationsRequest = facilitatorApiClient<{ organizations: Org[] }>(
+			"/organizations",
+		);
+		void Promise.all([usersRequest, organizationsRequest]).then(([u, o]) => {
 			setUsers(u.users || []);
 			setOrgs(o.organizations || []);
-			setRoles(r.roles || []);
 		});
+		void facilitatorApiClient<{ roles: Role[] }>("/roles")
+			.then((r) => setRoles(r.roles || []))
+			.catch(() => setRoles([]));
 	};
 	useEffect(() => {
 		void load();
@@ -63,19 +69,28 @@ export default function SettingsUsersPage({
 	useEffect(() => {
 		if (link) setInvite(false);
 	}, [link]);
+	const headerButtons = (
+		<>
+			<button type="button" onClick={() => setInvite(true)}>
+				招待
+			</button>
+			<button
+				type="button"
+				onClick={() => document.getElementById("user-csv")?.click()}
+			>
+				CSV をアップロード
+			</button>
+		</>
+	);
 	return (
 		<>
 			<div className="page-heading">
 				<h1>ユーザー</h1>
-				<button type="button" onClick={() => setInvite(true)}>
-					招待
-				</button>
-				<button
-					type="button"
-					onClick={() => document.getElementById("user-csv")?.click()}
-				>
-					CSV をアップロード
-				</button>
+				{paidSignUpEnabled ? (
+					<div className="actions">{headerButtons}</div>
+				) : (
+					headerButtons
+				)}
 				<input
 					id="user-csv"
 					type="file"
@@ -88,6 +103,7 @@ export default function SettingsUsersPage({
 				/>
 			</div>
 			<UserListTable
+				tenantSlug={tenantSlug}
 				rows={users.map((user) => ({
 					...user,
 					organizationName:

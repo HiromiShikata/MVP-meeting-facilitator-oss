@@ -20,6 +20,88 @@ const invitation = {
 } as const;
 
 describe("meeting invitation use cases", () => {
+	it.each([
+		{
+			name: "zero top-level organizations",
+			organizations: [],
+			expectedOrganizationId: null,
+		},
+		{
+			name: "one top-level organization",
+			organizations: [
+				{ id: "org-root", tenantId: "tenant-a", name: "Root", parentId: null },
+			],
+			expectedOrganizationId: "org-root",
+		},
+		{
+			name: "two or more top-level organizations",
+			organizations: [
+				{
+					id: "org-root-a",
+					tenantId: "tenant-a",
+					name: "Root A",
+					parentId: null,
+				},
+				{
+					id: "org-root-b",
+					tenantId: "tenant-a",
+					name: "Root B",
+					parentId: null,
+				},
+			],
+			expectedOrganizationId: null,
+		},
+	])(
+		"derives the root organization for $name",
+		async ({ organizations, expectedOrganizationId }) => {
+			const { MeetingInvitationStore } = await import(
+				"./MeetingInvitationStore"
+			);
+			const meetings = new InMemoryMeetingRepository();
+			const store = new MeetingInvitationStore({
+				botAddress: "bot@example.com",
+				tenants: new InMemoryTenantRepository([
+					{
+						id: "tenant-a",
+						slug: "alpha",
+						companyName: "Alpha",
+						status: "active",
+						mailDomain: "example.com",
+						retentionDays: 90,
+					},
+				]),
+				meetings,
+				facilitators: new InMemoryMeetingFacilitatorRepository(),
+				users: new InMemoryUserRepository([
+					{
+						id: "user-a",
+						tenantId: "tenant-a",
+						name: "Owner",
+						email: "owner@example.com",
+						organizationId: null,
+						status: "active",
+						passwordHash: null,
+					},
+				]),
+				organizations: new InMemoryOrganizationRepository(organizations),
+			});
+
+			if (expectedOrganizationId === null) {
+				await expect(store.run(invitation)).rejects.toThrow(
+					"the tenant has no single top-level organization to hold the meeting",
+				);
+				return;
+			}
+
+			const stored = await store.run(invitation);
+			expect(stored.outcome).toBe("stored");
+			if (stored.outcome !== "stored") return;
+			expect((await meetings.findById(stored.meetingId))?.organizationId).toBe(
+				expectedOrganizationId,
+			);
+		},
+	);
+
 	it("stores through saveFromInvitation and replaces participants only after save", async () => {
 		const { MeetingInvitationStore } = await import("./MeetingInvitationStore");
 		const meetings = new InMemoryMeetingRepository();

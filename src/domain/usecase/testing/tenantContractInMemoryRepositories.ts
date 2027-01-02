@@ -36,6 +36,11 @@ export class InMemoryTenantContractRepository
 	async save(contract: TenantContract) {
 		this.rows.set(contract.tenantId, contract);
 	}
+	async insertIfAbsent(contract: TenantContract) {
+		if (this.rows.has(contract.tenantId)) return false;
+		this.rows.set(contract.tenantId, contract);
+		return true;
+	}
 	async saveIfLastStripeEventIs(
 		contract: TenantContract,
 		expectedLastStripeEventAtIso: string | null,

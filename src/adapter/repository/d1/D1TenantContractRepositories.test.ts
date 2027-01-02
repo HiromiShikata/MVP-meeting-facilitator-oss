@@ -148,6 +148,16 @@ describe("D1TenantContractRepository", () => {
 		);
 	});
 
+	it("inserts a contract only when no row exists and keeps the stored row otherwise", async () => {
+		const repository = new D1TenantContractRepository(createDatabase());
+		const stored = contractOf("tenant-a", { planId: "standard" });
+		expect(await repository.insertIfAbsent(stored)).toBe(true);
+		expect(
+			await repository.insertIfAbsent(contractOf("tenant-a", { planId: "" })),
+		).toBe(false);
+		expect(await repository.findByTenantId("tenant-a")).toEqual(stored);
+	});
+
 	it("lists only ended contracts whose deletion day has come", async () => {
 		const repository = new D1TenantContractRepository(createDatabase());
 		await repository.save(

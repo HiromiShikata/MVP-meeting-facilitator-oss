@@ -1271,3 +1271,34 @@ describe("billing saves keep webhook writes that leave the last event time uncha
 		});
 	});
 });
+
+describe("POST /billing/checkout does not overwrite a contract stored after its read", () => {
+	it("answers checkoutInProgress and keeps the stored contract when a row appears between the reads", async () => {
+		const setupResult = setup([]);
+		const repository = setupResult.contractRepository;
+		const readContract = repository.findByTenantId.bind(repository);
+		let reads = 0;
+		repository.findByTenantId = async (tenantId: string) => {
+			reads += 1;
+			if (reads !== 2) return readContract(tenantId);
+			repository.rows.set(
+				tenantId,
+				contractOf(tenantId, "awaitingPayment", {
+					planId: "",
+					stripeSubscriptionId: null,
+					stripeCustomerId: null,
+				}),
+			);
+			return null;
+		};
+		const response = await checkout(setupResult.app);
+		expect(response.status).toBe(409);
+		expect(await response.json()).toEqual({
+			error: { code: "checkoutInProgress" },
+		});
+		expect(await repository.findByTenantId("tenant-a")).toMatchObject({
+			planId: "",
+			status: "awaitingPayment",
+		});
+	});
+});

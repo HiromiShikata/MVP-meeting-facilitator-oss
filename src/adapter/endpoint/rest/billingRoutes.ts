@@ -229,7 +229,8 @@ export function createBillingRoutes(deps: BillingRouteDeps, auth: BillingAuth) {
 				existing.lastStripeEventAtIso,
 			);
 			if (!saved) return errorJson(context, "checkoutInProgress", 409);
-		} else await deps.contracts.save(nextContract);
+		} else if (!(await deps.contracts.insertIfAbsent(nextContract)))
+			return errorJson(context, "checkoutInProgress", 409);
 		if (reusedSessionUrl !== null)
 			return context.json({ url: reusedSessionUrl });
 		if (currentSession?.status === "complete")

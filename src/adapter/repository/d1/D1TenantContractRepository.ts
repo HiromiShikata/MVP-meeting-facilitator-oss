@@ -101,6 +101,33 @@ export class D1TenantContractRepository implements TenantContractRepository {
 			.run();
 	}
 
+	async insertIfAbsent(contract: TenantContract) {
+		const row = await this.db
+			.prepare(
+				`INSERT INTO tenant_contracts (${COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(tenant_id) DO NOTHING RETURNING tenant_id`,
+			)
+			.bind(
+				contract.tenantId,
+				contract.planId,
+				contract.status,
+				contract.currentPeriodStartIso,
+				contract.currentPeriodEndIso,
+				contract.cancelRequestedAtIso,
+				contract.deletionScheduledAtIso,
+				contract.stripeCustomerId,
+				contract.stripeSubscriptionId,
+				contract.lastStripeEventAtIso,
+				contract.stoppedAtIso ?? null,
+				contract.lastSubscriptionEventAtIso ?? null,
+				contract.lastPeriodEventAtIso ?? null,
+				contract.cancelResumedAtIso ?? null,
+				JSON.stringify(contract.cancelRequestTimesIso ?? []),
+				contract.revision ?? 0,
+			)
+			.first<{ tenant_id: string }>();
+		return row !== null;
+	}
+
 	async saveIfLastStripeEventIs(
 		contract: TenantContract,
 		expectedLastStripeEventAtIso: string | null,

@@ -18,5 +18,5 @@ export async function TenantContractStart(
 		stripeSubscriptionId: null,
 		lastStripeEventAtIso: null,
 	};
-	await deps.contracts.save(contract);
+	await deps.contracts.insertIfAbsent(contract);
 }

@@ -1,6 +1,7 @@
 name: Deploy
 # Manual only: a merge to main never deploies to production.
-# The production deploy needs owner approval for the Cloudflare resources and secrets.
+# A production run is refused before any secret is used unless both the actor and the
+# triggering actor are the repository owner (scripts/check-production-deploy-actor.mjs).
 on:
   workflow_dispatch:
     inputs:
@@ -19,6 +20,12 @@ jobs:
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
+      - run: node scripts/check-production-deploy-actor.mjs
+        env:
+          TARGET: "${{ inputs.target }}"
+          REPOSITORY_OWNER: "${{ github.repository_owner }}"
+          ACTOR: "${{ github.actor }}"
+          TRIGGERING_ACTOR: "${{ github.triggering_actor }}"
       - if: inputs.target == 'production'
         run: node scripts/prepare-production-deploy.mjs wrangler.toml
         env:

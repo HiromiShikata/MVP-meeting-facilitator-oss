@@ -92,7 +92,7 @@ describe("scheduled worker", () => {
 		);
 	});
 
-	it("runs retention only for the existing 03:00 cron", async () => {
+	it("runs retention for the enabled 03:00 cron", async () => {
 		retentionRun.mockClear();
 		dueRun.mockClear();
 		await handler.scheduled(
@@ -191,6 +191,25 @@ describe("open worker fetch", () => {
 			expect(await response.text()).toBe(staticFiles[path].body);
 		},
 	);
+
+	it("falls back to the app index for a POST asset request after reading its body", async () => {
+		const assets = vi.fn(async (request: Request) => {
+			await request.text();
+			return new URL(request.url).pathname === "/"
+				? new Response(indexHtml)
+				: new Response("not found", { status: 404 });
+		});
+		const env = { ...openEnvironment(), ASSETS: { fetch: assets } } as never;
+
+		const response = await send("/kakuu/meetings", env, {
+			method: "POST",
+			body: "meeting details",
+		});
+
+		expect(response.status).toBe(200);
+		expect(await response.text()).toBe(indexHtml);
+		expect(assets).toHaveBeenCalledTimes(2);
+	});
 });
 
 describe.each(closedValues)("closed worker ($name)", ({ bindings }) => {
@@ -261,12 +280,11 @@ describe.each(closedValues)("closed worker ($name)", ({ bindings }) => {
 		expect(dueRun).not.toHaveBeenCalled();
 	});
 
-	it("still purges expired records on the 03:00 cron", async () => {
+	it("does not purge expired records on the 03:00 cron when closed", async () => {
 		retentionRun.mockClear();
 		const { env } = closedEnvironment(bindings);
 		const scheduledTime = Date.parse("2026-12-28T03:00:00Z");
 		await handler.scheduled({ cron: "0 3 * * *", scheduledTime }, env);
-		expect(retentionRun).toHaveBeenCalledOnce();
-		expect(retentionRun).toHaveBeenCalledWith(new Date(scheduledTime));
+		expect(retentionRun).not.toHaveBeenCalled();
 	});
 });

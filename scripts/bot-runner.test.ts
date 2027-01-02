@@ -679,14 +679,13 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 		const consentBot = join(workDir, "consent-bot.mjs");
 		await writeFile(
 			consentBot,
-			`import { appendFile, writeFile } from "node:fs/promises";
+			`import { writeFile } from "node:fs/promises";
 const path = process.argv[2];
-await writeFile(path, JSON.stringify({ question: "recording-and-transcription", state: { phase: "refused" }, participant: "unidentified" }));
-await new Promise((resolve) => setTimeout(resolve, 1200));
-await appendFile(path, "\\n" + JSON.stringify({ question: "transcription", state: { phase: "refused" }, participant: "unidentified" }));
-await new Promise((resolve) => setTimeout(resolve, 1200));
-await appendFile(path, "\\n" + JSON.stringify({ question: "transcription", participant: "unidentified" }));
-await new Promise((resolve) => setTimeout(resolve, 1200));
+await writeFile(path, [
+  JSON.stringify({ question: "recording-and-transcription", state: { phase: "refused" }, participant: "unidentified" }),
+  JSON.stringify({ question: "transcription", state: { phase: "refused" }, participant: "unidentified" }),
+  JSON.stringify({ question: "transcription", participant: "unidentified" }),
+].join("\\n"));
 `,
 		);
 		const statuses: string[] = [];

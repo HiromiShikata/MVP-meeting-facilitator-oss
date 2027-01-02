@@ -66,3 +66,56 @@ describe("meeting detail summary contract", () => {
 		expect(screen.getByRole("button", { name: "再生" })).toBeInTheDocument();
 	});
 });
+
+describe("meeting detail camera picture note", () => {
+	const baseProps = {
+		meeting: {
+			title: "架空商事株式会社の会議",
+			startsAt: "2026-12-25T20:49:50Z",
+			endsAt: "2026-12-25T20:54:50Z",
+			statusLabel: "完了（録画と文字起こし）",
+			participantCount: 2,
+		},
+		minutes: null,
+		transcript: [],
+		consents: [],
+		canEditMinutes: false,
+		canDelete: false,
+		onSave: vi.fn(),
+		onDraft: vi.fn(),
+		onDelete: vi.fn(),
+	};
+
+	it("says the meeting ran without the picture when it could not be fetched", () => {
+		render(
+			<MeetingDetailPresentation
+				{...baseProps}
+				cameraImageUnavailableReason="fetchFailed"
+			/>,
+		);
+		expect(
+			screen.getByText(
+				"カメラの画像を取得できなかったため、画像なしで会議を行いました。",
+			),
+		).toBeTruthy();
+	});
+
+	it("says the picture is neither PNG nor JPEG when its format is unsupported", () => {
+		render(
+			<MeetingDetailPresentation
+				{...baseProps}
+				cameraImageUnavailableReason="unsupportedFormat"
+			/>,
+		);
+		expect(
+			screen.getByText(
+				"カメラの画像が PNG でも JPEG でもないため、画像なしで会議を行いました。",
+			),
+		).toBeTruthy();
+	});
+
+	it("shows no camera picture note when no reason is recorded", () => {
+		render(<MeetingDetailPresentation {...baseProps} />);
+		expect(screen.queryByText(/カメラの画像/)).toBeNull();
+	});
+});

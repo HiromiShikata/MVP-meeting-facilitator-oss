@@ -711,3 +711,53 @@ describe("meeting conditional D1 operations", () => {
 		},
 	);
 });
+
+describe("meeting camera image unavailable reason", () => {
+	it("stores the reason of a meeting and reads it back, and leaves other meetings without one", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const meetings = new D1MeetingRepository(repositoryDatabase);
+			const meeting = {
+				id: "meeting-camera",
+				tenantId: "tenant-kakuu",
+				organizationId: "organization-root",
+				calendarEventId: "event-camera",
+				title: "Weekly sync",
+				startsAt: "2026-12-25T10:00:00Z",
+				endsAt: "2026-12-25T11:00:00Z",
+				meetUrl: "https://meet.google.com/abc-wxyz-def",
+				status: "scheduled",
+				facilitatorId: "facilitator",
+			} as const;
+			await meetings.save(meeting);
+			await meetings.save({
+				...meeting,
+				id: "meeting-other",
+				calendarEventId: "event-other",
+			});
+			expect(
+				await meetings.findCameraImageUnavailableReason("meeting-camera"),
+			).toBeNull();
+			expect(
+				await meetings.saveCameraImageUnavailableReason(
+					"meeting-camera",
+					"fetchFailed",
+				),
+			).toBe("saved");
+			expect(
+				await meetings.findCameraImageUnavailableReason("meeting-camera"),
+			).toBe("fetchFailed");
+			expect(
+				await meetings.findCameraImageUnavailableReason("meeting-other"),
+			).toBeNull();
+			expect(
+				await meetings.saveCameraImageUnavailableReason(
+					"meeting-missing",
+					"fetchFailed",
+				),
+			).toBe("notFound");
+		} finally {
+			database.close();
+		}
+	});
+});

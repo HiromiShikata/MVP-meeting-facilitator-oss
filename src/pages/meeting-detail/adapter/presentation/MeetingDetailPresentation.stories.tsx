@@ -36,3 +36,17 @@ export const Default = {
 		onDelete: () => {},
 	},
 };
+
+export const CameraImageFetchFailed = {
+	args: {
+		...Default.args,
+		cameraImageUnavailableReason: "fetchFailed" as const,
+	},
+};
+
+export const CameraImageUnsupportedFormat = {
+	args: {
+		...Default.args,
+		cameraImageUnavailableReason: "unsupportedFormat" as const,
+	},
+};

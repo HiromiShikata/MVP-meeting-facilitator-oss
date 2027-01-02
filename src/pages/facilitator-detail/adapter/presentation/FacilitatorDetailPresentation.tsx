@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { MeetingFacilitator } from "../../../../domain/entity/MeetingFacilitator";
 import { Alert } from "../../../../components/ui";
 
+const CAMERA_IMAGE_TYPES: readonly string[] = ["image/png", "image/jpeg"];
 const acceptedImageTypes = "image/png,image/jpeg";
 const acceptedImageFormatNotice = "使える画像の形式は PNG と JPEG だけです。";
 const imageUploadFailedMessage =
@@ -51,6 +52,7 @@ export default function FacilitatorDetailPresentation({
 	onPreview,
 	onUpload,
 	onTabChange,
+	initialCameraImageError = "",
 }: {
 	facilitator: MeetingFacilitator;
 	facilitatorId: string;
@@ -62,11 +64,15 @@ export default function FacilitatorDetailPresentation({
 	) => Promise<string | undefined>;
 	onUpload: (kind: "icon" | "camera", file: File) => Promise<string>;
 	onTabChange?: (tab: "basic" | "lines" | "facilitation" | "meetings") => void;
+	initialCameraImageError?: string;
 }) {
 	const [facilitator, setFacilitator] =
 		useState<MeetingFacilitator>(initialFacilitator);
 	const [active, setActive] = useState(tab);
 	const [error, setError] = useState("");
+	const [cameraImageError, setCameraImageError] = useState(
+		initialCameraImageError,
+	);
 	const [imageError, setImageError] = useState("");
 	const [audioVisible, setAudioVisible] = useState(false);
 	const audioRef = useRef<HTMLAudioElement>(null);
@@ -238,10 +244,22 @@ export default function FacilitatorDetailPresentation({
 								accept={acceptedImageTypes}
 								onChange={(e) => {
 									const file = e.target.files?.[0];
-									if (file) void upload("camera", file);
+									if (!file) return;
+									if (!CAMERA_IMAGE_TYPES.includes(file.type)) {
+										setCameraImageError(
+											"カメラの画像は PNG か JPEG にしてください",
+										);
+										return;
+									}
+									setCameraImageError("");
+									void upload("camera", file);
 								}}
 							/>
 						</span>
+						<span className="camera-image-formats">使える形式: PNG, JPEG</span>
+						{cameraImageError && (
+							<Alert className="camera-image-error">{cameraImageError}</Alert>
+						)}
 					</label>
 					<p className="image-format-hint">{acceptedImageFormatNotice}</p>
 					{imageError && (

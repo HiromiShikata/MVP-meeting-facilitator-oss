@@ -131,6 +131,21 @@ describe("facilitator detail page", () => {
 				expect.objectContaining({ method: "PUT" }),
 			),
 		);
+		const webpCamera = new File(["image"], "camera.webp", {
+			type: "image/webp",
+		});
+		fireEvent.change(screen.getByLabelText(/カメラに出す画像/), {
+			target: { files: [webpCamera] },
+		});
+		await waitFor(() =>
+			expect(
+				screen.getByText("カメラの画像は PNG か JPEG にしてください"),
+			).toBeInTheDocument(),
+		);
+		expect(fetchMock).not.toHaveBeenCalledWith(
+			expect.stringContaining("/images/camera"),
+			expect.anything(),
+		);
 		fireEvent.click(screen.getByRole("tab", { name: "話す文" }));
 		fireEvent.click(screen.getAllByRole("button", { name: /試聴/ })[0]);
 		await waitFor(() =>

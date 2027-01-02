@@ -1,3 +1,4 @@
+import type { MeetingCameraImageUnavailableReason } from "../../entity/MeetingCameraImageUnavailableReason";
 import type { Invitation } from "../../entity/Invitation";
 import type { Organization } from "../../entity/Organization";
 import type { Role } from "../../entity/Role";
@@ -179,6 +180,21 @@ import type { MeetingStatus } from "../../entity/MeetingStatus";
 export class InMemoryMeetingRepository implements MeetingRepository {
 	readonly rows = new Map<string, Meeting>();
 	readonly participants = new Map<string, MeetingParticipant[]>();
+	readonly cameraImageUnavailableReasons = new Map<
+		string,
+		MeetingCameraImageUnavailableReason
+	>();
+	async saveCameraImageUnavailableReason(
+		meetingId: string,
+		reason: MeetingCameraImageUnavailableReason,
+	) {
+		if (!this.rows.has(meetingId)) return "notFound" as const;
+		this.cameraImageUnavailableReasons.set(meetingId, reason);
+		return "saved" as const;
+	}
+	async findCameraImageUnavailableReason(meetingId: string) {
+		return this.cameraImageUnavailableReasons.get(meetingId) ?? null;
+	}
 	constructor(meetings: Meeting[] = []) {
 		for (const m of meetings) this.rows.set(m.id, m);
 	}

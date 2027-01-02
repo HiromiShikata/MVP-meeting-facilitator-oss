@@ -210,3 +210,11 @@ describe("PAID_SIGN_UP_ENABLED switches paid sign-up on only for true or 1", () 
 		).toThrow(/PAID_SIGN_UP_ENABLED/);
 	});
 });
+
+describe("readPaidPlans keeps the configured plan when paid sign-up is off", () => {
+	it("returns the configured plan with PAID_SIGN_UP_ENABLED empty, so a contract made earlier still finds its plan", () => {
+		expect(
+			readPaidPlans({ ...completeEnvironment, PAID_SIGN_UP_ENABLED: "" }),
+		).toEqual([standardPlan]);
+	});
+});

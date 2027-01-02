@@ -113,7 +113,6 @@ const handler = {
 			controller.scheduledTime === undefined
 				? new Date()
 				: new Date(controller.scheduledTime);
-		if (env.FACILITATOR_ENABLED !== "true") return;
 		if (controller.cron === "0 3 * * *") {
 			const database = env.DB as unknown as D1RepositoryDatabase;
 			await new MeetingRetentionPurge({
@@ -125,6 +124,7 @@ const handler = {
 			return;
 		}
 		if (controller.cron === "* * * * *") {
+			if (env.FACILITATOR_ENABLED !== "true") return;
 			const database = env.DB as unknown as D1RepositoryDatabase;
 			const errors: unknown[] = [];
 			try {

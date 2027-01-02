@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { InterviewCreate } from "./InterviewCreate";
 import {
 	FakeInterviewTokenCrypto,
+	fakeHashOf,
 	FixedInterviewClock,
 	InMemoryInterviewApplicantRepository,
 	InMemoryInterviewRepository,
@@ -51,7 +52,7 @@ describe("InterviewCreate", () => {
 			startsAtIso: "2027-01-19T10:00:00.000Z",
 		});
 		const stored = interviews.rows.get("booking-1");
-		expect(stored?.tokenHash).toBe("hash-sig-booking-1");
+		expect(stored?.tokenHash).toBe(fakeHashOf("sig-booking-1"));
 		expect(JSON.stringify(stored)).not.toContain("sig-booking-1");
 	});
 
@@ -117,14 +118,17 @@ describe("InterviewCreate", () => {
 			reason: "startsAtInvalid",
 		},
 	];
-	it.each(rejectRows)("rejects $name", async ({ applicantSlug, startsAtIso, reason }) => {
-		const { useCase, interviews } = setup("2027-01-10T00:00:00.000Z");
-		const result = await useCase.run({
-			bookingId: "booking-1",
-			applicantSlug,
-			startsAtIso,
-		});
-		expect(result).toEqual({ ok: false, reason });
-		expect(interviews.rows.size).toBe(0);
-	});
+	it.each(rejectRows)(
+		"rejects $name",
+		async ({ applicantSlug, startsAtIso, reason }) => {
+			const { useCase, interviews } = setup("2027-01-10T00:00:00.000Z");
+			const result = await useCase.run({
+				bookingId: "booking-1",
+				applicantSlug,
+				startsAtIso,
+			});
+			expect(result).toEqual({ ok: false, reason });
+			expect(interviews.rows.size).toBe(0);
+		},
+	);
 });

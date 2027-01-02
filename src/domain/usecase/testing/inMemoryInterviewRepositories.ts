@@ -8,7 +8,10 @@ import type {
 	InterviewRepository,
 	InterviewTranscriptRepository,
 } from "../adapter-interface/repository/InterviewRepository";
-import type { InterviewReportGenerator, InterviewReportFields } from "../adapter-interface/InterviewReportGenerator";
+import type {
+	InterviewReportGenerator,
+	InterviewReportFields,
+} from "../adapter-interface/InterviewReportGenerator";
 import type { InterviewTokenCrypto } from "../adapter-interface/InterviewTokenCrypto";
 import type { MailSender } from "../adapter-interface/MailSender";
 
@@ -18,7 +21,9 @@ export class InMemoryInterviewRepository implements InterviewRepository {
 		return this.rows.get(bookingId) ?? null;
 	}
 	async findByTokenHash(tokenHash: string) {
-		return [...this.rows.values()].find((row) => row.tokenHash === tokenHash) ?? null;
+		return (
+			[...this.rows.values()].find((row) => row.tokenHash === tokenHash) ?? null
+		);
 	}
 	async save(interview: Interview) {
 		this.rows.set(interview.bookingId, { ...interview });
@@ -52,7 +57,9 @@ export class InMemoryInterviewTranscriptRepository
 	}
 }
 
-export class InMemoryInterviewReportRepository implements InterviewReportRepository {
+export class InMemoryInterviewReportRepository
+	implements InterviewReportRepository
+{
 	readonly rows = new Map<string, InterviewReport>();
 	async save(report: InterviewReport) {
 		this.rows.set(report.bookingId, { ...report });
@@ -65,12 +72,15 @@ export class InMemoryInterviewReportRepository implements InterviewReportReposit
 	}
 }
 
+export const fakeHashOf = (value: string) =>
+	`digest:${[...value].reverse().join("")}`;
+
 export class FakeInterviewTokenCrypto implements InterviewTokenCrypto {
 	async signBookingId(bookingId: string) {
 		return `sig-${bookingId}`;
 	}
 	async hash(value: string) {
-		return `hash-${value}`;
+		return fakeHashOf(value);
 	}
 }
 
@@ -88,7 +98,9 @@ export class RecordingMailSender implements MailSender {
 
 export class FakeInterviewReportGenerator implements InterviewReportGenerator {
 	readonly calls: InterviewTranscriptLine[][] = [];
-	async generate(lines: InterviewTranscriptLine[]): Promise<InterviewReportFields> {
+	async generate(
+		lines: InterviewTranscriptLine[],
+	): Promise<InterviewReportFields> {
 		this.calls.push(lines);
 		return {
 			requestedWork: "経理の月次締め",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { InterviewReportSend } from "./InterviewReportSend";
 import {
 	FakeInterviewReportGenerator,
+	fakeHashOf,
 	FixedInterviewClock,
 	InMemoryInterviewReportRepository,
 	InMemoryInterviewRepository,
@@ -17,7 +18,7 @@ const setup = (transcriptRefusedAt: string | null) => {
 		bookingId: "booking-1",
 		applicantSlug: "ai-staff-a",
 		startsAtIso: "2027-01-19T10:00:00.000Z",
-		tokenHash: "hash-sig-booking-1",
+		tokenHash: fakeHashOf("sig-booking-1"),
 		status: "finished",
 		endReason: "completed",
 		deviceClaimHash: "device-a",
@@ -70,7 +71,7 @@ describe("InterviewReportSend", () => {
 		const result = await useCase.run({ bookingId: "booking-1" });
 		expect(result).toEqual({ ok: true, status: "sent" });
 		expect(generator.calls).toHaveLength(0);
-		expect(mail.sent[0]?.text).toContain("記録を残さない");
+		expect(mail.sent[0]?.text).toContain("記録は残しません");
 		expect(mail.sent[0]?.text).not.toContain("経理の月次締め");
 	});
 

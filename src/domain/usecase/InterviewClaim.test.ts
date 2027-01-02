@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { InterviewClaim } from "./InterviewClaim";
 import {
 	FakeInterviewTokenCrypto,
+	fakeHashOf,
 	FixedInterviewClock,
 	InMemoryInterviewRepository,
 } from "./testing/inMemoryInterviewRepositories";
@@ -12,7 +13,7 @@ const setup = (nowIso: string) => {
 		bookingId: "booking-1",
 		applicantSlug: "ai-staff-a",
 		startsAtIso: "2027-01-19T10:00:00.000Z",
-		tokenHash: "hash-sig-booking-1",
+		tokenHash: fakeHashOf("sig-booking-1"),
 		status: "scheduled",
 		endReason: null,
 		deviceClaimHash: null,

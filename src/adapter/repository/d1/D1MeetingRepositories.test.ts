@@ -680,6 +680,66 @@ describe("meeting conditional D1 operations", () => {
 		}
 	});
 
+	it("keeps the cap reason after the contract period renews with remaining minutes", async () => {
+		const { database, repositoryDatabase } = createDatabase();
+		try {
+			const meetings = new D1MeetingRepository(repositoryDatabase);
+			const meeting = {
+				id: "reason-after-renewal",
+				tenantId: "tenant-a",
+				organizationId: "organization-a",
+				calendarEventId: "reason-after-renewal-event",
+				title: "Reason after renewal",
+				startsAt: "2026-12-25T20:00:00Z",
+				endsAt: "2026-12-25T20:30:00Z",
+				meetUrl: "https://meet.google.com/abc-wxyz-def",
+				status: "scheduled" as const,
+				facilitatorId: null,
+			};
+			database
+				.prepare(
+					"INSERT INTO tenant_contracts (tenant_id, plan_id, status, current_period_start_iso, current_period_end_iso) VALUES (?, ?, ?, ?, ?)",
+				)
+				.run(
+					"tenant-a",
+					"plan-paid",
+					"active",
+					"2026-12-01T00:00:00.000Z",
+					"2027-01-01T00:00:00.000Z",
+				);
+			database
+				.prepare(
+					"INSERT INTO tenant_usages (tenant_id, period_start_iso, meeting_id, used_minutes) VALUES (?, ?, ?, ?)",
+				)
+				.run("tenant-a", "2026-12-01T00:00:00.000Z", "earlier-meeting", 1800);
+			await meetings.save(meeting);
+			expect(
+				await meetings.markFailed(meeting.id, "includedMeetingMinutesReached"),
+			).toBe("marked");
+
+			database
+				.prepare(
+					"UPDATE tenant_contracts SET current_period_start_iso = ?, current_period_end_iso = ? WHERE tenant_id = ?",
+				)
+				.run(
+					"2027-01-01T00:00:00.000Z",
+					"2027-02-01T00:00:00.000Z",
+					"tenant-a",
+				);
+			database
+				.prepare(
+					"INSERT INTO tenant_usages (tenant_id, period_start_iso, meeting_id, used_minutes) VALUES (?, ?, ?, ?)",
+				)
+				.run("tenant-a", "2027-01-01T00:00:00.000Z", "new-period-meeting", 0);
+
+			expect(await meetings.findBotFailureReason(meeting.id)).toBe(
+				"includedMeetingMinutesReached",
+			);
+		} finally {
+			database.close();
+		}
+	});
+
 	it("keeps the reason null when the meeting already has a final result", async () => {
 		const { database, repositoryDatabase } = createDatabase();
 		try {

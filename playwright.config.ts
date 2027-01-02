@@ -85,12 +85,12 @@ export default defineConfig({
 	projects: [
 		{
 			name: "paid-sign-up-off",
-			testIgnore: "**/paidSignUpOn.e2e.ts",
+			testIgnore: ["**/paidSignUpOn.e2e.ts", "**/paidSignUpOnCapReason.e2e.ts"],
 			use: { baseURL, headless: true, viewport: { width: 390, height: 844 } },
 		},
 		{
 			name: "paid-sign-up-on",
-			testMatch: "**/paidSignUpOn.e2e.ts",
+			testMatch: ["**/paidSignUpOn.e2e.ts", "**/paidSignUpOnCapReason.e2e.ts"],
 			use: {
 				baseURL: paidBaseURL,
 				headless: true,

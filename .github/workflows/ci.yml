@@ -41,3 +41,9 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --reporter=line
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cap-reason-screenshots
+          path: test-results/cap-reason/
+          if-no-files-found: warn

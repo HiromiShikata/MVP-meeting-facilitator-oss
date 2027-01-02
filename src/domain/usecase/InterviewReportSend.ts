@@ -83,11 +83,11 @@ export class InterviewReportSend {
 				failed.push(report.bookingId);
 				continue;
 			}
-			await this.deps.reports.save({
-				...report,
-				mailedAtIso: this.deps.clock.nowIso(),
-			});
-			sent.push(report.bookingId);
+			const marked = await this.deps.reports.markSent(
+				report.bookingId,
+				this.deps.clock.nowIso(),
+			);
+			if (marked) sent.push(report.bookingId);
 		}
 		return { sent, failed };
 	}

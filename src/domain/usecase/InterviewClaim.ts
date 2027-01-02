@@ -28,12 +28,17 @@ export class InterviewClaim {
 		)
 			return { ok: false, reason: "notOpen" };
 		if (interview.deviceClaimHash === null) {
-			await this.deps.interviews.save({
-				...interview,
-				deviceClaimHash: input.deviceClaimHash,
-				status: "inProgress",
-			});
-			return { ok: true, status: "claimed" };
+			const claimed = await this.deps.interviews.claimDevice(
+				interview.bookingId,
+				input.deviceClaimHash,
+			);
+			if (claimed) return { ok: true, status: "claimed" };
+			const latest = await this.deps.interviews.findByBookingId(
+				interview.bookingId,
+			);
+			if (latest?.deviceClaimHash === input.deviceClaimHash)
+				return { ok: true, status: "resumed" };
+			return { ok: false, reason: "claimedByAnotherDevice" };
 		}
 		if (interview.deviceClaimHash === input.deviceClaimHash)
 			return { ok: true, status: "resumed" };

@@ -1,9 +1,11 @@
 import type { Interview } from "../../entity/Interview";
 import type { InterviewApplicant } from "../../entity/InterviewApplicant";
+import type { InterviewConnection } from "../../entity/InterviewConnection";
 import type { InterviewReport } from "../../entity/InterviewReport";
 import type { InterviewTranscriptLine } from "../../entity/InterviewTranscriptLine";
 import type {
 	InterviewApplicantRepository,
+	InterviewConnectionRepository,
 	InterviewReportRepository,
 	InterviewRepository,
 	InterviewTranscriptRepository,
@@ -27,6 +29,36 @@ export class InMemoryInterviewRepository implements InterviewRepository {
 	}
 	async save(interview: Interview) {
 		this.rows.set(interview.bookingId, { ...interview });
+	}
+	async claimDevice(bookingId: string, deviceClaimHash: string) {
+		const row = this.rows.get(bookingId);
+		if (!row || row.deviceClaimHash !== null) return false;
+		this.rows.set(bookingId, {
+			...row,
+			deviceClaimHash,
+			status: "inProgress",
+		});
+		return true;
+	}
+}
+
+export class InMemoryInterviewConnectionRepository
+	implements InterviewConnectionRepository
+{
+	readonly rows: InterviewConnection[] = [];
+	async save(connection: InterviewConnection) {
+		const index = this.rows.findIndex(
+			(row) =>
+				row.bookingId === connection.bookingId &&
+				row.liveSessionId === connection.liveSessionId,
+		);
+		if (index === -1) this.rows.push({ ...connection });
+		else this.rows[index] = { ...connection };
+	}
+	async listByBookingId(bookingId: string) {
+		return this.rows
+			.filter((row) => row.bookingId === bookingId)
+			.map((row) => ({ ...row }));
 	}
 }
 
@@ -69,6 +101,12 @@ export class InMemoryInterviewReportRepository
 	}
 	async listUnsent() {
 		return [...this.rows.values()].filter((row) => row.mailedAtIso === null);
+	}
+	async markSent(bookingId: string, mailedAtIso: string) {
+		const row = this.rows.get(bookingId);
+		if (!row || row.mailedAtIso !== null) return false;
+		this.rows.set(bookingId, { ...row, mailedAtIso });
+		return true;
 	}
 }
 

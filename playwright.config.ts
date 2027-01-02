@@ -32,7 +32,9 @@ const port = process.env.E2E_PORT
 process.env.E2E_PORT = String(port);
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${port}`;
 process.env.E2E_BASE_URL = baseURL;
-const persistDir = mkdtempSync(join(tmpdir(), "facilitator-mvp-e2e-"));
+const persistDir =
+	process.env.E2E_PERSIST_DIR ??
+	mkdtempSync(join(tmpdir(), "facilitator-mvp-e2e-"));
 process.env.E2E_PERSIST_DIR = persistDir;
 const paidPort = process.env.E2E_PAID_PORT
 	? Number(process.env.E2E_PAID_PORT)
@@ -40,7 +42,9 @@ const paidPort = process.env.E2E_PAID_PORT
 process.env.E2E_PAID_PORT = String(paidPort);
 const paidBaseURL = `http://localhost:${paidPort}`;
 process.env.E2E_PAID_BASE_URL = paidBaseURL;
-const paidPersistDir = mkdtempSync(join(tmpdir(), "facilitator-mvp-e2e-paid-"));
+const paidPersistDir =
+	process.env.E2E_PAID_PERSIST_DIR ??
+	mkdtempSync(join(tmpdir(), "facilitator-mvp-e2e-paid-"));
 process.env.E2E_PAID_PERSIST_DIR = paidPersistDir;
 const secretEncryptionKey = randomBytes(32).toString("base64url");
 const codeHashKey = randomBytes(32).toString("base64url");

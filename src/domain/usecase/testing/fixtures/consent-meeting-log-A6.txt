@@ -1,0 +1,2 @@
+{"question":"recording-and-transcription","state":{"phase":"asking","askedAtMs":1798231856736,"askCount":1},"recordedAtMs":1798231856736,"participant":null,"speakerName":null}
+{"question":"recording-and-transcription","state":{"phase":"granted","decidedAtMs":1798231880529,"utterance":" はい、大丈夫です"},"recordedAtMs":1798231883529,"participant":"external","speakerName":"Misaki Shiraishi"}

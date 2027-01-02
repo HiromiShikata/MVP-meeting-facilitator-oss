@@ -1,0 +1,10 @@
+ALTER TABLE tenants ADD COLUMN mail_domain TEXT;
+CREATE TABLE meetings (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, organization_id TEXT NOT NULL, calendar_event_id TEXT NOT NULL, title TEXT NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, meet_url TEXT NOT NULL, status TEXT NOT NULL, facilitator_id TEXT, UNIQUE(tenant_id, calendar_event_id));
+CREATE TABLE meeting_participants (meeting_id TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, side TEXT NOT NULL, PRIMARY KEY(meeting_id,email));
+CREATE TABLE meeting_facilitators (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL, purpose TEXT NOT NULL, invite_email TEXT NOT NULL, voice TEXT NOT NULL, is_default INTEGER NOT NULL, icon_key TEXT, camera_image_key TEXT, lines_json TEXT NOT NULL, facilitation_json TEXT NOT NULL, join_condition TEXT NOT NULL, join_timing TEXT NOT NULL, consent_criterion TEXT NOT NULL, UNIQUE(tenant_id,invite_email));
+CREATE TABLE meeting_consent_requests (id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL, target TEXT NOT NULL, text TEXT NOT NULL, asked_at TEXT NOT NULL);
+CREATE TABLE meeting_consent_answers (id TEXT PRIMARY KEY, request_id TEXT NOT NULL, text TEXT, judgement TEXT NOT NULL, speaker_name TEXT, answered_at TEXT NOT NULL);
+CREATE TABLE meeting_stop_requests (meeting_id TEXT PRIMARY KEY, requested_at TEXT NOT NULL);
+CREATE TABLE meeting_recordings (meeting_id TEXT PRIMARY KEY, object_key TEXT NOT NULL, thumbnail_key TEXT, duration_seconds INTEGER, size_bytes INTEGER NOT NULL);
+CREATE TABLE meeting_transcript_lines (meeting_id TEXT NOT NULL, sequence INTEGER NOT NULL, spoken_at TEXT NOT NULL, speaker TEXT, text TEXT NOT NULL, PRIMARY KEY(meeting_id,sequence));
+CREATE TABLE meeting_minutes_revisions (id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL, version INTEGER NOT NULL, state TEXT NOT NULL, content_json TEXT NOT NULL, created_at TEXT NOT NULL, created_by_user_id TEXT);

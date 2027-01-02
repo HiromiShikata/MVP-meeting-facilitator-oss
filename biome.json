@@ -1,0 +1,22 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+	"files": {
+		"includes": [
+			"src/**",
+			"worker.ts",
+			"scripts/**",
+			"e2e/**",
+			"vite.config.ts",
+			"playwright.config.ts",
+			"vitest.setup.ts",
+			"worker.test.ts",
+			".storybook/**",
+			"package.json",
+			"tsconfig.json",
+			"container/**"
+		]
+	},
+	"formatter": { "enabled": true },
+	"linter": { "enabled": true, "rules": { "preset": "recommended" } },
+	"assist": { "enabled": false }
+}

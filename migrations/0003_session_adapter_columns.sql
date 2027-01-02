@@ -1,0 +1,1 @@
+-- Consolidated foundation schema is defined in 0001_foundation.sql.

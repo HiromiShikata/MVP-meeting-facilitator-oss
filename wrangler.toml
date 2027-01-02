@@ -1,0 +1,41 @@
+name = "facilitator-mvp"
+main = "worker.ts"
+compatibility_date = "2026-12-25"
+
+[triggers]
+crons = ["0 3 * * *", "* * * * *"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "facilitator-mvp"
+database_id = "REPLACE_WITH_D1_ID_AT_DEPLOY"
+
+[[r2_buckets]]
+binding = "RECORDINGS"
+bucket_name = "facilitator-recordings"
+
+[[r2_buckets]]
+binding = "BOT_PROFILES"
+bucket_name = "facilitator-bot-profiles"
+
+[[durable_objects.bindings]]
+name = "MEETING_BOT"
+class_name = "MeetingBotDurableObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MeetingBotDurableObject"]
+
+[[containers]]
+class_name = "MeetingBotDurableObject"
+scheduling_policy = "durable_object"
+
+[containers.images.bot]
+dockerfile = "./container/Dockerfile"
+build_context = "."
+build_vars = { BOT_BASE_IMAGE = "meet-ai-bot:base" }

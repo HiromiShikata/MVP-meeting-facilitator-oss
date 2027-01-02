@@ -5,3 +5,12 @@
 *.key
 *.jks
 *.keystore
+node_modules/
+dist/
+storybook-static/
+test-results/
+playwright-report/
+.wrangler/
+e2e/auth-state.json
+.storybook/storybook.lock
+.dev.vars

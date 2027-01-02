@@ -1,0 +1,138 @@
+import * as React from "react";
+import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import * as DropdownPrimitive from "@radix-ui/react-dropdown-menu";
+import { Check, ChevronDown, X } from "lucide-react";
+
+const cn = (...v: Array<string | undefined | false>) =>
+	v.filter(Boolean).join(" ");
+export const Button = React.forwardRef<
+	HTMLButtonElement,
+	React.ButtonHTMLAttributes<HTMLButtonElement>
+>(({ className, ...p }, ref) => (
+	<button
+		ref={ref}
+		className={cn("ui-button", className)}
+		{...p}
+		style={{ backgroundColor: "#1b2a41", color: "#fff", ...p.style }}
+	/>
+));
+Button.displayName = "Button";
+export const Input = React.forwardRef<
+	HTMLInputElement,
+	React.InputHTMLAttributes<HTMLInputElement>
+>(({ className, ...p }, ref) => (
+	<input ref={ref} className={cn("ui-input", className)} {...p} />
+));
+Input.displayName = "Input";
+export const Label = React.forwardRef<
+	HTMLLabelElement,
+	React.LabelHTMLAttributes<HTMLLabelElement>
+>(({ className, htmlFor, children, ...p }, ref) =>
+	htmlFor ? (
+		<label
+			ref={ref}
+			className={cn("ui-label", className)}
+			htmlFor={htmlFor}
+			style={{ display: "grid", gap: "6px", ...p.style }}
+			{...p}
+		>
+			{children}
+		</label>
+	) : (
+		<span
+			className={cn("ui-label", className)}
+			style={{ display: "grid", gap: "6px", ...p.style }}
+		>
+			{children}
+		</span>
+	),
+);
+Label.displayName = "Label";
+export const Checkbox = React.forwardRef<
+	React.ElementRef<typeof CheckboxPrimitive.Root>,
+	React.ComponentPropsWithoutRef<typeof CheckboxPrimitive.Root>
+>(({ className, ...p }, ref) => (
+	<CheckboxPrimitive.Root
+		ref={ref}
+		className={cn("ui-checkbox", className)}
+		{...p}
+	>
+		<CheckboxPrimitive.Indicator>
+			<Check size={14} />
+		</CheckboxPrimitive.Indicator>
+	</CheckboxPrimitive.Root>
+));
+Checkbox.displayName = "Checkbox";
+export const Dialog = DialogPrimitive.Root;
+export const DialogTrigger = DialogPrimitive.Trigger;
+export function DialogContent({
+	children,
+	...p
+}: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
+	return (
+		<DialogPrimitive.Portal>
+			<DialogPrimitive.Overlay className="ui-overlay" />
+			<DialogPrimitive.Content className="ui-dialog" {...p}>
+				{children}
+				<DialogPrimitive.Close className="ui-dialog-close" aria-label="閉じる">
+					<X size={16} />
+				</DialogPrimitive.Close>
+			</DialogPrimitive.Content>
+		</DialogPrimitive.Portal>
+	);
+}
+export const DialogTitle = DialogPrimitive.Title;
+export const DialogDescription = DialogPrimitive.Description;
+export const DropdownMenu = DropdownPrimitive.Root;
+export const DropdownMenuTrigger = DropdownPrimitive.Trigger;
+export const DropdownMenuContent = (
+	p: React.ComponentPropsWithoutRef<typeof DropdownPrimitive.Content>,
+) => (
+	<DropdownPrimitive.Portal>
+		<DropdownPrimitive.Content className="ui-menu" {...p} />
+	</DropdownPrimitive.Portal>
+);
+export const DropdownMenuItem = (
+	p: React.ComponentPropsWithoutRef<typeof DropdownPrimitive.Item>,
+) => <DropdownPrimitive.Item className="ui-menu-item" {...p} />;
+export const Table = ({
+	className,
+	...p
+}: React.TableHTMLAttributes<HTMLTableElement>) => (
+	<table className={cn("ui-table", className)} {...p} />
+);
+export const Card = ({
+	className,
+	...p
+}: React.HTMLAttributes<HTMLDivElement>) => (
+	<section className={cn("ui-card", className)} {...p} />
+);
+export const Alert = ({
+	className,
+	...p
+}: React.HTMLAttributes<HTMLDivElement>) => (
+	<div role="alert" className={cn("ui-alert", className)} {...p} />
+);
+export const Badge = ({
+	className,
+	...p
+}: React.HTMLAttributes<HTMLSpanElement>) => (
+	<span className={cn("ui-badge", className)} {...p} />
+);
+export const Select = (p: React.SelectHTMLAttributes<HTMLSelectElement>) => (
+	<select className="ui-select" {...p} />
+);
+export const Tabs = ({
+	className,
+	...p
+}: React.HTMLAttributes<HTMLDivElement>) => (
+	<div className={cn("ui-tabs", className)} {...p} />
+);
+export const Sheet = Dialog;
+export const SheetTrigger = DialogTrigger;
+export const SheetContent = DialogContent;
+export const Tooltip = ({ children }: { children: React.ReactNode }) => (
+	<>{children}</>
+);
+export { ChevronDown };

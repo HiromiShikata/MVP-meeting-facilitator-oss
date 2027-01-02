@@ -1,0 +1,1 @@
+export const MEETING_BOT_LAUNCH_WINDOW_MS = 120000;

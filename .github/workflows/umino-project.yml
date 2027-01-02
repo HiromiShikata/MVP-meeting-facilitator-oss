@@ -1,7 +1,7 @@
-# DO NOT EDIT DIRECTLY.
-# This file is auto-synchronized from HiromiShikata/repositories-management.
-# Direct edits in downstream repositories will be overwritten by the next sync.
-# Update the source file in HiromiShikata/repositories-management instead.
+# This repository keeps its own copy of this file. It sets the repository variable
+# COMMON_FILES_IN_REPOSITORY to true, so HiromiShikata/repositories-management no longer
+# distributes common files here, and this file is not overwritten by that sync.
+# Edit this file directly in this repository.
 
 name: UMINO Project
 
@@ -23,7 +23,6 @@ env:
   awaiting_workspace: Awaiting Workspace
   in_progress: In Progress
   user: HiromiShikata
-  project_id: 48
 
 jobs:
   umino-job:
@@ -39,11 +38,7 @@ jobs:
        github.actor != 'app/dependabot' &&
        github.event.action != 'labeled' &&
        github.event_name == 'issues' &&
-       (github.event.action == 'opened' || github.event.action == 'reopened') &&
-       !(github.event_name == 'issues' &&
-         github.event.action == 'opened' &&
-         vars.BOARD_AUTO_ADD == 'true' &&
-         github.event.issue.user.type != 'Bot'))
+       (github.event.action == 'opened' || github.event.action == 'reopened'))
     runs-on: ${{ github.event.repository.private && 'ubuntu-slim' || 'ubuntu-latest' }}
     permissions:
       contents: read
@@ -87,132 +82,6 @@ jobs:
             exit 1
           fi
           echo "state=$STATE" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: >-
-          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened') &&
-          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: >-
-          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened') &&
-          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
-        with:
-          node-version: 26.15.0
-      - name: Select project board
-        id: board
-        run: |
-          bash scripts/project-board-selection.sh >> "$GITHUB_OUTPUT"
-        env:
-          REPOSITORY_VARIABLE_PROJECT_V2_ID: ${{ vars.PROJECT_V2_ID }}
-          REPOSITORY_VARIABLE_PROJECT_STATUS_FIELD_ID: ${{ vars.PROJECT_STATUS_FIELD_ID }}
-          REPOSITORY_VARIABLE_PROJECT_AWAITING_WORKSPACE_OPTION_ID: ${{ vars.PROJECT_AWAITING_WORKSPACE_OPTION_ID }}
-          REPOSITORY_VARIABLE_PROJECT_CLEAR_FIELD_ID: ${{ vars.PROJECT_CLEAR_FIELD_ID }}
-        if: >-
-          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened') &&
-          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
-      - name: Fetch add-project-board-item script
-        run: |
-          bash scripts/ensure-repositories-management-scripts-typescript.sh
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        if: >-
-          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened') &&
-          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
-      - name: Install add-project-board-item dependencies
-        run: |
-          cd scripts/typescript
-          npm i --ignore-scripts
-        if: >-
-          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened') &&
-          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
-      - name: Move issue to ${{ env.awaiting_workspace }}
-        run: |
-          cd scripts/typescript
-          npx tsx src/adapter/entry-points/cli/add-project-board-item.ts
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-          PROJECT_V2_ID: ${{ steps.board.outputs.PROJECT_V2_ID }}
-          STATUS_FIELD_ID: ${{ steps.board.outputs.STATUS_FIELD_ID }}
-          AWAITING_WORKSPACE_OPTION_ID: ${{ steps.board.outputs.AWAITING_WORKSPACE_OPTION_ID }}
-          EVENT_ACTION: ${{ github.event.action }}
-          ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
-          PULL_REQUEST_NODE_ID: ${{ github.event.pull_request.node_id }}
-        if: >-
-          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened') &&
-          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
-      - run: |
-          if [ -z "$CLEAR_FIELD_ID" ]; then
-            echo "The selected project board has no clear field; skipping the clear step"
-            exit 0
-          fi
-          OWNER=$(echo ${{ github.repository }} | cut -d '/' -f 1)
-          REPO=$(echo ${{ github.repository }} | cut -d '/' -f 2)
-          ENTITY_TYPE=$(echo "$EVENT_NAME" | grep -q "pull_request" && echo "pullRequest" || echo "issue")
-          NUMBER=$(echo "$EVENT_NAME" | grep -q "pull_request" && echo "$PR_NUMBER" || echo "$ISSUE_NUMBER")
-
-          QUERY='query($owner: String!, $name: String!, $number: Int!, $cursor: String) { repository(owner: $owner, name: $name) { '"$ENTITY_TYPE"'(number: $number) { projectItems(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { id project { id } } } } } }'
-          ITEM_ID=""
-          CURSOR=""
-          while [ -z "$ITEM_ID" ]; do
-            VARIABLES=$(jq -nc --arg owner "$OWNER" --arg name "$REPO" --argjson number "$NUMBER" --arg cursor "$CURSOR" '{owner: $owner, name: $name, number: $number} + (if $cursor == "" then {} else {cursor: $cursor} end)')
-            QUERY_DATA=$(jq -nc --arg query "$QUERY" --argjson variables "$VARIABLES" '{query: $query, variables: $variables}')
-            RESPONSE=$(curl --fail-with-body -sS -X POST -H "Authorization: Bearer $GH_PROJECT_TOKEN" -H "Content-Type: application/json" --data "$QUERY_DATA" https://api.github.com/graphql) || {
-              echo "Error in GraphQL query"
-              echo "GraphQL Response: $RESPONSE"
-              exit 1
-            }
-            if ! echo "$RESPONSE" | jq -e '.data' > /dev/null || echo "$RESPONSE" | jq -e 'has("errors")' > /dev/null; then
-              echo "Error in GraphQL query"
-              echo "GraphQL Response: $RESPONSE"
-              exit 1
-            fi
-            ITEM_ID=$(echo "$RESPONSE" | jq -r --arg entity "$ENTITY_TYPE" --arg project "$PROJECT_V2_ID" '.data.repository[$entity].projectItems.nodes[] | select(.project.id == $project) | .id' | head -n 1)
-            HAS_NEXT_PAGE=$(echo "$RESPONSE" | jq -r --arg entity "$ENTITY_TYPE" '.data.repository[$entity].projectItems.pageInfo.hasNextPage')
-            CURSOR=$(echo "$RESPONSE" | jq -r --arg entity "$ENTITY_TYPE" '.data.repository[$entity].projectItems.pageInfo.endCursor')
-            if [ -z "$ITEM_ID" ] && [ "$HAS_NEXT_PAGE" != "true" ]; then
-              break
-            fi
-          done
-
-          if [ -z "$ITEM_ID" ]; then
-            echo "No item of the selected project board, cannot proceed"
-            exit 1
-          fi
-
-          CLEAR_FIELD_DATA="{\"query\":\"mutation { clearProjectV2ItemFieldValue(input: {projectId: \\\"$PROJECT_V2_ID\\\", fieldId: \\\"$CLEAR_FIELD_ID\\\", itemId: \\\"$ITEM_ID\\\"}) { clientMutationId }}\"}"
-          CLEAR_RESPONSE=$(curl --fail-with-body -sS --request POST \
-            --url https://api.github.com/graphql \
-            --header "Authorization: Bearer $GH_PROJECT_TOKEN" \
-            --header "Content-Type: application/json" \
-            --data "$CLEAR_FIELD_DATA") || {
-            echo "Error in clearing field"
-            echo "Clear Field Response: $CLEAR_RESPONSE"
-            exit 1
-          }
-          if echo "$CLEAR_RESPONSE" | grep -q "errors" || ! echo "$CLEAR_RESPONSE" | jq -e '.data.clearProjectV2ItemFieldValue' > /dev/null; then
-            echo "Error in clearing field"
-            echo "Clear Field Response: $CLEAR_RESPONSE"
-            exit 1
-          fi
-        env:
-          GH_PROJECT_TOKEN: ${{ secrets.GH_TOKEN }}
-          EVENT_NAME: ${{ github.event_name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          PROJECT_V2_ID: ${{ steps.board.outputs.PROJECT_V2_ID }}
-          CLEAR_FIELD_ID: ${{ steps.board.outputs.CLEAR_FIELD_ID }}
-        if: >-
-          github.event_name == 'issues' && steps.live-issue-state.outputs.state == 'open' &&
-          (github.event.action == 'opened' || github.event.action == 'reopened') &&
-          !(vars.BOARD_AUTO_ADD == 'true' && github.event.action == 'opened' && github.event.issue.user.type != 'Bot')
-
       - name: Auto assign issue to owner
         if: >-
           github.event_name == 'issues' &&

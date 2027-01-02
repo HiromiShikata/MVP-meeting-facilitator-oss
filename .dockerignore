@@ -1,0 +1,9 @@
+**
+!scripts/
+!scripts/bot-runner.mjs
+!container/
+!container/Dockerfile
+!container/bot-profile.mjs
+!container/meeting-entrypoint.sh
+!container/run-bot.sh
+!container/bot-browser

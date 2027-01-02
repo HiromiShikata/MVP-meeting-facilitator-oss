@@ -1,0 +1,16 @@
+#!/bin/sh
+if [ "$1" != "--profile-name" ] || [ -z "$2" ]; then exit 2; fi
+name=$2
+port=$((30000 + ($$ % 20000)))
+port_file="/tmp/bot-browser-port-$name"
+nohup google-chrome --remote-debugging-port="$port" --user-data-dir="$BOT_PROFILE_DIR" --password-store=basic --no-first-run --no-default-browser-check --no-sandbox > /dev/null 2>&1 &
+chrome_pid=$!
+i=0
+while [ "$i" -lt 300 ]; do
+	if ! kill -0 "$chrome_pid" 2>/dev/null || [ "$(cut -d' ' -f3 "/proc/$chrome_pid/stat" 2>/dev/null)" = "Z" ]; then exit 1; fi
+	if node -e 'fetch(process.argv[1]).then((response) => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1));' "http://127.0.0.1:$port/json/version"; then printf '%s' "$port" > "$port_file"; exit 0; fi
+	i=$((i + 1)); sleep 0.2
+done
+kill "$chrome_pid" 2>/dev/null || true
+wait "$chrome_pid" 2>/dev/null || true
+exit 1

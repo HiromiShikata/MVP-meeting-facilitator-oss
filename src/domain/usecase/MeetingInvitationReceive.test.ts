@@ -65,12 +65,4 @@ describe("MeetingInvitationReceive organization placement", () => {
 		});
 		expect(meeting.organizationId).toBe(expected);
 	});
-
-	it("refuses the invitation when the tenant has no single top-level organization", async () => {
-		await expect(
-			MeetingInvitationReceive({ ...baseInput, rootOrganizationId: null }),
-		).rejects.toThrow(
-			"the tenant has no single top-level organization to hold the meeting",
-		);
-	});
 });

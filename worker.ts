@@ -346,7 +346,7 @@ async function respond(request: Request, env: Bindings) {
 	const wired = createFacilitatorApp(base, await buildExtraDeps(env, database));
 	if (requestUrl.pathname.startsWith("/api/")) return wired.fetch(request);
 	const assetResponse = await env.ASSETS.fetch(
-		request as unknown as AssetRequest,
+		request.clone() as unknown as AssetRequest,
 	);
 	if (assetResponse.status !== 404) return assetResponse;
 	const indexUrl = new URL(request.url);

@@ -518,6 +518,25 @@ describe("open worker fetch", () => {
 			expect(await response.text()).toBe(staticFiles[path].body);
 		},
 	);
+
+	it("falls back to the app index for a POST asset request after reading its body", async () => {
+		const assets = vi.fn(async (request: Request) => {
+			await request.text();
+			return new URL(request.url).pathname === "/"
+				? new Response(indexHtml)
+				: new Response("not found", { status: 404 });
+		});
+		const env = { ...openEnvironment(), ASSETS: { fetch: assets } } as never;
+
+		const response = await send("/kakuu/meetings", env, {
+			method: "POST",
+			body: "meeting details",
+		});
+
+		expect(response.status).toBe(200);
+		expect(await response.text()).toBe(indexHtml);
+		expect(assets).toHaveBeenCalledTimes(2);
+	});
 });
 
 describe("browser protection headers", () => {

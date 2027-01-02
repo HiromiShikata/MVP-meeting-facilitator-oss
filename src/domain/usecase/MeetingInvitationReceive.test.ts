@@ -21,6 +21,49 @@ const baseInput = {
 	defaultFacilitatorId: null,
 };
 
+describe("MeetingInvitationReceive organization placement without a top-level organization", () => {
+	it.each([
+		{
+			name: "organizer missing from users and no top-level organization throws",
+			users: [],
+			rootOrganizationId: null,
+			expectedError: true,
+		},
+		{
+			name: "organizer with an organization is placed even without a top-level organization",
+			users: [
+				{
+					id: "user-1",
+					tenantId: "tenant-alpha",
+					name: "Organizer",
+					email: "organizer@example.com",
+					organizationId: "org-sales",
+				},
+			],
+			rootOrganizationId: null,
+			expectedError: false,
+			expected: "org-sales",
+		},
+	])(
+		"$name",
+		async ({ users, rootOrganizationId, expectedError, expected }) => {
+			const run = MeetingInvitationReceive({
+				...baseInput,
+				users,
+				rootOrganizationId,
+			});
+			if (expectedError) {
+				await expect(run).rejects.toThrow(
+					"the tenant has no single top-level organization to hold the meeting",
+				);
+				return;
+			}
+			const { meeting } = await run;
+			expect(meeting.organizationId).toBe(expected);
+		},
+	);
+});
+
 describe("MeetingInvitationReceive organization placement", () => {
 	it.each([
 		{

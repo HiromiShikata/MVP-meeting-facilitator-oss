@@ -103,15 +103,16 @@ const phase = async (path) => {
 				return null;
 			}
 		})
-		.filter(Boolean);
+		.filter(Boolean)
+		.filter((row) => typeof row.state?.phase === "string");
 	const latest = rows.at(-1);
 	const hasExternalSpeaker = (row) =>
 		row.participant === "external" &&
 		typeof row.speakerName === "string" &&
 		row.speakerName.trim() !== "";
-	if (!latest?.state?.phase) return null;
 	if (rows.some((row) => row.state?.phase === "stop"))
 		return "stoppedAndDeleted";
+	if (!latest?.state?.phase) return null;
 	const recordingRows = rows.filter(
 		(row) => row.question === "recording-and-transcription",
 	);
@@ -233,7 +234,7 @@ export async function runMeeting({
 	let lastPhase = null;
 	const reportConsent = async () => {
 		const current = await phase(join(workDir, "voice-consent.jsonl"));
-		const reportedPhase = current ?? (lastPhase ? "askingConsent" : null);
+		const reportedPhase = current ?? lastPhase;
 		if (reportedPhase && reportedPhase !== lastPhase) {
 			lastPhase = reportedPhase;
 			recordingPermitted = current === "recordingAndTranscribing";

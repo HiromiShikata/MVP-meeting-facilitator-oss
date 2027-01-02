@@ -13,6 +13,16 @@ const completeEnvironment = {
 	PAID_PLAN_STRIPE_TAX_RATE_ID: "txr_standard",
 };
 
+const standardPlan = {
+	id: "standard",
+	monthlyAmountExcludingTaxYen: 10000,
+	monthlyAmountIncludingTaxYen: 11000,
+	includedMeetingMinutes: 600,
+	billingPeriod: "monthly",
+	stripePriceId: "price_standard",
+	stripeTaxRateId: "txr_standard",
+};
+
 describe("readPaidSignUpConfig", () => {
 	it.each([
 		{
@@ -149,9 +159,37 @@ describe("PAID_SIGN_UP_ENABLED switches paid sign-up on only for true or 1", () 
 				PAID_SIGN_UP_ENABLED: value,
 			}),
 		).toBeNull();
-		expect(
-			readPaidPlans({ ...completeEnvironment, PAID_SIGN_UP_ENABLED: value }),
-		).toEqual([]);
+	});
+
+	it.each([
+		{ label: "unset", value: undefined },
+		{ label: "empty", value: "" },
+		{ label: "false", value: "false" },
+		{ label: "0", value: "0" },
+	])(
+		"keeps the plan for existing contracts when the flag is $label",
+		({ value }) => {
+			expect(
+				readPaidPlans({ ...completeEnvironment, PAID_SIGN_UP_ENABLED: value }),
+			).toEqual([standardPlan]);
+		},
+	);
+
+	it("returns no plan when no plan value is set, so a base-only deployment needs none", () => {
+		expect(readPaidPlans({ PAID_SIGN_UP_ENABLED: "" })).toEqual([]);
+		expect(readPaidPlans({})).toEqual([]);
+	});
+
+	it("names every missing plan value when only some plan values are set, whatever the flag", () => {
+		expect(() =>
+			readPaidPlans({
+				PAID_SIGN_UP_ENABLED: "",
+				PAID_PLAN_MONTHLY_EXCLUDING_TAX_YEN: "10000",
+				PAID_PLAN_INCLUDED_MEETING_MINUTES: "600",
+			}),
+		).toThrow(
+			"PAID_PLAN values are partly missing: PAID_PLAN_MONTHLY_INCLUDING_TAX_YEN, PAID_PLAN_STRIPE_PRICE_ID, PAID_PLAN_STRIPE_TAX_RATE_ID",
+		);
 	});
 
 	it.each([

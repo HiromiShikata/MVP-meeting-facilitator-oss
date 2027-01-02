@@ -27,7 +27,6 @@ export function daysFromNow(days: number): Date {
 	return new Date(Date.now() + days * MILLISECONDS_PER_DAY);
 }
 
-// Meeting times are written without milliseconds, as the bot API examples are.
 export function toWholeSecondIso(time: Date): string {
 	return time.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
@@ -36,7 +35,6 @@ export function uniqueSuffix(): string {
 	return randomBytes(4).toString("hex");
 }
 
-// Runs SQL against the local D1 database that a given e2e server reads.
 export async function runSql(
 	persistDir: string,
 	sql: string,
@@ -67,7 +65,6 @@ export function hashPassword(password: string): string {
 	return `pbkdf2_sha256$100000$${salt.toString("base64")}$${bits.toString("base64")}`;
 }
 
-// Invites a meeting through the bot API and returns its id.
 export async function createBotMeeting(
 	request: APIRequestContext,
 	input: { title: string; startsAt: Date; endsAt: Date },
@@ -99,10 +96,6 @@ export async function createBotMeeting(
 	return body.meetingId;
 }
 
-// Runs the every-minute scheduled handler of the local Worker at the given time.
-// This is the same handler path that the deployed cron trigger runs.
-// The local endpoint is documented at
-// https://developers.cloudflare.com/workers/configuration/cron-triggers/
 export async function runMinuteJob(baseURL: string, at: Date): Promise<void> {
 	const query = new URLSearchParams({
 		cron: MINUTE_CRON,
@@ -142,7 +135,6 @@ export async function assertNoHorizontalOverflow(page: Page): Promise<void> {
 	).resolves.toBe(true);
 }
 
-// The reason must be fully readable: not clipped, and inside the viewport.
 export async function assertCapReasonFits(page: Page): Promise<void> {
 	const reason = page.getByText(CAP_REASON_TEXT, { exact: true });
 	await expect(reason).toBeVisible();

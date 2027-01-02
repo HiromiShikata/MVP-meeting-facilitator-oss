@@ -22,9 +22,6 @@ const persistDir = process.env.E2E_PAID_PERSIST_DIR as string;
 const baseURL = process.env.E2E_PAID_BASE_URL as string;
 const includedMeetingMinutesReachedReason = "includedMeetingMinutesReached";
 
-// Sets a contract whose current period contains the test clock, with the
-// included minutes already used in that period, so the next bot launch is
-// refused by the usage cap.
 async function capTenantUsage(usageMeetingId: string): Promise<string> {
 	const periodStartIso = daysFromNow(-30).toISOString();
 	const periodEndIso = daysFromNow(30).toISOString();

@@ -14,8 +14,6 @@ import {
 
 test.use({ storageState: join(process.cwd(), "e2e", "auth-state.json") });
 
-// With the paid sign-up setting empty, no tenant has a contract, so the cap
-// reason never applies and the meeting detail screen must not show it.
 test("a tenant without a contract shows no cap reason on its meeting detail", async ({
 	page,
 	request,

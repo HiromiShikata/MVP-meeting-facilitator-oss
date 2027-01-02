@@ -27,9 +27,17 @@ bucket_name = "facilitator-bot-profiles"
 name = "MEETING_BOT"
 class_name = "MeetingBotDurableObject"
 
+[[durable_objects.bindings]]
+name = "INTERVIEW_LIVE_SESSION"
+class_name = "InterviewLiveSessionDurableObject"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["MeetingBotDurableObject"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["InterviewLiveSessionDurableObject"]
 
 [[containers]]
 class_name = "MeetingBotDurableObject"

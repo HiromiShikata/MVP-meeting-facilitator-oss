@@ -26,7 +26,12 @@ import { GoogleOAuthIdentityRepository } from "./src/adapter/repository/google/G
 import { CalendarInvitationSyncRun } from "./src/adapter/endpoint/scheduled/CalendarInvitationSyncRun";
 import { CalendarInvitationMeetingReceiver } from "./src/adapter/endpoint/scheduled/CalendarInvitationMeetingReceiver";
 import { facilitatorDisabledResponse } from "./src/adapter/endpoint/facilitatorAvailability";
-export { MeetingBotDurableObject, BotProfileOutbound };
+import { InterviewLiveSessionDurableObject } from "./src/adapter/interviewLive/InterviewLiveSessionDurableObject";
+export {
+	MeetingBotDurableObject,
+	BotProfileOutbound,
+	InterviewLiveSessionDurableObject,
+};
 type Bindings = {
 	DB: D1Database;
 	RECORDINGS: R2Bucket;
@@ -37,11 +42,18 @@ type Bindings = {
 			fetch(input: string, init?: RequestInit): Promise<Response>;
 		};
 	};
+	INTERVIEW_LIVE_SESSION: {
+		idFromName(name: string): unknown;
+		get(id: unknown): {
+			fetch(input: string, init?: RequestInit): Promise<Response>;
+		};
+	};
 	BOT_PROFILES: R2Bucket;
 	FACILITATOR_URL?: string;
 	VOICE_COST_LIMIT_USD?: string;
 	BOT_PROFILE_ENCRYPTION_KEY?: string;
 	OPENAI_API_KEY?: string;
+	OPENAI_BASE_URL?: string;
 	BOT_API_TOKEN?: string;
 	GOOGLE_OAUTH_CLIENT_ID?: string;
 	GOOGLE_OAUTH_CLIENT_SECRET?: string;

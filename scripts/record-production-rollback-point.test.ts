@@ -75,13 +75,18 @@ describe("deploy workflow", () => {
 		"utf8",
 	);
 	it("records the rollback point only for production, before the migrations", () => {
-		const record = workflow.indexOf("record-production-rollback-point.mjs");
-		const migrate = workflow.indexOf("wrangler d1 migrations apply");
+		const jobStart = workflow.indexOf("\n  deploy-production:\n");
+		expect(jobStart).toBeGreaterThan(-1);
+		const job = workflow.slice(jobStart);
+		const header = job.slice(0, job.indexOf("steps:"));
+		expect(header).toContain("if: inputs.target == 'production'");
+		expect(header).toContain("environment: production");
+		const record = job.indexOf("record-production-rollback-point.mjs");
+		const migrate = job.indexOf("wrangler d1 migrations apply");
 		expect(record).toBeGreaterThan(-1);
 		expect(record).toBeLessThan(migrate);
-		const stepStart = workflow.lastIndexOf("- if:", record);
-		expect(workflow.slice(stepStart, record)).toContain(
-			"inputs.target == 'production'",
+		expect(workflow.indexOf("record-production-rollback-point.mjs")).toBe(
+			jobStart + record,
 		);
 	});
 });

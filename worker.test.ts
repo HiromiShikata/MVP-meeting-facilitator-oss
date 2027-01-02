@@ -92,7 +92,7 @@ describe("scheduled worker", () => {
 		);
 	});
 
-	it("runs retention for the enabled 03:00 cron", async () => {
+	it("runs retention only for the existing 03:00 cron", async () => {
 		retentionRun.mockClear();
 		dueRun.mockClear();
 		await handler.scheduled(
@@ -280,11 +280,12 @@ describe.each(closedValues)("closed worker ($name)", ({ bindings }) => {
 		expect(dueRun).not.toHaveBeenCalled();
 	});
 
-	it("does not purge expired records on the 03:00 cron when closed", async () => {
+	it("still purges expired records on the 03:00 cron", async () => {
 		retentionRun.mockClear();
 		const { env } = closedEnvironment(bindings);
 		const scheduledTime = Date.parse("2026-12-28T03:00:00Z");
 		await handler.scheduled({ cron: "0 3 * * *", scheduledTime }, env);
-		expect(retentionRun).not.toHaveBeenCalled();
+		expect(retentionRun).toHaveBeenCalledOnce();
+		expect(retentionRun).toHaveBeenCalledWith(new Date(scheduledTime));
 	});
 });

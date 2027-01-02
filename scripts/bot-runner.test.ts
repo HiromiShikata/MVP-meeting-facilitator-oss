@@ -671,6 +671,52 @@ await new Promise((resolve) => setTimeout(resolve, 1200));
 		},
 	);
 
+	it("keeps the refused status when the consent log later has a row without a phase", async () => {
+		const workDir = await mkdtemp(
+			join(tmpdir(), "facilitator-runner-refused-then-unphased-"),
+		);
+		await writeFile(join(workDir, "meet-recording.mp4"), "recording");
+		const consentBot = join(workDir, "consent-bot.mjs");
+		await writeFile(
+			consentBot,
+			`import { appendFile, writeFile } from "node:fs/promises";
+const path = process.argv[2];
+await writeFile(path, JSON.stringify({ question: "recording-and-transcription", state: { phase: "refused" }, participant: "unidentified" }));
+await new Promise((resolve) => setTimeout(resolve, 1200));
+await appendFile(path, "\\n" + JSON.stringify({ question: "transcription", state: { phase: "refused" }, participant: "unidentified" }));
+await new Promise((resolve) => setTimeout(resolve, 1200));
+await appendFile(path, "\\n" + JSON.stringify({ question: "transcription", participant: "unidentified" }));
+await new Promise((resolve) => setTimeout(resolve, 1200));
+`,
+		);
+		const statuses: string[] = [];
+		const fetchImpl = async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/launch"))
+				return new Response(
+					JSON.stringify({
+						meetUrl: "https://meet.google.com/test",
+						account: "configured-bot",
+						hardStopAt: "2026-12-25T21:24:50Z",
+						voiceAgenda: "",
+						facilitatorConfig: {},
+					}),
+				);
+			if (url.endsWith("/status"))
+				statuses.push(JSON.parse(String(init?.body)).status);
+			return new Response("{}", { status: 200 });
+		};
+		await runMeeting({
+			baseUrl: "http://localhost:8787",
+			token: "token",
+			meetingId: "meeting-refused-then-unphased",
+			botCommand: ["node", consentBot, join(workDir, "voice-consent.jsonl")],
+			workDir,
+			costLimitUsd: 1,
+			fetchImpl,
+		});
+		expect(statuses.at(-1)).toBe("refused");
+	});
+
 	it("uploads recording when an external grant remains in the consent log", async () => {
 		const workDir = await mkdtemp(
 			join(tmpdir(), "facilitator-runner-consent-grant-"),
